@@ -1,0 +1,124 @@
+// ---- Levels: reading one from its text, and saying what is wrong with it -----------------------------------------
+// A level is JSON: two text grids of 2 m cells, plan (which area a cell belongs to) and marks (what stands there), and
+// lists that explain the letters. '#' is wall and '.' is nothing. x runs east, z runs south, y up; east is yaw 0 and
+// yaw grows clockwise as seen from above, so south is a quarter turn. No drawing here.
+export const CELL = 2, STEP_UP = 0.6, HEAD = 1.7;
+export const HARDER = ['easy', 'normal', 'hard'], FACES = { east: 0, south: Math.PI / 2, west: Math.PI, north: -Math.PI / 2 };
+export const CARDS = ['comb', 'hook', 'knot'], ITEMS = ['tacks', 'rags', 'liniment', 'liniment-large', 'padding'];
+const WALLS = ['brick', 'plank', 'tile', 'plaster', 'iron'], GROUNDS = ['flags', 'boards', 'cobbles', 'iron'], DYES = ['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'magenta', 'accent'];
+const LIMIT = { size: 96, foes: 150, events: 10 };
+const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+
+const word = v => typeof v === 'string' && v.length > 0 && v.length < 400;
+const number = (low, high) => v => typeof v === 'number' && v >= low && v <= high;
+const among = list => v => list.includes(v), yes = v => v === true;
+const texts = v => !!v && typeof v === 'object' && word(v.en) && Object.values(v).every(word);
+// What each entry may say. A name that isn't here is refused, so a mistyped one never passes unseen.
+const AREA = { floor: number(-20, 20), ceiling: number(-20, 40), light: number(0, 1), wall: among(WALLS), ground: among(GROUNDS), dye: among(DYES), sky: yes, beams: yes, machine: among(['loom', 'bales', 'bench']), window: yes, secret: yes, name: texts };
+const DOOR = { door: among(['plain', 'shut', ...CARDS]), floor: number(-20, 20), height: number(2, 8), secret: yes };
+const EXIT = { exit: yes, floor: number(-20, 20), ceiling: number(-20, 40), light: number(0, 1), wall: among(WALLS), ground: among(GROUNDS), dye: among(DYES) };
+const DECOR = ['clock', 'barrel', 'washing', 'cart', 'shaft'];
+const thingRules = kinds => ({
+  start: { start: among(Object.keys(FACES)) },
+  enemy: { enemy: among(kinds.foes), from: among(HARDER), face: among(Object.keys(FACES)) },
+  item: { item: among(ITEMS), from: among(HARDER) }, weapon: { weapon: among(kinds.arms) }, card: { card: among(CARDS) },
+  lamp: { lamp: among(DYES), power: number(0.1, 6), height: number(0.2, 20) },
+  post: { post: yes }, cut: { cut: yes }, decor: { decor: among(DECOR), face: among(Object.keys(FACES)) },
+});
+
+// Everything wrong with a level, as [{ why, what, x, z }]: an empty list means it can be read.
+export function faults(data, kinds) {
+  const out = [], bad = (why, what, x, z) => out.push({ why, what, x, z });
+  const fields = (entry, rules, must, name) => {
+    for (const [key, value] of Object.entries(entry)) if (!rules[key]) bad('field', `${name}.${key}`); else if (!rules[key](value)) bad('value', `${name}.${key}`);
+    for (const key of must) if (!(key in entry)) bad('missing', `${name}.${key}`);
+  };
+  if (!data || data.format !== 1) return [{ why: 'format', what: data?.format }];
+  const { plan, marks, areas, things, events = [] } = data;
+  if (!/^[a-z0-9-]+\/[a-z0-9-]+$/.test(data.id)) bad('value', 'id');
+  if (!texts(data.name)) bad('value', 'name');
+  if (![plan, marks].every(g => Array.isArray(g) && g.length > 2 && g.length <= LIMIT.size && g.every(row => typeof row === 'string'))) return [...out, { why: 'grid', what: 'size' }];
+  const w = plan[0].length;
+  if (w < 3 || w > LIMIT.size || marks.length !== plan.length || [...plan, ...marks].some(row => row.length !== w)) return [...out, { why: 'grid', what: 'rows' }];
+  if (![areas, things].every(o => o && typeof o === 'object') || !Array.isArray(events)) return [...out, { why: 'missing', what: 'lists' }];
+
+  for (const [letter, entry] of Object.entries(areas)) {
+    if ('door' in entry) fields(entry, DOOR, ['door'], letter);
+    else if ('exit' in entry) fields(entry, EXIT, ['exit', 'floor', 'ceiling'], letter);
+    else { fields(entry, AREA, ['floor', 'ceiling'], letter); if (entry.window !== true && !entry.machine && entry.ceiling - entry.floor < HEAD) bad('low', letter); }
+  }
+  const sorts = thingRules(kinds);
+  for (const [letter, entry] of Object.entries(things)) { const sort = Object.keys(sorts).find(s => s in entry); if (sort) fields(entry, sorts[sort], [], letter); else bad('field', letter); }
+
+  const open = (x, z) => plan[z]?.[x] !== undefined && plan[z][x] !== '#', count = { start: 0, exit: 0, enemy: 0 };
+  for (let z = 0; z < plan.length; z++) for (let x = 0; x < w; x++) {
+    const letter = plan[z][x], mark = marks[z][x], thing = things[mark];
+    if (letter !== '#') {
+      if (!areas[letter]) bad('letter', letter, x, z);
+      else if (areas[letter].exit) count.exit++;
+      if (x === 0 || z === 0 || x === w - 1 || z === plan.length - 1) bad('edge', letter, x, z);
+    }
+    if (mark === '.') continue;
+    if (!thing) { bad('letter', mark, x, z); continue; }
+    if (letter === '#' || areas[letter]?.door || areas[letter]?.machine && !thing.lamp) bad('place', mark, x, z);
+    if (thing.start) count.start++;
+    if (thing.enemy) count.enemy++;
+    if (thing.cut && SIDES.filter(([a, b], i) => !open(x + a, z + b) && !open(x + SIDES[(i + 1) % 4][0], z + SIDES[(i + 1) % 4][1])).length !== 1) bad('cut', mark, x, z);
+  }
+  if (count.start !== 1) bad('count', 'start');
+  if (!count.exit) bad('count', 'exit');
+  if (count.enemy > LIMIT.foes) bad('count', 'enemy');
+
+  if (events.length > LIMIT.events) bad('count', 'events');
+  const used = new Set(plan.join('')), given = new Set(Object.values(things).filter(t => t.card).map(t => t.card));
+  const when = { enter: v => used.has(v) && !areas[v]?.door, take: v => given.has(v), open: v => used.has(v) && !!areas[v]?.door };
+  const then = { open: v => used.has(v) && !!areas[v]?.door, wake: v => used.has(v), say: texts };
+  events.forEach((event, i) => {
+    const [cause, ...more] = Object.entries(event?.when ?? {});
+    if (!cause || more.length || !when[cause[0]]?.(cause[1])) bad('value', `events.${i}.when`);
+    if (!Array.isArray(event?.then) || !event.then.length) { bad('value', `events.${i}.then`); return; }
+    for (const act of event.then) for (const [key, value] of Object.entries(act)) if (!then[key]?.(value)) bad('value', `events.${i}.then.${key}`);
+  });
+  return out;
+}
+
+// The level as the rules use it. Cells are numbered row by row. floor and ceil hold heights, door the number of the
+// door in a cell or -1, zone the number of its stretch of one letter, cut the solid corner (1 to 4, clockwise from
+// south-east), or 0.
+export function readLevel(data) {
+  const { plan, marks, areas, things, events = [] } = data, w = plan[0].length, h = plan.length, n = w * h;
+  const level = {
+    id: data.id, name: data.name, w, h, n, areas, events, letter: [...plan.join('')], solid: new Uint8Array(n), floor: new Float32Array(n), ceil: new Float32Array(n),
+    door: new Int16Array(n).fill(-1), doors: [], zone: new Int16Array(n).fill(-1), zones: [], cut: new Uint8Array(n), post: new Uint8Array(n), exit: new Uint8Array(n), foes: [], goods: [], lamps: [], decor: [], start: null,
+  };
+  for (let c = 0; c < n; c++) {
+    const area = areas[level.letter[c]];
+    if (!area) { level.solid[c] = 1; continue; }
+    level.floor[c] = area.floor ?? 0; level.ceil[c] = area.door ? level.floor[c] + (area.height ?? 2.8) : area.ceiling; level.exit[c] = area.exit ? 1 : 0;
+  }
+  // Neighbouring cells with the same letter belong together: a room, or a door two cells wide.
+  for (let c = 0; c < n; c++) {
+    if (level.solid[c] || level.zone[c] >= 0) continue;
+    const id = level.zones.length, cells = [c], letter = level.letter[c]; level.zone[c] = id;
+    for (const at of cells) for (const [a, b] of SIDES) { const next = at + a + b * w; if (level.letter[next] === letter && level.zone[next] < 0) { level.zone[next] = id; cells.push(next); } }
+    const area = areas[letter]; level.zones.push({ letter, cells, secret: !!area.secret && !area.door });
+    if (area.door) {
+      for (const at of cells) level.door[at] = level.doors.length;
+      // A door closes the way between two open sides: along x when the cells east and west of it are open.
+      level.doors.push({ letter, cells, kind: area.door, secret: !!area.secret, along: level.letter[c - 1] !== '#' && level.letter[cells.at(-1) + 1] !== '#' ? 'x' : 'z' });
+    }
+  }
+  marks.join('').split('').forEach((mark, c) => {
+    const thing = things[mark]; if (!thing) return;
+    const x = (c % w + 0.5) * CELL, z = (Math.floor(c / w) + 0.5) * CELL, y = level.floor[c], at = { x, y, z, cell: c };
+    if (thing.start) level.start = { ...at, yaw: FACES[thing.start] };
+    else if (thing.enemy) level.foes.push({ ...at, kind: thing.enemy, from: HARDER.indexOf(thing.from ?? 'easy'), yaw: FACES[thing.face ?? 'south'] });
+    else if (thing.item || thing.weapon || thing.card) level.goods.push({ ...at, sort: thing.item ? 'item' : thing.weapon ? 'weapon' : 'card', what: thing.item ?? thing.weapon ?? thing.card, from: HARDER.indexOf(thing.from ?? 'easy') });
+    else if (thing.lamp) level.lamps.push({ ...at, y: y + (thing.height ?? 2.6), color: thing.lamp, power: thing.power ?? 1 });
+    else if (thing.post) level.post[c] = 1;
+    else if (thing.cut) level.cut[c] = 1 + SIDES.findIndex(([a, b], i) => { const [p, q] = SIDES[(i + 1) % 4]; return level.solid[c + a + b * w] && level.solid[c + p + q * w]; });
+    else level.decor.push({ ...at, kind: thing.decor, yaw: FACES[thing.face ?? 'south'] });
+  });
+  return level;
+}
+export const cellOf = (level, x, z) => Math.floor(z / CELL) * level.w + Math.floor(x / CELL);

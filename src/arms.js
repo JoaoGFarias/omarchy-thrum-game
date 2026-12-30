@@ -1,0 +1,68 @@
+// ---- Weapons: aiming and firing ------------------------------------------------------------------------------------
+import { KINDS, EYE, chest, hurtFoe, turnTo } from './foes.js';
+import { ray, clear } from './space.js';
+
+// uses: what it fires, or nothing. rate: shots a second. push: how hard it shoves, in m/s.
+export const ARMS = [
+  { id: 'hook', damage: 35, rate: 2.2, reach: 2.7, arc: 0.7, push: 3.5, quiet: true },
+  { id: 'tack-gun', uses: 'tacks', damage: 12, rate: 4, push: 1 },
+  { id: 'rag-gun', uses: 'rags', damage: 9, rate: 1.1, push: 1.5, spread: [[-0.13, 0.02], [-0.09, -0.03], [-0.05, 0.04], [-0.015, -0.01], [0.015, 0.03], [0.05, -0.04], [0.09, 0.01], [0.13, -0.02]] },
+];
+export const armOf = id => ARMS.findIndex(a => a.id === id);
+export const START = { tacks: 50, rags: 0 }, HOLDS = { tacks: 200, rags: 40 }, GIVES = { tacks: 15, rags: 6, liniment: 15, 'liniment-large': 40, padding: 40 };
+// How far beside a foe the aim may be and still count, in radians, by the strength of the help.
+export const HELP = [0, 0.035, 0.075, 0.13], SHOT = 60;
+
+// The foe nearest to the middle of the view that can be seen and is close enough to it, or null.
+export function onTarget(r, extra = HELP[r.how.help]) {
+  const { me } = r, from = { x: me.x, y: me.y + EYE, z: me.z }; let best = null, least = Infinity;
+  for (const f of r.foes) {
+    if (f.mode === 'dead') continue;
+    const d = Math.hypot(f.x - me.x, f.z - me.z), off = Math.abs(turnTo(me.yaw, Math.atan2(f.z - me.z, f.x - me.x))), room = Math.atan2(f.r, d) + extra;
+    if (d > SHOT || off > room || off >= least || !clear(r.level, r.doors, from, chest(f))) continue;
+    best = f; least = off;
+  }
+  return best;
+}
+
+// Fires the weapon in hand, if it is ready and has something to fire.
+export function fire(r, out) {
+  const { me } = r, arm = ARMS[me.arm];
+  if (me.cool > 0) return;
+  if (arm.uses && !me.ammo[arm.uses]) { if (!me.dry) out.push({ type: 'empty', x: me.x, y: me.y, z: me.z, what: arm.uses }); me.dry = true; return; }
+  me.cool += 1 / arm.rate; me.dry = false; if (arm.uses) me.ammo[arm.uses]--; if (!arm.quiet) r.noise = true;
+  r.tally.shots++;
+  const before = r.tally.hits, shot = { type: 'shot', arm: arm.id, x: me.x, y: me.y, z: me.z, ends: [] }; out.push(shot);
+  if (arm.reach) swing(r, arm, shot, out);
+  else {
+    const target = onTarget(r), at = target && chest(target), from = { x: me.x, y: me.y + EYE, z: me.z };
+    const yaw = target ? Math.atan2(at.z - from.z, at.x - from.x) : me.yaw, rise = target ? Math.atan2(at.y - from.y, Math.hypot(at.x - from.x, at.z - from.z)) : 0, struck = new Map();
+    for (const [side, up] of arm.spread ?? [[0, 0]]) {
+      const d = [Math.cos(yaw + side) * Math.cos(rise + up), Math.sin(rise + up), Math.sin(yaw + side) * Math.cos(rise + up)], wall = ray(r.level, r.doors, from.x, from.y, from.z, ...d, SHOT);
+      const [f, t] = firstFoe(r, from, d, wall.t);
+      shot.ends.push({ x: from.x + d[0] * t, y: from.y + d[1] * t, z: from.z + d[2] * t, n: f ? null : [wall.nx, wall.ny, wall.nz], what: f ? 'foe' : wall.what });
+      if (f) struck.set(f, (struck.get(f) ?? 0) + 1);
+    }
+    for (const [f, n] of struck) { r.tally.hits++; hurtFoe(r, f, arm.damage * n, null, [Math.cos(yaw) * arm.push * n, Math.sin(yaw) * arm.push * n], out); }
+  }
+  if (r.tally.hits > before) r.tally.good++;
+}
+function swing(r, arm, shot, out) {
+  const { me } = r, near = r.foes.filter(f => f.mode !== 'dead' && Math.hypot(f.x - me.x, f.z - me.z) - f.r < arm.reach - 0.4 && Math.abs(f.y - me.y) < 1.3 && Math.abs(turnTo(me.yaw, Math.atan2(f.z - me.z, f.x - me.x))) < arm.arc && clear(r.level, r.doors, { x: me.x, y: me.y + 1.2, z: me.z }, chest(f)));
+  for (const f of near) { r.tally.hits++; const c = chest(f); shot.ends.push({ ...c, n: null, what: 'foe' }); hurtFoe(r, f, arm.damage, null, [Math.cos(me.yaw) * arm.push, Math.sin(me.yaw) * arm.push], out); }
+  if (near.length) return;
+  const wall = ray(r.level, r.doors, me.x, me.y + 1.3, me.z, Math.cos(me.yaw), 0, Math.sin(me.yaw), arm.reach - 0.6);
+  if (wall.what) shot.ends.push({ x: wall.x, y: wall.y, z: wall.z, n: [wall.nx, wall.ny, wall.nz], what: wall.what });
+}
+// The first foe a line meets before far, as an upright cylinder, and how far away.
+function firstFoe(r, o, d, far) {
+  let best = null, t = far; const flat = d[0] ** 2 + d[2] ** 2;
+  for (const f of r.foes) {
+    if (f.mode === 'dead') continue;
+    const px = o.x - f.x, pz = o.z - f.z, half = px * d[0] + pz * d[2], root = half * half - flat * (px * px + pz * pz - f.r * f.r);
+    if (root < 0) continue;
+    const at = Math.max(0, (-half - Math.sqrt(root)) / flat), y = o.y + d[1] * at;
+    if (half < 0 && at < t && y > f.y - 0.1 && y < f.y + KINDS[f.kind].tall + 0.1) { best = f; t = at; }
+  }
+  return [best, t];
+}

@@ -1,0 +1,155 @@
+// ---- Cloth: every surface, drawn from the theme's colours -------------------------------------------------------------
+// A surface is a colour picture and a relief, both made here. The whole mill is woven, so a fine weave lies over all.
+const DARK = PALETTE.mode === 'dark', clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix_ = (a, b, k) => a + (b - a) * k;
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), tone = (a, b, k) => blend(a, b, k);
+const dice = (x, y) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+// Noise that repeats after p cells, so surfaces join without a seam.
+function grain(x, y, p, s = 0) { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), at = (m, n) => dice(((m % p) + p) % p + s * 97, ((n % p) + p) % p + s * 31); return mix_(mix_(at(i, j), at(i + 1, j), u), mix_(at(i, j + 1), at(i + 1, j + 1), u), v); }
+const cloud = (u, v, p, s) => grain(u * p, v * p, p, s) * 0.55 + grain(u * p * 2, v * p * 2, p * 2, s + 1) * 0.28 + grain(u * p * 4, v * p * 4, p * 4, s + 2) * 0.17;
+
+// The theme's colours as the mill wears them. In a light theme everything is bleached and stands in white mist.
+const DIP = Object.fromEntries(['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'magenta', 'accent'].map(n => [n, PALETTE[n]]));
+const _dim = DARK ? '#000000' : '#ffffff', NIGHT = DARK ? tone(PALETTE.background, '#000000', 0.25) : tone(PALETTE.background, '#ffffff', 0.2);
+const HUES = {
+  brick: tone(tone(PALETTE.red, PALETTE.orange, 0.55), DARK ? PALETTE.muted : '#f4efe8', DARK ? 0.42 : 0.5), mortar: tone(PALETTE.foreground, DARK ? PALETTE.background : '#ffffff', 0.62),
+  plank: tone(tone(PALETTE.orange, PALETTE.yellow, 0.5), DARK ? PALETTE.muted : '#f2ead8', DARK ? 0.4 : 0.52), tile: tone(PALETTE.foreground, DARK ? '#ffffff' : '#ffffff', DARK ? 0.12 : 0.72), plaster: tone(PALETTE.foreground, DARK ? PALETTE.yellow : '#ffffff', DARK ? 0.25 : 0.7),
+  flags: tone(PALETTE.foreground, DARK ? PALETTE.muted : '#ffffff', DARK ? 0.45 : 0.5), cobbles: tone(tone(PALETTE.blue, PALETTE.foreground, 0.6), DARK ? PALETTE.muted : '#ffffff', 0.45), iron: tone(PALETTE.muted, DARK ? PALETTE.foreground : '#30323c', DARK ? 0.35 : 0.55),
+};
+const BLOOD = tone(PALETTE.red, '#7a0010', 0.55), GORE = tone(PALETTE.red, '#3a0008', 0.62), BRASS = tone(PALETTE.yellow, PALETTE.orange, 0.35), LINEN = DARK ? tone(PALETTE.foreground, PALETTE.yellow, 0.3) : tone(PALETTE.foreground, PALETTE.yellow, 0.35);
+
+// paint(u, v) gives [height 0 to 1, red, green, blue, dye 0 to 1, gloss 0 to 1] for a point of the surface.
+function surface(size, deep, paint) {
+  const n = size * size, high = new Float32Array(n), color = new Uint8Array(n * 4), relief = new Uint8Array(n * 4);
+  for (let y = 0, i = 0; y < size; y++) for (let x = 0; x < size; x++, i++) { const p = paint((x + 0.5) / size, (y + 0.5) / size); high[i] = p[0]; for (let k = 0; k < 3; k++) color[i * 4 + k] = clamp(p[k + 1], 0, 1) * 255; color[i * 4 + 3] = clamp(p[4], 0, 1) * 255; relief[i * 4 + 2] = clamp(p[5], 0, 1) * 255; relief[i * 4 + 3] = 255; }
+  for (let y = 0, i = 0; y < size; y++) for (let x = 0; x < size; x++, i++) { const row = y * size, e = high[row + (x + 1) % size] - high[row + (x + size - 1) % size], s = high[(y + 1) % size * size + x] - high[(y + size - 1) % size * size + x]; relief[i * 4] = clamp(0.5 - e * deep, 0, 1) * 255; relief[i * 4 + 1] = clamp(0.5 - s * deep, 0, 1) * 255; }
+  const make = (data, srgb) => { const t = new THREE.DataTexture(data, size, size); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
+  return { map: make(color, true), relief: make(relief, false) };
+}
+const lit_ = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+function makeSurfaces() {
+  const c = Object.fromEntries(Object.entries(HUES).map(([k, v]) => [k, rgb(v)])), shade = DARK ? 1 : 0.55;       // how far dirt and joints darken: less in a light theme
+  const dark = (v, k) => 1 - (1 - v) * k;
+  return {
+    // Four metres of wall: bricks of half a metre, rough and unequal, each pushed a little in or out.
+    brick: surface(512, 3.2, (u, v) => {
+      const row = Math.floor(v * 20), at = u * 8 + (row % 2) * 0.5, i = Math.floor(at), fx = (at - i) * 0.5, fy = (v * 20 - row) * 0.2, wob = (cloud(u, v, 16, 3) - 0.5) * 0.022, edge = Math.min(fx, 0.5 - fx, fy, 0.2 - fy) + wob, face = smooth(0.006, 0.022, edge), id = dice(((i % 8) + 8) % 8, row + 50), rough = cloud(u, v, 24, 7);
+      const hue = lit_(c.brick, dark(0.72 + id * 0.42 + (rough - 0.5) * 0.35, shade + 0.2)), burnt = id > 0.86 ? 0.62 : 1, joint = lit_(c.mortar, 0.5 + rough * 0.3), old = dark(0.8 + cloud(u, v, 4, 11) * 0.4, shade + 0.25);
+      return [face * (0.7 + id * 0.3) + rough * 0.18, ...[0, 1, 2].map(k => mix_(joint[k], hue[k] * dark(burnt, shade), face) * old), 0, 0.12 * face];
+    }),
+    plank: surface(512, 2.6, (u, v) => {
+      const at = u * 16, i = Math.floor(at), f = at - i, id = dice(i, 9), edge = Math.min(f, 1 - f), run = grain(u * 128, v * 4 + id * 8, 128, 5) * 0.6 + grain(u * 64, v * 8 + id * 4, 64, 6) * 0.4, knot = grain(u * 16, v * 8, 16, 21) > 0.86 ? 0.75 : 1, gap = smooth(0.02, 0.08, edge), nail = Math.hypot((f - 0.5) * 0.25, ((v * 4 + id * 0) % 2) - 1.9) < 0.012 ? 0.3 : 1;
+      const k = dark((0.62 + id * 0.3 + run * 0.35) * knot, shade + 0.15) * mix_(0.35, 1, gap) * nail; return [gap * 0.8 + run * 0.25, ...lit_(c.plank, k), 0, 0.2];
+    }),
+    tile: surface(512, 2.4, (u, v) => {
+      const row = Math.floor(v * 20), at = u * 10 + (row % 2) * 0.5, i = Math.floor(at), fx = (at - i) * 0.4, fy = (v * 20 - row) * 0.2, edge = Math.min(fx, 0.4 - fx, fy, 0.2 - fy), face = smooth(0.004, 0.011, edge), dome = smooth(0.0, 0.035, edge), id = dice(((i % 10) + 10) % 10, row + 7), crack = id > 0.93 ? smooth(0.0, 0.01, Math.abs(fx - 0.2 + (fy - 0.1) * 0.8 + (cloud(u, v, 32, 2) - 0.5) * 0.06)) : 1, dirt = dark(0.72 + cloud(u, v, 5, 4) * 0.5, shade + 0.25);
+      const k = mix_(0.42, (0.86 + id * 0.14) * mix_(0.5, 1, crack), face) * dirt; return [dome * 0.9 + crack * 0.05, ...lit_(c.tile, k), 0, 0.85 * face];
+    }),
+    plaster: surface(256, 2, (u, v) => { const q = cloud(u, v, 6, 8), w = cloud(u, v, 24, 9), chip = smooth(0.62, 0.66, q); return [w * 0.25 + (1 - chip) * 0.5, ...lit_(c.plaster, dark(mix_(0.8 + w * 0.25, 0.5 + w * 0.2, chip), shade + 0.2)), 0, 0.08]; }),
+    flags: surface(512, 2.4, (u, v) => {
+      const row = Math.floor(v * 4), at = u * 3 + dice(row, 3), i = Math.floor(at), fx = (at - i) * 1.33, fy = (v * 4 - row), wob = (cloud(u, v, 12, 31) - 0.5) * 0.05, edge = Math.min(fx, 1.33 - fx, fy, 1 - fy) + wob, face = smooth(0.012, 0.05, edge), id = dice(((i % 3) + 3) % 3, row + 77), q = cloud(u, v, 16, 33);
+      return [face * (0.75 + id * 0.15) + q * 0.3, ...lit_(c.flags, mix_(0.3, dark(0.62 + id * 0.24 + q * 0.3, shade + 0.2), face)), 0, 0.3 * face * (0.5 + q)];
+    }),
+    boards: surface(512, 2.2, (u, v) => {
+      const at = v * 14, i = Math.floor(at), f = at - i, id = dice(i, 19), long = u * 2 + id * 2, j = Math.floor(long), g = long - j, edge = Math.min(f, 1 - f), end = Math.min(g, 1 - g) * 8, run = grain(u * 6 + id * 6, v * 112, 112, 15) * 0.6 + grain(u * 12, v * 56, 56, 16) * 0.4, gap = Math.min(smooth(0.02, 0.09, edge), smooth(0.01, 0.05, end)), own = dice(i, ((j % 2) + 2) % 2 + 40), wear = dark(0.75 + cloud(u, v, 5, 17) * 0.45, shade + 0.2);
+      return [gap * 0.8 + run * 0.2, ...lit_(c.plank, dark(0.52 + own * 0.28 + run * 0.3, shade + 0.15) * mix_(0.3, 1, gap) * wear), 0, 0.28];
+    }),
+    // Setts: rounded stones in rows, wet between.
+    cobbles: surface(512, 4, (u, v) => {
+      const row = Math.floor(v * 16), at = u * 14 + (row % 2) * 0.5 + (dice(row, 61) - 0.5) * 0.2, i = Math.floor(at), fx = at - i - 0.5, fy = v * 16 - row - 0.5, id = dice(((i % 14) + 14) % 14, row + 200), d = Math.pow(Math.pow(Math.abs(fx) * 2.1, 3.2) + Math.pow(Math.abs(fy) * 2.1, 3.2), 1 / 3.2) + (cloud(u, v, 32, 41) - 0.5) * 0.18, top = 1 - smooth(0.62, 1, d), q = cloud(u, v, 6, 43);
+      return [top * (0.8 + id * 0.2) + q * 0.08, ...lit_(c.cobbles, mix_(0.24, dark(0.58 + id * 0.34 + q * 0.2, shade + 0.2), top)), 0, mix_(0.75, 0.35, top)];
+    }),
+    iron: surface(256, 1.6, (u, v) => { const q = cloud(u, v, 8, 51), w = cloud(u, v, 32, 52), rust = smooth(0.58, 0.72, q), r = rgb(tone(PALETTE.orange, '#40200c', 0.45)), k = 0.7 + w * 0.4; return [w * 0.4, mix_(c.iron[0] * k, r[0] * k, rust * 0.7), mix_(c.iron[1] * k, r[1] * k, rust * 0.7), mix_(c.iron[2] * k, r[2] * k, rust * 0.7), 0, 0.6 * (1 - rust)]; }),
+    // Plain cloth, taking its colour from what wears it: a coarse basket weave with worn places.
+    cloth: surface(256, 2.6, (u, v) => { const n = 32, x = u * n, y = v * n, over = (Math.floor(x) + Math.floor(y)) % 2, fx = x % 1 - 0.5, fy = y % 1 - 0.5, bow = Math.cos((over ? fy : fx) * Math.PI) * 0.5 + Math.cos((over ? fx : fy) * Math.PI) * 0.5, q = cloud(u, v, 8, 71), k = 0.6 + bow * 0.4 + (q - 0.5) * 0.35; return [bow * 0.9 + q * 0.3, k, k, k, 1, 0.05]; }),
+    metal: surface(128, 1, (u, v) => { const w = cloud(u, v, 16, 81), s = grain(u * 4, v * 128, 128, 82), k = 0.72 + w * 0.2 + s * 0.16; return [w * 0.3 + s * 0.2, k, k, k, 1, 0.9]; }),
+    skin: surface(128, 1.4, (u, v) => { const w = cloud(u, v, 16, 91), k = 0.72 + w * 0.4; return [w, k, k, k, 1, 0.25]; }),
+  };
+}
+// The fine weave over everything: a twill, seen only from close by.
+function makeWeave() { return surface(128, 1.6, (u, v) => { const n = 16, x = Math.floor(u * n), y = Math.floor(v * n), over = ((x + y) % 4 + 4) % 4 < 2, fx = u * n - x - 0.5, fy = v * n - y - 0.5, k = Math.cos((over ? fy : fx) * Math.PI); return [k, 0.72 + k * 0.28, 0.72 + k * 0.28, 0.72 + k * 0.28, 1, 0]; }); }
+
+// One way of lighting for walls, figures and hands. Lamps that stand still are worked out beforehand and arrive as a
+// colour (aLit) and the way it comes from (aWay); up to eight moving lights are added for every point.
+const LIGHTS = 8, lights = { at: Array.from({ length: LIGHTS }, () => new THREE.Vector4()), glow: Array.from({ length: LIGHTS }, () => new THREE.Vector3()) };
+const _mist = new THREE.Color(NIGHT), shared_ = { uAt: { value: lights.at }, uGlow: { value: lights.glow }, uMist: { value: _mist }, uFar: { value: new THREE.Vector2(DARK ? 12 : 10, DARK ? 75 : 62) }, uWeave: { value: null }, uWeaveRelief: { value: null }, uRim: { value: new THREE.Color(DARK ? tone(PALETTE.foreground, PALETTE.accent, 0.35) : tone(PALETTE.foreground, '#000000', 0.5)) }, uTime: { value: 0 }, uEmber: { value: new THREE.Color(PALETTE.orange) }, uHurt: { value: new THREE.Color(DARK ? '#ffffff' : PALETTE.red) } };
+function woven(skin, kind = 'wall') {
+  const figure = kind !== 'wall';
+  return new THREE.ShaderMaterial({
+    defines: { [kind.toUpperCase()]: 1, ...(figure ? { FIGURE: 1 } : {}), ...(DARK ? { NIGHT: 1 } : {}) }, side: kind === 'wall' ? THREE.FrontSide : THREE.DoubleSide,
+    uniforms: { ...shared_, uMap: { value: skin.map }, uRelief: { value: skin.relief }, uLit: { value: new THREE.Color(1, 1, 1) }, uWay: { value: new THREE.Vector3(0, 1, 0) } },
+    vertexShader: `
+      attribute vec3 aDye; attribute float aMark;
+      #ifdef WALL
+        attribute vec3 aLit; attribute vec3 aWay;
+      #endif
+      #ifdef CROWD
+        attribute vec3 iLit; attribute vec3 iWay; attribute vec2 iState;
+      #endif
+      uniform vec3 uLit; uniform vec3 uWay;
+      varying vec3 vAt; varying vec3 vUp; varying vec2 vUv; varying vec3 vDye; varying vec3 vLit; varying vec3 vWay; varying float vMark; varying vec2 vState;
+      void main() {
+        vec4 at = vec4(position, 1.0); vec3 up = normal;
+        #ifdef USE_INSTANCING
+          at = instanceMatrix * at; up = mat3(instanceMatrix) * up;
+        #endif
+        at = modelMatrix * at; up = mat3(modelMatrix) * up;
+        vAt = at.xyz; vUp = normalize(up); vUv = uv; vDye = aDye; vMark = aMark; vState = vec2(0.0);
+        #ifdef WALL
+          vLit = aLit; vWay = aWay;
+        #else
+          vLit = uLit; vWay = uWay;
+        #endif
+        #ifdef CROWD
+          vLit = iLit; vWay = iWay; vState = iState;
+        #endif
+        gl_Position = projectionMatrix * viewMatrix * at;
+        #ifdef HAND
+          gl_Position.z = gl_Position.z * 0.06 - gl_Position.w * 0.94;   // hands are drawn in front of any wall
+        #endif
+      }`,
+    fragmentShader: `
+      uniform sampler2D uMap, uRelief, uWeave, uWeaveRelief; uniform vec4 uAt[${LIGHTS}]; uniform vec3 uGlow[${LIGHTS}]; uniform vec3 uMist, uRim, uEmber, uHurt; uniform vec2 uFar; uniform float uTime;
+      varying vec3 vAt; varying vec3 vUp; varying vec2 vUv; varying vec3 vDye; varying vec3 vLit; varying vec3 vWay; varying float vMark; varying vec2 vState;
+      void main() {
+        vec4 skin = texture2D(uMap, vUv); vec4 relief = texture2D(uRelief, vUv); vec3 up = normalize(vUp); vec3 eye = cameraPosition - vAt; float far = length(eye); eye /= far;
+        #ifdef FIGURE
+          if (!gl_FrontFacing) up = -up;
+        #endif
+        vec3 q0 = dFdx(vAt), q1 = dFdy(vAt); vec2 s0 = dFdx(vUv), s1 = dFdy(vUv);
+        vec3 t = q0 * s1.y - q1 * s0.y, b = q1 * s0.x - q0 * s1.x; float big = max(dot(t, t), dot(b, b)); float inv = big > 0.0 ? inversesqrt(big) : 0.0;
+        vec2 tilt = relief.xy * 2.0 - 1.0; vec3 albedo = skin.rgb;
+        #ifdef WALL
+          float close = smoothstep(9.0, 1.5, far); vec2 fine = vUv * 14.0; albedo *= mix(1.0, texture2D(uWeave, fine).r * 1.12, close * 0.75); tilt += (texture2D(uWeaveRelief, fine).xy * 2.0 - 1.0) * close * 0.55;
+          albedo = mix(albedo, dot(albedo, vec3(0.45, 0.4, 0.15)) * vDye * 1.9, clamp(vMark, 0.0, 1.0));
+        #else
+          albedo = mix(albedo, albedo * vDye, skin.a);
+        #endif
+        vec3 n = normalize(up + (t * tilt.x + b * tilt.y) * inv * 0.9);
+        float lean = length(vWay); vec3 way = lean > 0.001 ? vWay / lean : up;
+        float front = dot(n, way), sheen = pow(max(dot(n, normalize(way + eye)), 0.0), 24.0) * relief.b;
+        vec3 light = vLit * (mix(1.0, max(front, 0.0) * 1.55 + 0.12, lean) + sheen * 1.4);
+        for (int i = 0; i < ${LIGHTS}; i++) {
+          vec3 to = uAt[i].xyz - vAt; float d = length(to); if (d > uAt[i].w) continue; to /= d; float fade = 1.0 - d / uAt[i].w;
+          light += uGlow[i] * fade * fade * (max(dot(n, to), 0.0) * 0.85 + 0.15 + pow(max(dot(n, normalize(to + eye)), 0.0), 20.0) * relief.b * 0.8);
+        }
+        vec3 color = albedo * light;
+        #ifdef FIGURE
+          float edge = pow(1.0 - max(dot(up, eye), 0.0), 2.6);
+          #ifdef NIGHT
+            color += uRim * edge * (0.16 + 0.35 * dot(vLit, vec3(0.33)));
+          #else
+            color = mix(color, uRim * 0.25, edge * 0.55);
+          #endif
+          color = mix(color, uEmber * 2.4, clamp(vMark * (0.12 + vState.y), 0.0, 1.0));
+          color = mix(color, uHurt, vState.x * 0.75);
+        #endif
+        #ifndef HAND
+          float haze = smoothstep(uFar.x, uFar.y, far); color = mix(color, uMist, haze * 0.92);
+        #endif
+        gl_FragColor = vec4(color, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+}
