@@ -16,8 +16,8 @@
   "mutation": {
     "src/level.js": ["test/level.test.js"],
     "src/space.js": ["test/space.test.js"],
-    "src/foes.js": ["test/foes.test.js", "test/round.test.js"],
-    "src/arms.js": ["test/arms.test.js", "test/round.test.js"],
+    "src/foes.js": ["test/round.test.js"],
+    "src/arms.js": ["test/round.test.js"],
     "src/round.js": ["test/round.test.js"],
     "src/solve.js": ["test/solve.test.js"],
     "src/shared/kit.js": ["test/kit.test.js"]
