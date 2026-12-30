@@ -23,19 +23,19 @@ export function chance(r) { r.seed = (r.seed + 0x6d2b79f5) >>> 0; let t = Math.i
 export const newFoe = (spot, id) => ({ id, kind: spot.kind, x: spot.x, y: spot.y, z: spot.z, r: KINDS[spot.kind].r, yaw: spot.yaw, hp: KINDS[spot.kind].hp, mode: 'idle', left: 0, cool: 0, sore: 0, sees: false, vx: 0, vz: 0, drift: 1, foe: -1, grudge: 0, aim: null, torn: false });
 export const chest = f => ({ x: f.x, y: f.y + (f.kind ? KINDS[f.kind].tall * 0.68 : EYE - 0.25), z: f.z });
 const eyes = f => ({ x: f.x, y: f.y + (f.kind ? KINDS[f.kind].tall * 0.9 : EYE), z: f.z });
-const tell = (out, type, f, more) => out.push({ type, id: f.id, kind: f.kind, x: f.x, y: f.y, z: f.z, ...more });
+const told = (out, type, f, more) => out.push({ type, id: f.id, kind: f.kind, x: f.x, y: f.y, z: f.z, ...more });
 
-export function notice(f, out, delay) { if (f.mode !== 'idle') return; f.mode = 'hunt'; f.cool = delay; tell(out, 'wake', f); }
+export function notice(f, out, delay) { if (f.mode !== 'idle') return; f.mode = 'hunt'; f.cool = delay; told(out, 'wake', f); }
 
 // Damage to a foe. by: the foe that did it, or null for the player. push: a shove, as [x, z] in m/s.
 export function hurtFoe(r, f, damage, by, push, out) {
   f.hp -= damage; f.sore += damage; f.vx += push[0]; f.vz += push[1];
-  if (f.hp <= 0) { f.torn = f.hp <= -20; f.mode = 'dead'; f.left = 0; f.yaw = push[0] || push[1] ? Math.atan2(-push[1], -push[0]) : f.yaw; if (!by) r.tally.kills++; tell(out, 'kill', f, { torn: f.torn, push, mine: !by }); return; }
+  if (f.hp <= 0) { f.torn = f.hp <= -20; f.mode = 'dead'; f.left = 0; f.yaw = push[0] || push[1] ? Math.atan2(-push[1], -push[0]) : f.yaw; if (!by) r.tally.kills++; told(out, 'kill', f, { torn: f.torn, push, mine: !by }); return; }
   notice(f, out, 0.4);
   if (by && by.kind !== f.kind) { f.foe = by.id; f.grudge = GRUDGE; f.sees = true; }
   const flinch = f.sore >= KINDS[f.kind].sore && f.mode !== 'hurt';
-  if (flinch) { f.sore = 0; f.mode = 'hurt'; f.left = FLINCH; f.cool = Math.max(f.cool, 0.3); }
-  tell(out, 'hit', f, { damage, flinch, push });
+  if (flinch) { f.sore = 0; f.mode = 'hurt'; f.left = FLINCH; f.cool = Math.max(f.cool, FLINCH + 0.45); }
+  told(out, 'hit', f, { damage, flinch, push });
 }
 
 // Damage to the player: padding takes a third of it while it lasts.
@@ -71,15 +71,15 @@ export function stepFoe(r, f, dt, out) {
 
   // Hunting: attack if it can, or else move.
   if (f.sees && f.cool <= 0 && d < kind.far && Math.abs(turnTo(f.yaw, way)) < 0.5 && Math.abs(goal.y - f.y) < (kind.does === 'slash' ? 1.2 : 99) && r.starts.length < skill.starts) {
-    r.starts.push(r.t); f.mode = 'warn'; f.left = f.whole = kind.warn * (goal === r.me ? skill.warn : 1); f.aim = null; tell(out, 'warn', f, { lasts: f.left }); return;
+    r.starts.push(r.t); f.mode = 'warn'; f.left = f.whole = kind.warn * (goal === r.me ? skill.warn : 1); f.aim = null; told(out, 'warn', f, { lasts: f.left }); return;
   }
   if (f.sees && d < kind.near) {        // near enough: sidle, and step back from someone right in front of it
     if (chance(r) < dt * 0.8) f.drift = -f.drift;
     if (go(r, f, way + (d < 3 ? Math.PI : f.drift * 1.6), kind.speed * 0.6, dt)) f.drift = -f.drift;
     head(f, way, dt); return;
   }
-  let to = way;
-  if (f.sees && d < 12 && Math.abs(goal.y - f.y) < 0.7) { if (kind.does === 'slash' && d > 3.5) to += Math.sin(r.t * 4 + f.id * 2) * 0.6; }
+  let to = way; const cells = r.map[cellOf(r.level, f.x, f.z)];
+  if (f.sees && d < 12 && Math.abs(goal.y - f.y) < 0.7 && (goal !== r.me || cells < d)) { if (kind.does === 'slash' && d > 3.5) to += Math.sin(r.t * 4 + f.id * 2) * 0.6; }
   else {
     const here = cellOf(r.level, f.x, f.z), next = downhill(r.level, r.map, here);
     if (next === here && goal === r.me && d > 3) { head(f, way, dt); return; }                 // no way there: it waits, and still attacks what it sees
@@ -98,17 +98,17 @@ function warn(r, f, goal, way, dt, out) {
   }
   if (f.left > 0) return;
   f.mode = 'rest'; f.left = kind.rest; f.cool = kind.every * (0.8 + chance(r) * 0.5);
-  if (kind.does === 'slash') { f.mode = 'leap'; f.left = 0.2; f.aim = null; tell(out, 'leap', f); return; }
+  if (kind.does === 'slash') { f.mode = 'leap'; f.left = 0.2; f.aim = null; told(out, 'leap', f); return; }
   if (kind.does === 'thread') {
     const [x, y, z] = f.aim, len = Math.hypot(x - from.x, y - from.y, z - from.z), u = [(x - from.x) / len, (y - from.y) / len, (z - from.z) / len], c = chest(goal);
     const along = (c.x - from.x) * u[0] + (c.y - from.y) * u[1] + (c.z - from.z) * u[2], miss = Math.hypot(from.x + u[0] * along - c.x, (from.y + u[1] * along - c.y) * 0.6, from.z + u[2] * along - c.z);
-    f.aim = null; tell(out, 'thread', f, { from: [from.x, from.y, from.z], to: [x, y, z] });
+    f.aim = null; told(out, 'thread', f, { from: [from.x, from.y, from.z], to: [x, y, z] });
     if (along > 0 && along < len + 0.5 && miss < 0.55) land(r, f, goal, kind.damage, out);
     return;
   }
   const c = chest(goal), a = chest(f), far = Math.hypot(c.x - a.x, c.y - a.y, c.z - a.z), v = kind.flies * SKILL[r.how.skill].flies;
   r.shots.push({ x: a.x, y: a.y, z: a.z, vx: (c.x - a.x) / far * v, vy: (c.y - a.y) / far * v, vz: (c.z - a.z) / far * v, by: f.id, age: 0 });
-  tell(out, 'throw', f);
+  told(out, 'throw', f);
 }
 function land(r, f, goal, damage, out) {
   if (goal === r.me) hurtMe(r, damage, f, f.kind, out);

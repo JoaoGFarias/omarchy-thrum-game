@@ -70,7 +70,7 @@ export function faults(data, kinds) {
   if (count.enemy > LIMIT.foes) bad('count', 'enemy');
 
   if (events.length > LIMIT.events) bad('count', 'events');
-  const used = new Set(plan.join('')), given = new Set(Object.values(things).filter(t => t.card).map(t => t.card));
+  const used = new Set(plan.join('')), given = new Set([...marks.join('')].map(mark => things[mark]?.card).filter(Boolean));
   const when = { enter: v => used.has(v) && !areas[v]?.door, take: v => given.has(v), open: v => used.has(v) && !!areas[v]?.door };
   const then = { open: v => used.has(v) && !!areas[v]?.door, wake: v => used.has(v), say: texts };
   events.forEach((event, i) => {

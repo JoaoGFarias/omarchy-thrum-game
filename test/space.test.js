@@ -1,0 +1,40 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { walk, ray, clear, flood, downhill, FAR } from '../src/space.js';
+import { cellOf } from '../src/level.js';
+import { level, ROOM, blank, put } from '../testlib/levels.js';
+
+const near = (a, b, d = 0.01) => assert.ok(Math.abs(a - b) <= d, `${a} is not ${b}`), body = (x, z, y = 0) => ({ x, y, z, r: 0.4 });
+const run = (l, doors, b, dx, dz, n = 60) => { let hit = false; for (let i = 0; i < n; i++) hit = walk(l, doors, b, dx / n, dz / n, 1 / 60) || hit; return hit; };
+const plain = level(ROOM);
+
+test('walls stop you a body’s width away, and you slide along them', () => { const b = body(4, 4); assert.equal(run(plain, [], b, 0, -9), true); near(b.z, 2.4); run(plain, [], b, 5, -5); near(b.z, 2.4); near(b.x, 9); assert.equal(walk(plain, [], b, 0, 0.1, 1 / 60), false); });
+test('a long step in one go still can’t pass a wall', () => { const b = body(4, 4); walk(plain, [], b, 0, -30, 1 / 60); near(b.z, 2.4); });
+test('steps are climbed, ledges are not, and a drop is a fall', () => {
+  const l = level(['#######', '#auhaa#', '#auhaa#', '#######']), b = body(3, 4); run(l, [], b, 2, 0); near(b.y, 0.5); assert.equal(run(l, [], b, 3, 0), true); near(b.x, 5.6);
+  const top = body(7, 4, 1.2); walk(l, [], top, 1.6, 0, 1 / 60); assert.ok(top.y < 1.2 && top.y > 1); run(l, [], top, 0, 0, 30); assert.equal(top.y, 0); assert.equal(run(l, [], top, -3, 0), true);
+});
+test('a low ceiling stops nobody who fits, and a window everybody', () => { const l = level(['#######', '#alwab#', '#######'], undefined), b = body(3, 3); run(l, [], b, 4, 0); near(b.x, 5.6); const low = level(['######', '#alaa#', '######'], undefined, { areas: { l: { floor: 0, ceiling: 1.7, window: true } } }); const c = body(3, 3); assert.equal(run(low, [], c, 4, 0), false); low.ceil[8] = 1.6; const d = body(3, 3); assert.equal(run(low, [], d, 4, 0), true); });
+test('a door holds until it is open, both ways round', () => { const l = level(['######', '#aDaa#', '#D####', '#aa###', '######']), b = body(3, 3); assert.equal(run(l, [0, 0], b, 4, 0), true); near(b.x, 4.48, 0.02); run(l, [1, 0], b, 3, 0); near(b.x, 7.48, 0.03); const c = body(3, 3); run(l, [0, 0], c, 0, 4); near(c.z, 4.48, 0.02); run(l, [0, 1], c, 0, 2.5); near(c.z, 6.98, 0.03); });
+test('columns are round and cut corners slant', () => { const l = level(ROOM, put(blank, [[4, 2, 'i'], [1, 1, '/']])), b = body(6, 5.2); run(l, [], b, 5, 0, 120); assert.ok(b.x > 9.5); assert.ok(b.z > 5.5); const c = body(5, 5); assert.equal(run(l, [], c, -4, -4), true); near(c.x, 3 + 0.4 * Math.SQRT1_2, 0.02); near(c.z, c.x, 0.001); });
+
+test('a line finds the wall, floor and ceiling it meets, and which way they look', () => {
+  const east = ray(plain, [], 4, 1.5, 4, 1, 0, 0, 60); assert.deepEqual([east.what, east.nx, east.nz], ['wall', -1, 0]); near(east.t, 14); const north = ray(plain, [], 4, 1.5, 5, 0, 0, -1, 60); assert.deepEqual([north.what, north.nz], ['wall', 1]); near(north.t, 3);
+  const k = Math.SQRT1_2, down = ray(plain, [], 4, 1.5, 4, k, -k, 0, 60); assert.deepEqual([down.what, down.ny], ['floor', 1]); near(down.x, 5.5); const up = ray(plain, [], 4, 1.5, 4, k, k, 0, 60); assert.deepEqual([up.what, up.ny], ['ceiling', -1]); near(up.y, 4);
+  assert.equal(ray(plain, [], 4, 1.5, 4, 1, 0, 0, 3).what, null); near(ray(plain, [], 4, 1.5, 4, 1, 0, 0, 3).x, 7); assert.equal(ray(plain, [], 0.5, 1, 0.5, 1, 0, 0, 9).t, 0); assert.equal(ray(plain, [], 4, 1.5, 4, 0, -1, 0, 9).what, 'floor');
+});
+test('ledges stop low lines and let high ones by', () => { const l = level(['#######', '#aahaa#', '#######']); assert.equal(ray(l, [], 3, 1, 3, 1, 0, 0, 60).t, 3); near(ray(l, [], 3, 1.6, 3, 1, 0, 0, 60).t, 9); });
+test('doors stop a line in the middle of their cell until they open', () => { const l = level(['######', '#aDaa#', '#D####', '#aa###', '######']); const d = ray(l, [0, 0], 3, 1, 3, 1, 0, 0, 60); assert.deepEqual([d.what, d.nx], ['door', -1]); near(d.x, 5); assert.equal(ray(l, [1, 0], 3, 1, 3, 1, 0, 0, 60).what, 'wall'); const s = ray(l, [0, 0], 3, 1, 3, 0, 0, 1, 60); assert.deepEqual([s.what, s.nz], ['door', -1]); near(s.z, 5); });
+test('columns and cut corners stop a line, and near misses go by', () => { const l = level(ROOM, put(blank, [[4, 2, 'i'], [1, 1, '/']])), p = ray(l, [], 5, 1, 5, 1, 0, 0, 60); assert.equal(p.what, 'post'); near(p.x, 8.7); near(p.nx, -1); assert.equal(ray(l, [], 5, 1, 5.4, 1, 0, 0, 60).what, 'wall'); assert.equal(ray(l, [], 9.6, 1, 5, 1, 0, 0, 60).what, 'wall'); const c = ray(l, [], 5, 1, 3, -1, 0, 0, 60); near(c.x, 3); near(c.nx, Math.SQRT1_2); assert.equal(ray(l, [], 3.2, 1, 3.2, 1, 0, 0, 2).what, null); });
+test('two points see each other unless something is between', () => { const l = level(ROOM, put(blank, [[4, 2, 'i']])); assert.ok(clear(l, [], { x: 5, y: 1, z: 3 }, { x: 13, y: 1, z: 3 })); assert.ok(!clear(l, [], { x: 5, y: 1, z: 5 }, { x: 13, y: 1, z: 5 })); assert.ok(clear(l, [], { x: 5, y: 1, z: 5 }, { x: 5, y: 1, z: 5 })); });
+
+test('the map counts cells, and knows ledges, columns and doors', () => {
+  const l = level(['########', '#auhaDa#', '########']), far = flood(l, [0], cellOf(l, 9, 3)); assert.deepEqual([...far.slice(9, 15)], [FAR, FAR, 1, 0, FAR, FAR]);
+  assert.deepEqual([...flood(l, [1], cellOf(l, 3, 3)).slice(9, 15)], [0, 1, 2, FAR, FAR, FAR]); assert.deepEqual([...flood(l, [1], cellOf(l, 3, 3), true).slice(9, 15)], [0, 1, 2, 3, 4, 5]); assert.equal(flood(level(ROOM, put(blank, [[4, 2, 'i']])), [], 11)[24], FAR);
+  const low = level(['#####', '#ala#', '#####'], undefined, { areas: { l: { floor: 0.5, ceiling: 2, window: true } } }); assert.equal(flood(low, [], 6)[7], FAR);
+});
+test('whoever follows the map downhill gets there, cutting corners only where there is room', () => {
+  const map = flood(plain, [], cellOf(plain, 15, 9)); let c = 11, n = 0; while (map[c] && n++ < 20) c = downhill(plain, map, c); assert.equal(map[c], 0); assert.equal(n, 6);
+  const l = level(['#####', '#aa##', '##aa#', '#####']), turn = flood(l, [], 13); assert.equal(downhill(l, turn, 6), 7); assert.equal(downhill(l, turn, 13), 13);
+  const back = flood(plain, [], 11); assert.equal(downhill(plain, back, 33), 22); const ledge = level(['######', '#aaha#', '######']); assert.equal(downhill(ledge, flood(ledge, [], 9), 8), 8);
+});

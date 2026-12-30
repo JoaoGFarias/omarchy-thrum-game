@@ -3,11 +3,12 @@
 //   node scripts/build.mjs --check    fail if index.html isn't what src/ makes
 //   node scripts/build.mjs --scratch  also write scratch.html, for browser tests: its own saves, and window.T
 // src/page.html is the page; each `// @include name.js` line in it becomes that file, without `import` lines and `export`,
-// and each '@file name' that file's bytes as base64.
+// each '@file name' that file's bytes as base64, and each '@json name' that file's data.
 import fs from 'node:fs';
 
 const root = new URL('../', import.meta.url), read = name => fs.readFileSync(new URL(name, root), 'utf8');
-const page = read('src/page.html').replace(/^\/\/ @include (\S+)\n/gm, (_, name) => read(`src/${name}`).replace(/^import .*\n/gm, '').replace(/^export /gm, '').replace(/'@file (\S+)'/g, (_, file) => `'${fs.readFileSync(new URL(`src/${file}`, root), 'base64')}'`));
+const json = text => text.replace(/'@json (\S+)'/g, (_, file) => JSON.stringify(JSON.parse(read(`src/${file}`))).replace(/</g, '\\u003c'));
+const page = json(read('src/page.html').replace(/^\/\/ @include (\S+)\n/gm, (_, name) => read(`src/${name}`).replace(/^import .*\n/gm, '').replace(/^export /gm, '').replace(/'@file (\S+)'/g, (_, file) => `'${fs.readFileSync(new URL(`src/${file}`, root), 'base64')}'`)));
 
 new Function(/<script type="module">([\s\S]*)<\/script>/.exec(page)[1]);     // throws if the parts don't fit together, such as two using one name
 
