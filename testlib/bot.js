@@ -7,7 +7,7 @@ import { EYE, chest, turnTo, KINDS } from '../src/foes.js';
 import { ARMS } from '../src/arms.js';
 
 const LATE = 21;                                 // steps between seeing and doing: 0.35 s
-export function bot(r, { shake = 0.05, seed = 1 } = {}) {
+export function bot(r, { shake = 0.15, seed = 1 } = {}) {
   let luck = seed * 7919 >>> 0; const rnd = () => (luck = Math.imul(luck ^ luck >>> 15, 0x2c1b3c6d) + 0x9e3779b9 >>> 0) / 4294967296;
   const past = []; let wobble = 0, side = 1, goalMap = null, goalKey = '', stuck = 0, last = null, away = 0;
   const { level } = r, at = (x, z) => cellOf(level, x, z);
