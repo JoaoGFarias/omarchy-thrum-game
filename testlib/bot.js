@@ -11,13 +11,15 @@ export function bot(r, { shake = 0.05, seed = 1 } = {}) {
   let luck = seed * 7919 >>> 0; const rnd = () => (luck = Math.imul(luck ^ luck >>> 15, 0x2c1b3c6d) + 0x9e3779b9 >>> 0) / 4294967296;
   const past = []; let wobble = 0, side = 1, goalMap = null, goalKey = '', stuck = 0, last = null, away = 0;
   const { level } = r, at = (x, z) => cellOf(level, x, z);
+  // A column stands in the middle of a cell that maps leave out, so the cells round it count as well.
+  const near = (map, c) => [0, 1, -1, level.w, -level.w].some(d => map[c + d] < 65535);
   const goal = () => {                           // what to walk to: something it needs and can reach, the card, or the exit
     const { me } = r, here = flood(level, r.doors.map((d, k) => { const { kind, secret } = level.doors[k]; return secret ? d : kind === 'plain' || me.cards.includes(kind) ? 1 : d; }), at(me.x, me.z)), open = [];
     // The map runs toward the player; for the way there it is turned round, so ledges are checked again from the goal.
     const want = g => g.sort !== 'item' ? 0 : g.what === 'tacks' ? (me.ammo.tacks < 60 ? 6 : 60) : g.what === 'rags' ? (me.ammo.rags < 12 && me.arms.includes(2) ? 6 : 60) : g.what === 'padding' ? (me.pad < 50 ? 10 : 99) : me.hp < 45 ? 0 : me.hp < 75 ? 12 : 99;
     for (const g of r.goods) { if (g.gone || level.zones[level.zone[at(g.x, g.z)]].secret) continue; const c = at(g.x, g.z), far = Math.hypot(g.x - me.x, g.z - me.z) / 2 + want(g) * 1.5; if (want(g) < 99 && far < 45) open.push([far, c]); }
     open.push([me.cards.length ? 46 : 200, level.exit.indexOf(1)]);
-    for (const [, c] of open.sort((a, b) => a[0] - b[0])) { const map = way(c); if (map[at(me.x, me.z)] < 65535) return [c, map]; }
+    for (const [, c] of open.sort((a, b) => a[0] - b[0])) { const map = way(c); if (near(map, at(me.x, me.z))) return [c, map]; }
     return [at(me.x, me.z), here];
   };
   const way = c => flood(level, r.doors.map((d, k) => { const { kind, secret } = level.doors[k]; return secret ? d : kind === 'plain' || r.me.cards.includes(kind) ? 1 : d; }), c);
@@ -30,7 +32,7 @@ export function bot(r, { shake = 0.05, seed = 1 } = {}) {
     const seen = past.length > LATE ? past.shift() : [], alive = seen.filter(f => r.foes[f.id].mode !== 'dead' || rnd() < 0.5).map(f => ({ ...f, d: Math.hypot(f.x - me.x, f.z - me.z), way: Math.atan2(f.z - me.z, f.x - me.x) }));
     const danger = f => f.d - (f.kind === 'piecer' ? 6 : 0) + Math.abs(turnTo(me.yaw, f.way)) * 2, foe = alive.sort((a, b) => danger(a) - danger(b))[0];
     let face = null, move = null;
-    if (goalMap[at(me.x, me.z)] < 65535) { const c = downhill(level, goalMap, at(me.x, me.z)), x = (c % level.w + 0.5) * 2, z = (Math.floor(c / level.w) + 0.5) * 2; move = Math.atan2(z - me.z, x - me.x); if (Math.hypot(x - me.x, z - me.z) < 0.2) move = me.yaw; }
+    if (near(goalMap, at(me.x, me.z))) { const c = downhill(level, goalMap, at(me.x, me.z)), x = (c % level.w + 0.5) * 2, z = (Math.floor(c / level.w) + 0.5) * 2; move = Math.atan2(z - me.z, x - me.x); if (Math.hypot(x - me.x, z - me.z) < 0.2) move = me.yaw; }
     if (foe) {
       face = foe.way + wobble * Math.min(1.6, 5 / foe.d + 0.6); const off = Math.abs(turnTo(me.yaw, foe.way + wobble));
       const best = foe.d < 2.2 && !me.ammo.tacks && !me.ammo.rags ? 0 : me.arms.includes(2) && me.ammo.rags && foe.d < 8 ? 2 : me.ammo.tacks ? 1 : me.ammo.rags ? 2 : 0;

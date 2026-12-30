@@ -65,6 +65,12 @@ export function clear(level, doors, a, b) {
   return d < 1e-6 || ray(level, doors, a.x, a.y, a.z, dx / d, dy / d, dz / d, d).what === null;
 }
 
+// The cell someone stands in, for maps and noise. In a doorway with the door shut that is the cell on their own side.
+export function footing(level, doors, x, z) {
+  const c = cellOf(level, x, z); if (!shut(level, doors, c)) return c;
+  return level.doors[level.door[c]].along === 'x' ? c + (x < (c % level.w + 0.5) * CELL ? -1 : 1) : c + (z < (Math.floor(c / level.w) + 0.5) * CELL ? -level.w : level.w);
+}
+
 // How many cells everyone has to walk to reach one cell, for the whole level at once: 65535 where there is no way.
 // With sound, height doesn't matter, so it goes through windows too; doors that are shut stop both.
 export const FAR = 65535;

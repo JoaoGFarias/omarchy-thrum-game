@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { walk, ray, clear, flood, downhill, FAR } from '../src/space.js';
+import { walk, ray, clear, flood, downhill, footing, FAR } from '../src/space.js';
 import { cellOf } from '../src/level.js';
 import { level, ROOM, blank, put } from '../testlib/levels.js';
 
@@ -38,3 +38,4 @@ test('whoever follows the map downhill gets there, cutting corners only where th
   const l = level(['#####', '#aa##', '##aa#', '#####']), turn = flood(l, [], 13); assert.equal(downhill(l, turn, 6), 7); assert.equal(downhill(l, turn, 13), 13);
   const back = flood(plain, [], 11); assert.equal(downhill(plain, back, 33), 22); const ledge = level(['######', '#aaha#', '######']); assert.equal(downhill(ledge, flood(ledge, [], 9), 8), 8);
 });
+test('in front of a shut door you count as standing on your own side of it', () => { const l = level(['######', '#aDaa#', '#D####', '#aa###', '######']); assert.deepEqual([footing(l, [0, 0], 4.4, 3), footing(l, [0, 0], 5.6, 3), footing(l, [1, 0], 4.4, 3), footing(l, [0, 0], 3, 4.4), footing(l, [0, 0], 3, 5.6), footing(l, [0, 0], 3, 3)], [7, 9, 8, 7, 19, 7]); });

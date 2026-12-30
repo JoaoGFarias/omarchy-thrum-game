@@ -755,6 +755,12 @@ function clear(level, doors, a, b) {
   return d < 1e-6 || ray(level, doors, a.x, a.y, a.z, dx / d, dy / d, dz / d, d).what === null;
 }
 
+// The cell someone stands in, for maps and noise. In a doorway with the door shut that is the cell on their own side.
+function footing(level, doors, x, z) {
+  const c = cellOf(level, x, z); if (!shut(level, doors, c)) return c;
+  return level.doors[level.door[c]].along === 'x' ? c + (x < (c % level.w + 0.5) * CELL ? -1 : 1) : c + (z < (Math.floor(c / level.w) + 0.5) * CELL ? -level.w : level.w);
+}
+
 // How many cells everyone has to walk to reach one cell, for the whole level at once: 65535 where there is no way.
 // With sound, height doesn't matter, so it goes through windows too; doors that are shut stop both.
 const FAR = 65535;
@@ -990,12 +996,12 @@ const IDLE = { ahead: 0, side: 0, turn: 0, spin: 0, fire: false, use: false, pic
 
 // how: { skill: 0 to 2, help: 0 to 3, auto: fire by itself when on a target, turn: speed of turning by key }
 function begin(level, how, seed) {
-  const { x, y, z, yaw } = level.start;
+  const { x, y, z, yaw } = level.start, rules = { skill: 1, help: 2, auto: false, turn: 1, ...how }, there = o => o.from <= rules.skill;
   const r = {
-    level, id: level.id, how: { skill: 1, help: 2, auto: false, turn: 1, ...how }, t: 0, tick: 0, seed: seed >>> 0, over: null, by: null, noise: false, starts: [],
+    level, id: level.id, how: rules, t: 0, tick: 0, seed: seed >>> 0, over: null, by: null, noise: false, starts: [],
     me: { x, y, z, yaw, r: 0.36, vx: 0, vz: 0, spin: 0, held: 0, hp: 100, pad: 0, cards: [], arms: [0, 1], arm: 1, cool: 0, swap: 0, whirl: 0, dry: false, ammo: { ...START } },
     doors: level.doors.map(() => 0), opening: level.doors.map(() => false), shots: [], fired: level.events.map(() => false), seen: level.zones.map(() => false), found: 0,
-    foes: level.foes.filter(f => f.from <= (how.skill ?? 1)).map(newFoe), goods: level.goods.filter(g => g.from <= (how.skill ?? 1)).map((g, i) => ({ id: i, sort: g.sort, what: g.what, x: g.x, y: g.y, z: g.z, gone: false })),
+    foes: level.foes.filter(there).map(newFoe), goods: level.goods.filter(there).map((g, i) => ({ id: i, sort: g.sort, what: g.what, x: g.x, y: g.y, z: g.z, gone: false })),
     tally: { shots: 0, good: 0, hits: 0, kills: 0, hurt: 0, goods: 0 },
   };
   look(r, []);
@@ -1006,7 +1012,7 @@ const MAPS = new WeakMap();
 function look(r, out) {
   const { level, me } = r, here = cellOf(level, me.x, me.z), open = r.doors.reduce((n, d) => n * 2 + (d >= AJAR ? 1 : 0), 0), zone = level.zone[here];
   const kept = MAPS.get(r) ?? { map: new Uint16Array(level.n) };
-  if (kept.here !== here || kept.open !== open) { flood(level, r.doors, here, false, kept.map); kept.here = here; kept.open = open; MAPS.set(r, kept); }
+  const stand = footing(level, r.doors, me.x, me.z); if (kept.here !== stand || kept.open !== open) { flood(level, r.doors, stand, false, kept.map); kept.here = stand; kept.open = open; MAPS.set(r, kept); }
   r.map = kept.map;
   if (!r.seen[zone]) {
     r.seen[zone] = true;
@@ -1092,7 +1098,7 @@ function step(r, input) {
   r.opening.forEach((moving, i) => { if (moving && r.doors[i] < 1) r.doors[i] = Math.min(1, r.doors[i] + DT / 0.45); });
   look(r, out);
 
-  if (r.noise) { const heard = flood(level, r.doors, cellOf(level, me.x, me.z), true); for (const f of r.foes) if (f.mode === 'idle' && heard[cellOf(level, f.x, f.z)] <= HEARS) notice(f, out, 0.7 + (f.id % 5) * 0.15); }
+  if (r.noise) { const heard = flood(level, r.doors, footing(level, r.doors, me.x, me.z), true); for (const f of r.foes) if (f.mode === 'idle' && heard[cellOf(level, f.x, f.z)] <= HEARS) notice(f, out, 0.7 + (f.id % 5) * 0.15); }
   for (const f of r.foes) stepFoe(r, f, DT, out);
   stepShots(r, DT, out); makeRoom(r, DT);
   if (!r.over && level.exit[cellOf(level, me.x, me.z)]) { r.over = 'won'; out.push({ type: 'won', x: me.x, y: me.y, z: me.z }); }
