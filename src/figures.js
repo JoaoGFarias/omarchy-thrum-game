@@ -1,0 +1,152 @@
+// ---- Figures: the Seconds, the hands with their tools, and what lies about -----------------------------------------
+// A figure is eleven stiff parts of cloth on joints. Parts of one kind are drawn together for the whole crowd.
+const JOINTS = ['hips', 'chest', 'head', 'armL', 'foreL', 'armR', 'foreR', 'legL', 'shinL', 'legR', 'shinR'], PARENT = [-1, 0, 1, 1, 3, 1, 5, 0, 7, 0, 9];
+const dyeOf = hex => new THREE.Color(hex);
+// Collects shapes for one part: [geometry, place, colour, ember].
+class Doll {
+  constructor() { this.P = []; this.N = []; this.U = []; this.D = []; this.M = []; }
+  add(geometry, [x = 0, y = 0, z = 0] = [], { turn = [0, 0, 0], size = [1, 1, 1], dye = '#ffffff', ember = 0, uv = 2.4 } = {}) {
+    const g = geometry.index ? geometry.toNonIndexed() : geometry, m = new THREE.Matrix4().compose(V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)), V3(...size)), n3 = new THREE.Matrix3().getNormalMatrix(m), p = V3(), n = V3(), c = dyeOf(dye), rough = dye === LINEN ? 1 : 0;
+    for (let i = 0; i < g.attributes.position.count; i++) {
+      p.fromBufferAttribute(g.attributes.position, i).applyMatrix4(m); n.fromBufferAttribute(g.attributes.normal, i).applyMatrix3(n3).normalize(); this.P.push(p.x, p.y, p.z); this.N.push(n.x, n.y, n.z);
+      const a = Math.abs(n.x), b = Math.abs(n.y), d = Math.abs(n.z); if (b >= a && b >= d) this.U.push(p.x * uv, p.z * uv); else if (a >= d) this.U.push(p.z * uv, p.y * uv); else this.U.push(p.x * uv, p.y * uv);
+      const k = 0.93 + 0.14 * dice(i >> 2, 3) * rough; this.D.push(c.r * k, c.g * k, c.b * k); this.M.push(ember);
+    }
+    return this;
+  }
+  geometry() { const g = new THREE.BufferGeometry(); for (const [name, data, size] of [['position', this.P, 3], ['normal', this.N, 3], ['uv', this.U, 2], ['aDye', this.D, 3], ['aMark', this.M, 1]]) g.setAttribute(name, new THREE.Float32BufferAttribute(data, size)); return g; }
+}
+const ball = (r = 1, a = 14, b = 10) => new THREE.SphereGeometry(r, a, b), tube = (r0, r1, len, sides = 9) => new THREE.CylinderGeometry(r0, r1, len, sides, 1), brick_ = (x, y, z) => new THREE.BoxGeometry(x, y, z), ring = (r, w, arc = Math.PI * 2) => new THREE.TorusGeometry(r, w, 7, 22, arc);
+const turned = list => new THREE.LatheGeometry(list.map(([r, y]) => new THREE.Vector2(r, y)), 14);
+// A limb hangs down from its joint: a stuffed sleeve, thicker in the middle, with a seam along it.
+function limb(d, len, r0, r1, dye, seam) { d.add(turned([[0.01, 0.05], [r0 * 0.8, 0.03], [r0, -0.05], [r0 * 1.12, -len * 0.4], [r1, -len + 0.05], [r1 * 0.7, -len], [0.01, -len - 0.01]].reverse()), [], { dye }); for (let i = 1; i < 6; i++) d.add(tube(0.008, 0.008, r0 * 0.9, 4), [0, -len * i / 6, r0 * 1.02], { turn: [0, 0, Math.PI / 2 + (i % 2 ? 0.5 : -0.5)], dye: seam }); return d; }
+const hang = (d, x, y, z, len, dye, tilt = 0) => d.add(tube(0.008, 0.005, len, 4), [x, y - len / 2, z], { dye, turn: [tilt, 0, tilt * 0.6] });
+
+// Where each joint sits on the one before it, by kind, and the part that hangs from it. All face +z.
+const DOLLS = {
+  remnant() {
+    const linen = LINEN, dark = DARK ? tone(LINEN, NIGHT, 0.55) : tone(LINEN, '#20222c', 0.45), seam = DARK ? '#1a1418' : '#2a2430', patch = [DIP.yellow, DIP.green, DIP.magenta, DIP.cyan].map(h => tone(h, linen, 0.35)), part = () => new Doll();
+    const chest = part().add(turned([[0.02, -0.12], [0.2, -0.08], [0.25, 0.1], [0.235, 0.28], [0.27, 0.44], [0.2, 0.58], [0.08, 0.63], [0.02, 0.64]]), [], { size: [1.12, 1, 0.8], dye: linen });
+    chest.add(brick_(0.2, 0.22, 0.03), [-0.1, 0.32, 0.2], { turn: [-0.08, -0.2, 0.18], dye: patch[0] }).add(brick_(0.17, 0.15, 0.03), [0.12, 0.08, 0.2], { turn: [0.1, 0.2, -0.2], dye: patch[1] }).add(brick_(0.24, 0.2, 0.03), [0.05, 0.36, -0.215], { dye: patch[2], turn: [0.05, 0, 0.1] });
+    for (let i = 0; i < 7; i++) chest.add(tube(0.011, 0.011, 0.11, 4), [0.03 + (i % 2) * 0.012, -0.02 + i * 0.075, 0.222 - Math.abs(i - 3) * 0.004], { turn: [0, 0, Math.PI / 2 + (i % 2 ? 0.45 : -0.45)], dye: seam });
+    for (let i = 0; i < 9; i++) hang(chest, Math.sin(i * 2.4) * 0.24, 0.05 + (i % 3) * 0.12, Math.cos(i * 2.4) * 0.17, 0.18 + (i % 4) * 0.07, i % 2 ? patch[i % 4] : linen, 0.1);
+    chest.add(ball(0.11, 8, 6), [0.24, 0.06, 0.03], { size: [0.8, 1.2, 0.8], dye: '#f2ece0' });
+    // A sack for a head, tied at the neck, with one seam where a face should be.
+    const head = part().add(turned([[0.02, -0.04], [0.1, -0.02], [0.075, 0.03], [0.15, 0.1], [0.175, 0.22], [0.15, 0.33], [0.08, 0.38], [0.02, 0.385]]), [], { size: [0.96, 1, 1.05], dye: linen }).add(ring(0.085, 0.018), [0, 0.03, 0], { turn: [Math.PI / 2, 0, 0], dye: DIP.red });
+    head.add(brick_(0.016, 0.24, 0.02), [0, 0.2, 0.176], { dye: seam, ember: 1 }); for (let i = 0; i < 5; i++) head.add(tube(0.01, 0.01, 0.085, 4), [0, 0.11 + i * 0.046, 0.182 - Math.abs(i - 2) * 0.007], { turn: [0, 0, Math.PI / 2 + (i % 2 ? 0.3 : -0.3)], dye: seam });
+    head.add(brick_(0.07, 0.045, 0.02), [-0.078, 0.235, 0.158], { dye: seam, turn: [0, -0.45, 0.2], ember: 0.8 }).add(brick_(0.05, 0.05, 0.02), [0.08, 0.22, 0.158], { dye: seam, turn: [0, 0.45, 0.7], ember: 0.8 }); hang(head, 0.09, 0.03, 0.09, 0.26, DIP.red, 0.1); hang(head, 0.05, 0.03, 0.12, 0.18, DIP.red, 0.05);
+    const fore = side => { const d = limb(part(), 0.4, 0.062, 0.05, linen, seam); d.add(ball(0.075, 9, 7), [0, -0.44, 0.01], { size: [0.8, 1.2, 0.7], dye: dark }); for (let i = 0; i < 6; i++) d.add(tube(0.006, 0.003, 0.17, 4), [(i - 2.5) * 0.018, -0.55, 0.02 + (i % 2) * 0.02], { dye: '#e8ecf2', turn: [(i - 2) * 0.09, 0, (i - 2.5) * 0.1], ember: side > 0 ? 0.9 : 0 }); return d; };
+    return { at: [[0, 0.92, 0], [0, 0.1, 0], [0, 0.63, 0.02], [-0.29, 0.5, 0], [0, -0.38, 0], [0.29, 0.5, 0], [0, -0.38, 0], [-0.12, -0.04, 0], [0, -0.44, 0], [0.12, -0.04, 0], [0, -0.44, 0]], parts: [
+      part().add(ball(0.2, 12, 8), [0, 0.02, 0], { size: [1.1, 0.75, 0.85], dye: dark }).add(brick_(0.3, 0.3, 0.03), [0.02, -0.16, 0.15], { dye: patch[3], turn: [0.1, 0, 0.06] }).add(brick_(0.32, 0.26, 0.03), [0, -0.14, -0.15], { dye: dark, turn: [-0.1, 0, 0] }), chest, head,
+      limb(part(), 0.38, 0.075, 0.06, linen, seam).add(tube(0.085, 0.09, 0.12), [0, -0.18, 0], { dye: patch[1] }), fore(-1), limb(part(), 0.38, 0.075, 0.06, linen, seam), fore(1),
+      limb(part(), 0.44, 0.1, 0.075, dark, seam), limb(part(), 0.42, 0.075, 0.055, linen, seam).add(brick_(0.12, 0.08, 0.25), [0, -0.43, 0.05], { dye: dark }), limb(part(), 0.44, 0.1, 0.075, dark, seam).add(tube(0.1, 0.095, 0.13), [0, -0.3, 0], { dye: patch[0] }), limb(part(), 0.42, 0.075, 0.055, linen, seam).add(brick_(0.12, 0.08, 0.25), [0, -0.43, 0.05], { dye: dark })] };
+  },
+  // A long coat, a bowler hat, and a weaver's magnifying glass where the face should be.
+  overlooker() {
+    const coat = DARK ? tone(PALETTE.magenta, NIGHT, 0.45) : tone(PALETTE.magenta, '#1c1828', 0.55), black = DARK ? tone(PALETTE.foreground, '#000000', 0.72) : '#26232e', brass = BRASS, part = () => new Doll();
+    const chest = part().add(turned([[0.02, -0.14], [0.19, -0.1], [0.17, 0.1], [0.2, 0.42], [0.24, 0.62], [0.13, 0.74], [0.05, 0.78], [0.01, 0.78]]), [], { size: [1.15, 1, 0.75], dye: coat }).add(brick_(0.09, 0.6, 0.03), [0, 0.33, 0.165], { dye: '#efe9dc', turn: [-0.05, 0, 0] }).add(brick_(0.05, 0.44, 0.03), [0, 0.36, 0.185], { dye: DIP.red, turn: [-0.05, 0, 0] });
+    for (const s of [-1, 1]) chest.add(brick_(0.11, 0.5, 0.03), [s * 0.1, 0.42, 0.165], { dye: coat, turn: [-0.04, 0, s * -0.16] }).add(ball(0.018, 6, 5), [s * 0.05, 0.1, 0.17], { dye: brass });
+    chest.add(ring(0.16, 0.01, Math.PI), [0.02, 0.2, 0.16], { dye: brass, turn: [0, 0, Math.PI], size: [1, 0.5, 1] });
+    const head = part().add(tube(0.05, 0.06, 0.16), [0, 0.02, 0], { dye: black }).add(ball(0.13), [0, 0.18, -0.03], { dye: black, size: [1, 1.15, 0.95] }).add(ring(0.145, 0.03), [0, 0.19, 0.12], { dye: brass }).add(tube(0.13, 0.13, 0.05, 20), [0, 0.19, 0.11], { turn: [Math.PI / 2, 0, 0], dye: '#ffffff', ember: 1.6 }).add(ball(0.045, 8, 6), [0, 0.19, 0.14], { dye: '#200000', size: [1, 1, 0.5] });
+    head.add(turned([[0.27, 0.27], [0.28, 0.29], [0.17, 0.3], [0.168, 0.4], [0.12, 0.475], [0.01, 0.49]]), [0, 0, -0.02], { dye: black }).add(tube(0.172, 0.172, 0.045, 14), [0, 0.32, -0.02], { dye: DIP.red });
+    const hips = part().add(turned([[0.36, -0.62], [0.37, -0.6], [0.27, -0.25], [0.2, 0.06], [0.02, 0.08]]), [], { size: [1.05, 1, 0.85], dye: coat }).add(brick_(0.03, 0.62, 0.03), [0, -0.3, 0.255], { dye: black, turn: [-0.2, 0, 0] });
+    const fore = d => { d.add(ball(0.06, 8, 6), [0, -0.52, 0], { dye: '#efe9dc' }); for (let i = 0; i < 4; i++) d.add(tube(0.012, 0.007, 0.2, 5), [(i - 1.5) * 0.026, -0.64, 0.01], { dye: '#efe9dc', turn: [0.12, 0, (i - 1.5) * 0.12] }); return d; };
+    return { at: [[0, 1.16, 0], [0, 0.08, 0], [0, 0.78, 0.02], [-0.27, 0.62, 0], [0, -0.48, 0], [0.27, 0.62, 0], [0, -0.48, 0], [-0.1, -0.1, 0], [0, -0.52, 0], [0.1, -0.1, 0], [0, -0.52, 0]], parts: [hips, chest, head, limb(part(), 0.48, 0.065, 0.05, coat, black), fore(limb(part(), 0.48, 0.05, 0.04, coat, black)), limb(part(), 0.48, 0.065, 0.05, coat, black), fore(limb(part(), 0.48, 0.05, 0.04, coat, black)),
+      limb(part(), 0.52, 0.07, 0.055, black, coat), limb(part(), 0.5, 0.055, 0.045, black, coat).add(brick_(0.1, 0.07, 0.27), [0, -0.51, 0.06], { dye: black }), limb(part(), 0.52, 0.07, 0.055, black, coat), limb(part(), 0.5, 0.055, 0.045, black, coat).add(brick_(0.1, 0.07, 0.27), [0, -0.51, 0.06], { dye: black })] };
+  },
+  // Broad, bent forward, with cropping shears for hands.
+  piecer() {
+    const hide = DARK ? tone(PALETTE.red, PALETTE.orange, 0.3) : tone(PALETTE.red, '#3a1420', 0.3), dark = tone(hide, DARK ? NIGHT : '#1c1420', 0.6), pale = LINEN, steel = DARK ? '#dfe6f2' : '#aab2c2', part = () => new Doll();
+    const chest = part().add(ball(0.34, 16, 12), [0, 0.3, 0.02], { size: [1.28, 1.02, 0.95], dye: hide }).add(ball(0.24), [0, 0.02, 0], { size: [1.1, 0.9, 0.9], dye: dark }).add(brick_(0.3, 0.32, 0.03), [-0.12, 0.36, 0.33], { dye: pale, turn: [-0.35, -0.25, 0.2] }).add(brick_(0.22, 0.2, 0.03), [0.2, 0.2, 0.3], { dye: tone(DIP.yellow, hide, 0.3), turn: [0, 0.4, -0.3] });
+    for (let i = 0; i < 9; i++) chest.add(tube(0.014, 0.014, 0.13, 4), [Math.sin(i / 8 * 2.4 - 1.2) * 0.34, 0.55 - Math.abs(i - 4) * 0.045, 0.2], { dye: '#1a1014', turn: [0.4, 0, i % 2 ? 0.4 : -0.4] }); for (let i = 0; i < 12; i++) hang(chest, Math.sin(i * 1.7) * 0.36, 0.32 - (i % 3) * 0.1, -0.12 + Math.cos(i * 1.7) * 0.24, 0.3 + (i % 4) * 0.09, i % 3 ? hide : pale, 0.15);
+    const head = part().add(ball(0.15), [0, 0.06, 0.06], { size: [1, 0.95, 1.1], dye: pale }).add(brick_(0.22, 0.018, 0.02), [0, 0.0, 0.215], { dye: '#1a1014' }); for (let i = 0; i < 6; i++) head.add(tube(0.008, 0.008, 0.07, 4), [-0.09 + i * 0.036, 0, 0.222], { dye: '#1a1014' }); for (const s of [-1, 1]) head.add(ball(0.03, 8, 6), [s * 0.065, 0.09, 0.19], { dye: '#140808', ember: 1.4 }); for (let i = 0; i < 7; i++) hang(head, (i - 3) * 0.04, 0.16, -0.04, 0.3, i % 2 ? hide : dark, -0.5);
+    const blade = d => { for (const s of [-1, 1]) d.add(new THREE.ConeGeometry(0.055, 0.62, 4), [s * 0.045, -0.78, 0.02], { size: [0.5, 1, 1.4], turn: [Math.PI, 0.78, s * 0.1], dye: steel, ember: 0.25 }); return d.add(ring(0.07, 0.024), [0, -0.45, 0], { dye: steel }).add(ball(0.09, 9, 7), [0, -0.42, 0], { dye: dark }); };
+    return { at: [[0, 0.82, 0], [0, 0.1, 0.1], [0, 0.52, 0.24], [-0.42, 0.44, 0.04], [0, -0.42, 0], [0.42, 0.44, 0.04], [0, -0.42, 0], [-0.17, -0.02, 0], [0, -0.4, 0], [0.17, -0.02, 0], [0, -0.4, 0]], parts: [part().add(ball(0.22, 12, 8), [], { size: [1.15, 0.85, 0.9], dye: dark }), chest, head, limb(part(), 0.42, 0.12, 0.09, hide, pale), blade(limb(part(), 0.4, 0.09, 0.07, pale, hide)), limb(part(), 0.42, 0.12, 0.09, hide, pale), blade(limb(part(), 0.4, 0.09, 0.07, pale, hide)),
+      limb(part(), 0.4, 0.13, 0.09, dark, pale), limb(part(), 0.38, 0.085, 0.06, hide, pale).add(brick_(0.15, 0.09, 0.3), [0, -0.38, 0.06], { dye: dark }), limb(part(), 0.4, 0.13, 0.09, dark, pale), limb(part(), 0.38, 0.085, 0.06, hide, pale).add(brick_(0.15, 0.09, 0.3), [0, -0.38, 0.06], { dye: dark })] };
+  },
+};
+
+// The crowd: for each kind one mesh for every part, with places for as many as the level can hold.
+const crowd = {}, MOST = 60;
+function buildCrowd() {
+  for (const [kind, make] of Object.entries(DOLLS)) {
+    const { at, parts } = make(), lit = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 3), 3), way = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 3), 3), state_ = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 2), 2), skin = woven(SKINS.cloth, 'crowd');
+    const meshes = parts.map(doll => { const g = doll.geometry(); g.setAttribute('iLit', lit); g.setAttribute('iWay', way); g.setAttribute('iState', state_); const m = new THREE.InstancedMesh(g, skin, MOST); m.frustumCulled = false; m.count = 0; scene.add(m); return m; });
+    crowd[kind] = { at: at.map(a => V3(...a)), meshes, lit, way, state: state_, n: 0 };
+  }
+}
+// How a figure holds itself: turns for every joint as [x, y, z], and how far the hips are off their place.
+const _pose = JOINTS.map(() => [0, 0, 0]), _hips = [0, 0, 0];
+function poseOf(kind, f, a) {
+  for (const p of _pose) p[0] = p[1] = p[2] = 0; _hips[0] = _hips[1] = _hips[2] = 0;
+  const [hips, chest, head, armL, foreL, armR, foreR, legL, shinL, legR, shinR] = _pose, walk_ = a.stride, s = Math.sin(walk_), c = Math.cos(walk_), go_ = a.pace, warn = a.warn, idle = Math.sin(a.age * 1.3 + f.id) * 0.04;
+  if (kind === 'remnant') {
+    legL[0] = s * 0.55 * go_; legR[0] = -s * 0.55 * go_; shinL[0] = Math.max(0, -c) * 0.9 * go_; shinR[0] = Math.max(0, c) * 0.9 * go_; _hips[1] = Math.abs(c) * 0.04 * go_; hips[2] = s * 0.07 * go_; chest[0] = 0.12 + idle; chest[2] = -s * 0.12 * go_ + 0.05; head[2] = 0.22 + Math.sin(a.age * 0.9 + f.id * 2) * 0.1; head[0] = 0.1;
+    armL[0] = -0.35 - s * 0.4 * go_ + idle; armL[2] = -0.14; foreL[0] = -0.5; armR[0] = mix_(-0.3 + s * 0.4 * go_, -2.75, warn); armR[2] = 0.14; foreR[0] = mix_(-0.5, -0.75, warn); chest[1] = mix_(0, -0.45, warn); head[1] = mix_(0, 0.4, warn);
+    if (a.act > 0) { armR[0] = mix_(-0.5, -1.5, a.act); foreR[0] = -0.1; chest[1] = 0.5 * a.act; chest[0] = 0.4 * a.act; }
+  } else if (kind === 'overlooker') {
+    legL[0] = s * 0.35 * go_; legR[0] = -s * 0.35 * go_; shinL[0] = Math.max(0, -c) * 0.5 * go_; shinR[0] = Math.max(0, c) * 0.5 * go_; chest[0] = 0.06 + idle * 0.5; head[0] = mix_(0.08, 0.02, warn); head[2] = Math.sin(a.age * 0.7 + f.id) * 0.06;
+    armL[0] = mix_(0.45, -1.25, warn); armL[2] = mix_(-0.18, 0.35, warn); foreL[0] = mix_(-0.9, -0.95, warn); armR[0] = mix_(0.45, -1.45, warn); armR[2] = mix_(0.18, -0.1, warn); foreR[0] = mix_(-0.9, -0.15, warn); if (a.act > 0) { chest[0] = -0.25 * a.act; head[0] = -0.2 * a.act; }
+  } else {
+    const lope = go_ * 0.95; hips[0] = 0.25; chest[0] = mix_(0.5, 0.15, warn) + idle; head[0] = -0.55; legL[0] = -0.4 + s * 0.95 * lope; legR[0] = -0.4 - s * 0.95 * lope; shinL[0] = 0.5 + Math.max(0, -c) * 1.0 * lope; shinR[0] = 0.5 + Math.max(0, c) * 1.0 * lope; _hips[1] = -0.04 + Math.abs(s) * 0.09 * lope;
+    armL[0] = mix_(-0.5 - s * 0.7 * lope, -2.5, warn); armR[0] = mix_(-0.5 + s * 0.7 * lope, -2.5, warn); armL[2] = mix_(-0.35, -0.75, warn); armR[2] = mix_(0.35, 0.75, warn); foreL[0] = foreR[0] = mix_(-0.75, -0.5, warn); if (a.act > 0) { armL[0] = armR[0] = mix_(-0.4, -1.5, a.act); armL[2] = 0.5 * a.act; armR[2] = -0.5 * a.act; chest[0] = 0.75; }
+  }
+  // Struck: thrown back from the waist. The seams give, and the arms fly.
+  if (a.jolt > 0) { const k = a.jolt; chest[0] -= 0.75 * k; head[0] -= 0.7 * k; chest[2] += 0.35 * k * a.lean; armL[2] -= 1.0 * k; armR[2] += 1.0 * k; armL[0] += 0.3 * k; armR[0] += 0.3 * k; _hips[2] -= 0.12 * k; }
+  if (a.down > 0) {              // falling: the knees go, then the whole figure tips back and lies loose
+    const k = a.down, fold = Math.sin(Math.min(1, k * 1.3) * Math.PI); legL[0] = mix_(legL[0], -0.25 * a.lean, k) - fold * 0.6; legR[0] = mix_(legR[0], 0.22, k) - fold * 0.5; shinL[0] = fold * 1.3 + 0.25 * k; shinR[0] = fold * 1.2; chest[0] = mix_(chest[0], -0.08, k); chest[2] = 0.18 * k * a.lean; head[0] = mix_(head[0], -0.35, k); head[2] = 0.5 * k * a.lean; armL[2] = mix_(armL[2], -1.35, k); armR[2] = mix_(armR[2], 1.0, k); armL[0] = mix_(armL[0], -0.1, k); armR[0] = mix_(armR[0], 0.1, k); foreL[0] = -0.3; foreR[0] = -0.7 * k;
+  }
+}
+const _m = JOINTS.map(() => new THREE.Matrix4()), _j = new THREE.Matrix4(), _e = new THREE.Euler(), _qt = new THREE.Quaternion(), _one = V3(1, 1, 1), _base = new THREE.Matrix4(), _at = V3();
+// Works out where every part of a figure is. Its feet stand at (x, y, z); it looks along yaw.
+function jointsOf(kind, f, a, x, y, z, yaw) {
+  poseOf(kind, f, a); const { at } = crowd[kind], low = a.down * a.down * (3 - 2 * a.down);
+  _e.set(-low * Math.PI / 2 * 0.97, Math.PI / 2 - yaw, 0, 'YXZ'); _base.compose(_at.set(x, y + low * 0.15, z), _qt.setFromEuler(_e), _one);
+  for (let i = 0; i < 11; i++) { const p = at[i], [rx, ry, rz] = _pose[i]; _e.set(rx, ry, rz, 'YXZ'); _j.compose(_at.set(p.x + (i ? 0 : _hips[0]), p.y + (i ? 0 : _hips[1] - Math.sin(Math.min(1, a.down * 1.4) * Math.PI) * 0.3), p.z + (i ? 0 : _hips[2])), _qt.setFromEuler(_e), _one); _m[i].multiplyMatrices(i ? _m[PARENT[i]] : _base, _j); }
+  return _m;
+}
+
+// ---- Hands and tools: x right, y up, -z forward, in metres before the eye ----------------------------------------
+let hands = null;
+function buildHands() {
+  const glove = tone(PALETTE.orange, DARK ? '#2a1a14' : '#5a4030', 0.6), sleeve = tone(PALETTE.blue, DARK ? '#10121c' : '#2c3450', 0.55), steel = DARK ? '#c9d2e0' : '#8d95a6', dark = DARK ? '#3a3d4c' : '#3c4050', wood = tone(HUES.plank, '#2a1608', 0.35), brass = BRASS, z90 = [Math.PI / 2, 0, 0];
+  const fist = (d, x, y, z, s) => { d.add(ball(0.052, 14, 10), [x, y, z], { size: [0.95, 0.85, 1.15], dye: glove, uv: 7 }); for (let i = 0; i < 4; i++) d.add(new THREE.CapsuleGeometry(0.0145, 0.04, 4, 8), [x - s * 0.036, y + 0.02 - i * 0.021, z - 0.028 + i * 0.004], { turn: [0.35, 0, Math.PI / 2 - s * 0.3], dye: glove, uv: 7 }); d.add(new THREE.CapsuleGeometry(0.0165, 0.045, 4, 8), [x - s * 0.018, y + 0.046, z - 0.026], { turn: [1.2, 0, s * 0.5], dye: glove, uv: 7 }); d.add(tube(0.05, 0.062, 0.05, 14), [x + s * 0.012, y - 0.03, z + 0.068], { turn: [1.15, 0, s * -0.2], dye: tone(glove, '#000000', 0.25), uv: 7 }).add(tube(0.056, 0.085, 0.36, 14), [x + s * 0.05, y - 0.115, z + 0.23], { turn: [1.15, 0, s * -0.2], dye: sleeve, uv: 5 }); return d; };
+  const kinds = {
+    hook: () => { const d = new Doll(); d.add(tube(0.017, 0.017, 0.17, 10), [0, 0, 0], { turn: [0, 0, Math.PI / 2], dye: wood, uv: 6 }).add(tube(0.0105, 0.0125, 0.17, 10), [0, 0.09, -0.012], { dye: steel }).add(new THREE.TorusGeometry(0.062, 0.0105, 9, 24, Math.PI * 1.12), [0, 0.176, -0.074], { turn: [0, Math.PI / 2, 0], dye: steel }).add(new THREE.ConeGeometry(0.0105, 0.07, 9), [0, 0.128, -0.138], { turn: [Math.PI + 0.25, 0, 0], dye: '#ffffff' }); return fist(d, 0.012, -0.012, 0.012, 1); },
+    'tack-gun': () => {
+      const d = new Doll(); d.add(brick_(0.046, 0.066, 0.25), [0, 0.052, -0.09], { dye: dark }).add(tube(0.02, 0.02, 0.27, 14), [0, 0.072, -0.12], { turn: z90, dye: steel }).add(tube(0.012, 0.015, 0.12, 12), [0, 0.066, -0.27], { turn: z90, dye: steel }).add(tube(0.02, 0.02, 0.024, 12), [0, 0.066, -0.325], { turn: z90, dye: brass }).add(tube(0.0085, 0.0085, 0.026, 10), [0, 0.066, -0.327], { turn: z90, dye: '#08080a' });
+      d.add(tube(0.045, 0.045, 0.036, 22), [0, 0.0, -0.15], { turn: [0, 0, Math.PI / 2], dye: brass }).add(tube(0.028, 0.028, 0.042, 16), [0, 0.0, -0.15], { turn: [0, 0, Math.PI / 2], dye: dark }); for (let i = 0; i < 10; i++) d.add(tube(0.0035, 0.0012, 0.017, 5), [0.0, 0.018 + Math.sin(i) * 0.0, -0.194 + i * 0.0085], { dye: '#ffffff' });
+      d.add(brick_(0.036, 0.12, 0.05), [0, -0.018, 0.018], { turn: [-0.24, 0, 0], dye: wood, uv: 6 }).add(brick_(0.012, 0.018, 0.024), [0, 0.096, 0.018], { dye: brass }).add(brick_(0.006, 0.018, 0.008), [0, 0.09, -0.24], { dye: brass }).add(ring(0.024, 0.0035), [0, 0.005, -0.034], { turn: [0, Math.PI / 2, 0], dye: brass }); return fist(d, 0.004, -0.028, 0.034, 1);
+    },
+    'rag-gun': () => {
+      const d = new Doll(); d.add(turned([[0.028, 0], [0.03, 0.16], [0.028, 0.24], [0.036, 0.3], [0.064, 0.37], [0.068, 0.38], [0.055, 0.375], [0.02, 0.3]]), [0, 0.05, -0.02], { turn: [-Math.PI / 2, 0, 0], dye: brass, uv: 4 }).add(tube(0.05, 0.05, 0.01, 18), [0, 0.05, -0.382], { turn: z90, dye: '#0a0808' }); for (const z of [-0.06, -0.2]) d.add(ring(0.032, 0.007), [0, 0.05, z], { dye: steel });
+      d.add(brick_(0.052, 0.05, 0.27), [0, 0.012, -0.06], { dye: wood, uv: 6 }).add(brick_(0.044, 0.085, 0.16), [0, -0.022, 0.11], { turn: [0.42, 0, 0], dye: wood, uv: 6 }).add(brick_(0.02, 0.05, 0.03), [0.02, 0.09, 0.02], { turn: [-0.5, 0, 0], dye: steel }); [[DIP.red, -0.03], [DIP.yellow, 0.0], [DIP.cyan, 0.03]].forEach(([h, x], i) => d.add(brick_(0.022, 0.06, 0.012), [x, 0.005, -0.375 - i * 0.004], { turn: [0.3, 0, x * 8], dye: h }));
+      fist(d, 0.004, -0.02, 0.07, 1); return fist(d, -0.006, -0.026, -0.15, -1);
+    },
+  };
+  const own = { iLit: new THREE.Color(1, 1, 1), iWay: V3() }, skin = woven(SKINS.skin, 'hand'); skin.uniforms.uLit = { value: own.iLit }; skin.uniforms.uWay = { value: own.iWay };
+  const root = new THREE.Group(); hands = { root, own, tools: {}, kick: 0, swing: 0, change: 0, now: null }; for (const [id, make] of Object.entries(kinds)) { const m = new THREE.Mesh(make().geometry(), skin); m.frustumCulled = false; m.visible = false; root.add(m); hands.tools[id] = m; }
+  hands.flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: burst(), color: new THREE.Color(tone(PALETTE.yellow, '#ffffff', 0.4)).multiplyScalar(DARK ? 2.4 : 1), transparent: true, depthWrite: false, depthTest: false, fog: false, blending: DARK ? THREE.AdditiveBlending : THREE.NormalBlending })); hands.flash.visible = false; root.add(hands.flash); camera.add(root); scene.add(camera);
+}
+function burst() { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 60); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.beginPath(); for (let i = 0; i < 14; i++) { const t = i / 14 * Math.PI * 2, r = i % 2 ? 20 : 62 - dice(i, 3) * 22; x.lineTo(64 + Math.cos(t) * r, 64 + Math.sin(t) * r); } x.fill(); return new THREE.CanvasTexture(c); }
+
+// ---- Things to pick up ------------------------------------------------------------------------------------------
+function goodsShape(what) {
+  const d = new Doll(), steel = DARK ? '#d5dcea' : '#8d95a6';
+  if (what === 'tacks') { d.add(brick_(0.42, 0.22, 0.3), [0, 0.11, 0], { dye: tone(DIP.yellow, '#8a5a20', 0.35) }).add(brick_(0.43, 0.07, 0.31), [0, 0.12, 0], { dye: DIP.red }); for (let i = 0; i < 16; i++) d.add(tube(0.02, 0.003, 0.09, 6), [(dice(i, 1) - 0.5) * 0.34, 0.25, (dice(i, 2) - 0.5) * 0.22], { dye: steel, turn: [dice(i, 3) - 0.5, 0, (dice(i, 4) - 0.5) * 2] }); }
+  if (what === 'rags') for (let i = 0; i < 4; i++) d.add(tube(0.085, 0.085, 0.4, 12), [(i % 2) * 0.19 - 0.09, 0.09 + (i > 1 ? 0.15 : 0), (i > 1 ? 0.03 : 0)], { turn: [Math.PI / 2, 0, 0.1], dye: [DIP.red, DIP.cyan, DIP.yellow, DIP.magenta][i] }).add(tube(0.088, 0.088, 0.05, 12), [(i % 2) * 0.19 - 0.09, 0.09 + (i > 1 ? 0.15 : 0), i > 1 ? 0.03 : 0], { turn: [Math.PI / 2, 0, 0], dye: '#f2ece0' });
+  if (what.startsWith('liniment')) { const s = what === 'liniment' ? 1 : 1.5; d.add(turned([[0.01, 0], [0.1, 0], [0.11, 0.03], [0.11, 0.22], [0.05, 0.3], [0.04, 0.36], [0.055, 0.37], [0.055, 0.41], [0.01, 0.41]]), [], { size: [s, s, s], dye: DIP.green }).add(brick_(0.13, 0.13, 0.02), [0, 0.13 * s, 0.103 * s], { size: [s, s, 1], dye: '#ffffff' }).add(brick_(0.09, 0.028, 0.022), [0, 0.13 * s, 0.11 * s], { size: [s, s, 1], dye: DIP.red }).add(brick_(0.028, 0.09, 0.022), [0, 0.13 * s, 0.11 * s], { size: [s, s, 1], dye: DIP.red }); }
+  if (what === 'padding') { d.add(ball(0.24), [0, 0.3, 0], { size: [1.1, 1.2, 0.55], dye: tone(DIP.blue, LINEN, 0.2) }); for (let i = -1; i <= 1; i++) d.add(tube(0.012, 0.012, 0.42, 5), [i * 0.12, 0.3, 0.13], { dye: '#f2ece0' }).add(brick_(0.4, 0.014, 0.02), [0, 0.3 + i * 0.13, 0.13], { dye: '#f2ece0' }); }
+  return d;
+}
+function buildGoods(level, goods) {
+  const skin = {}, spin = [];
+  for (const g of goods) {
+    const holder = new THREE.Group(), lamp = lightAt(level, level.doors.map(() => 1), g.x, g.y + 0.5, g.z, null), own = { iLit: lamp.color.clone().multiplyScalar(1.35), iWay: V3(0, 0.3, 0) }; holder.position.set(g.x, g.y, g.z);
+    if (g.sort === 'card') { const sign = cardSign(g.what, 0.62); sign.position.y = 1.05; holder.add(sign); }
+    else { let geometry; if (g.sort === 'weapon') { geometry = hands.tools[g.what].geometry.clone(); geometry.rotateY(Math.PI / 2); geometry.scale(3, 3, 3); geometry.translate(-0.4, 0.55, 0); } else geometry = goodsShape(g.what).geometry(); const m = propSkin('cloth', own); holder.add(new THREE.Mesh(geometry, m)); }
+    const big = g.sort !== 'item', halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(), color: g.sort === 'card' ? DIP[CARD_HUE[g.what]] : g.what.startsWith('lin') ? DIP.green : g.what === 'padding' ? DIP.blue : DIP.yellow, transparent: true, opacity: big ? 0.5 : DARK ? 0.24 : 0.34, depthWrite: false, fog: false, blending: DARK ? THREE.AdditiveBlending : THREE.NormalBlending })); halo.scale.setScalar(big ? 2 : 1); halo.position.y = big ? 1.05 : 0.25; holder.add(halo);
+    holder.rotation.y = dice(g.id, 5) * 6; mill.root.add(holder); mill.goods.push({ holder, turns: big, id: g.id }); spin.push(holder);
+  }
+  return skin;
+}
