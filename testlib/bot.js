@@ -16,7 +16,7 @@ export function bot(r, { shake = 0.15, seed = 1 } = {}) {
   const goal = () => {                           // what to walk to: something it needs and can reach, the card, or the exit
     const { me } = r, here = flood(level, r.doors.map((d, k) => { const { kind, secret } = level.doors[k]; return secret ? d : kind === 'plain' || me.cards.includes(kind) ? 1 : d; }), at(me.x, me.z)), open = [];
     // The map runs toward the player; for the way there it is turned round, so ledges are checked again from the goal.
-    const want = g => g.sort !== 'item' ? 0 : g.what === 'tacks' ? (me.ammo.tacks < 60 ? 6 : 60) : g.what === 'rags' ? (me.ammo.rags < 12 && me.arms.includes(2) ? 6 : 60) : g.what === 'padding' ? (me.pad < 50 ? 10 : 99) : me.hp < 45 ? 0 : me.hp < 75 ? 12 : 99;
+    const want = g => g.sort !== 'item' ? 0 : g.what === 'tacks' ? (me.ammo.tacks < 70 ? 2 : 40) : g.what === 'rags' ? (me.ammo.rags < 14 && me.arms.includes(2) ? 4 : 40) : g.what === 'padding' ? (me.pad < 50 ? 10 : 99) : me.hp < 45 ? 0 : me.hp < 75 ? 12 : 99;
     for (const g of r.goods) { if (g.gone || level.zones[level.zone[at(g.x, g.z)]].secret) continue; const c = at(g.x, g.z), far = Math.hypot(g.x - me.x, g.z - me.z) / 2 + want(g) * 1.5; if (want(g) < 99 && far < 45) open.push([far, c]); }
     open.push([me.cards.length ? 46 : 200, level.exit.indexOf(1)]);
     for (const [, c] of open.sort((a, b) => a[0] - b[0])) { const map = way(c); if (near(map, at(me.x, me.z))) return [c, map]; }

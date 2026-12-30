@@ -9,7 +9,7 @@ export const ARMS = [
   { id: 'rag-gun', uses: 'rags', damage: 9, rate: 1.1, push: 1.5, spread: [[-0.13, 0.02], [-0.09, -0.03], [-0.05, 0.04], [-0.015, -0.01], [0.015, 0.03], [0.05, -0.04], [0.09, 0.01], [0.13, -0.02]] },
 ];
 export const armOf = id => ARMS.findIndex(a => a.id === id);
-export const START = { tacks: 50, rags: 0 }, HOLDS = { tacks: 200, rags: 40 }, GIVES = { tacks: 15, rags: 6, liniment: 15, 'liniment-large': 40, padding: 40 };
+export const START = { tacks: 50, rags: 0 }, HOLDS = { tacks: 200, rags: 40 }, GIVES = { tacks: 20, rags: 6, liniment: 15, 'liniment-large': 40, padding: 40 };
 // How far beside a foe the aim may be and still count, in radians, by the strength of the help.
 export const HELP = [0, 0.035, 0.075, 0.13], SHOT = 60;
 

@@ -25,6 +25,6 @@ test('events open doors: by entering, by taking a card, and by another door', ()
 });
 test('too little to shoot is found, for the difficulty where it is so', () => {
   const m = put(MARKS, [[5, 1, 'p'], [6, 1, 'p'], [7, 1, 'p'], [5, 3, 'p'], [6, 3, 'n'], [2, 2, '.']]), f = solve(level(PLAN, m)); assert.deepEqual(f.faults.map(x => [x.why, x.what.skill]), []); const more = put(m, [[2, 1, 'p']]); assert.deepEqual(solve(level(PLAN, more)).faults.map(x => x.what.skill), [0]);
-  const s = solve(level(PLAN, put(m, [[2, 1, 'G'], [3, 1, 'g'], [2, 2, 't'], [3, 2, 'L']]))).supplies[2]; assert.equal(s.stages[0].given, 600 + 180 + 432 * 2); assert.equal(s.stages.at(-1).met, 265);
+  const s = solve(level(PLAN, put(m, [[2, 1, 'G'], [3, 1, 'g'], [2, 2, 't'], [3, 2, 'L']]))).supplies[2]; assert.equal(s.stages[0].given, 600 + 240 + 432 * 2); assert.equal(s.stages.at(-1).met, 265);
 });
 test('nobody waits where no player can come, and secrets count for nothing', () => { const l = level(['#########', '#aaaX####', '#S#######', '#s###bb##', '#########'], ['.........', '.@.......', '.........', '.t...r...', '.........']); const s = solve(l); assert.deepEqual(s.supplies[1].stages, [{ given: 600, met: 25 }]); assert.ok(explore(l).list.length > explore(l, { secrets: false }).list.length); });
