@@ -14,7 +14,7 @@ const _dim = DARK ? '#000000' : '#ffffff', NIGHT = DARK ? tone(PALETTE.backgroun
 const HUES = {
   brick: tone(tone(PALETTE.red, PALETTE.orange, 0.55), DARK ? PALETTE.muted : '#f4efe8', DARK ? 0.42 : 0.5), mortar: tone(PALETTE.foreground, DARK ? PALETTE.background : '#ffffff', 0.62),
   plank: tone(tone(PALETTE.orange, PALETTE.yellow, 0.5), DARK ? PALETTE.muted : '#f2ead8', DARK ? 0.4 : 0.52), tile: tone(PALETTE.foreground, DARK ? '#ffffff' : '#ffffff', DARK ? 0.12 : 0.72), plaster: tone(PALETTE.foreground, DARK ? PALETTE.yellow : '#ffffff', DARK ? 0.25 : 0.7),
-  flags: tone(PALETTE.foreground, DARK ? PALETTE.muted : '#ffffff', DARK ? 0.45 : 0.5), cobbles: tone(tone(PALETTE.blue, PALETTE.foreground, 0.6), DARK ? PALETTE.muted : '#ffffff', 0.45), iron: tone(PALETTE.muted, DARK ? PALETTE.foreground : '#30323c', DARK ? 0.35 : 0.55),
+  flags: tone(PALETTE.foreground, DARK ? PALETTE.muted : '#ffffff', DARK ? 0.45 : 0.5), cobbles: tone(tone(PALETTE.blue, PALETTE.foreground, 0.72), DARK ? PALETTE.muted : '#ffffff', 0.4), iron: tone(PALETTE.muted, DARK ? PALETTE.foreground : '#30323c', DARK ? 0.35 : 0.55),
 };
 const BLOOD = tone(PALETTE.red, '#7a0010', 0.55), GORE = tone(PALETTE.red, '#3a0008', 0.62), BRASS = tone(PALETTE.yellow, PALETTE.orange, 0.35), LINEN = DARK ? tone(PALETTE.foreground, PALETTE.yellow, 0.3) : tone(PALETTE.foreground, PALETTE.yellow, 0.35);
 
@@ -54,10 +54,10 @@ function makeSurfaces() {
       const at = v * 14, i = Math.floor(at), f = at - i, id = dice(i, 19), long = u * 2 + id * 2, j = Math.floor(long), g = long - j, edge = Math.min(f, 1 - f), end = Math.min(g, 1 - g) * 8, run = grain(u * 6 + id * 6, v * 112, 112, 15) * 0.6 + grain(u * 12, v * 56, 56, 16) * 0.4, gap = Math.min(smooth(0.02, 0.09, edge), smooth(0.01, 0.05, end)), own = dice(i, ((j % 2) + 2) % 2 + 40), wear = dark(0.75 + cloud(u, v, 5, 17) * 0.45, shade + 0.2);
       return [gap * 0.8 + run * 0.2, ...lit_(c.plank, dark(0.52 + own * 0.28 + run * 0.3, shade + 0.15) * mix_(0.3, 1, gap) * wear), 0, 0.28];
     }),
-    // Setts: rounded stones in rows, wet between.
-    cobbles: surface(512, 4, (u, v) => {
-      const row = Math.floor(v * 16), at = u * 14 + (row % 2) * 0.5 + (dice(row, 61) - 0.5) * 0.2, i = Math.floor(at), fx = at - i - 0.5, fy = v * 16 - row - 0.5, id = dice(((i % 14) + 14) % 14, row + 200), d = Math.pow(Math.pow(Math.abs(fx) * 2.1, 3.2) + Math.pow(Math.abs(fy) * 2.1, 3.2), 1 / 3.2) + (cloud(u, v, 32, 41) - 0.5) * 0.18, top = 1 - smooth(0.62, 1, d), q = cloud(u, v, 6, 43);
-      return [top * (0.8 + id * 0.2) + q * 0.08, ...lit_(c.cobbles, mix_(0.24, dark(0.58 + id * 0.34 + q * 0.2, shade + 0.2), top)), 0, mix_(0.75, 0.35, top)];
+    // Setts: worn stones of unequal length in rows, wet between.
+    cobbles: surface(512, 3.4, (u, v) => {
+      const row = Math.floor(v * 13), wide = 8 + (row * 5 % 3), at = u * wide + dice(row, 61) + (cloud(u, v, 5, 45) - 0.5) * 0.5, i = Math.floor(at), high = v * 13 - row, fx = (at - i) * 4 / wide, fy = high * 4 / 13, long = 4 / wide, wob = (cloud(u, v, 20, 41) - 0.5) * 0.05, edge = Math.min(fx, long - fx, fy, 4 / 13 - fy) + wob, id = dice(((i % wide) + wide) % wide, row + 200), face = smooth(0.008, 0.045, edge), dome = smooth(0, 0.13, edge), q = cloud(u, v, 32, 43), wet = smooth(0.5, 0.62, cloud(u, v, 3, 44));
+      const hue = [0, 1, 2].map(k => mix_(c.cobbles[k], c.flags[k], id)), top = dark((0.56 + id * 0.3 + q * 0.3) * mix_(1, 0.72, wet), shade + 0.2); return [dome * (0.75 + id * 0.25) + q * 0.16, ...lit_(hue, mix_(0.3, top, face)), 0, mix_(0.22, 0.9, wet) * mix_(1, 0.5, face)];
     }),
     iron: surface(256, 1.6, (u, v) => { const q = cloud(u, v, 8, 51), w = cloud(u, v, 32, 52), rust = smooth(0.58, 0.72, q), r = rgb(tone(PALETTE.orange, '#40200c', 0.45)), k = 0.7 + w * 0.4; return [w * 0.4, mix_(c.iron[0] * k, r[0] * k, rust * 0.7), mix_(c.iron[1] * k, r[1] * k, rust * 0.7), mix_(c.iron[2] * k, r[2] * k, rust * 0.7), 0, 0.6 * (1 - rust)]; }),
     // Plain cloth, taking its colour from what wears it: a coarse basket weave with worn places.

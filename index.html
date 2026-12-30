@@ -128,7 +128,8 @@ const PAD = { 1: 'b', 2: 'e', 3: 'c', 4: 'z', 5: 'x', 6: 't', 7: 'Space', 8: '?'
 
 // ---- Kit: what every game shares and can be tested without a page ----------------------------------
 // Languages. words: { en: { key: 'text with {gaps}' or { one, other } }, ... }. English has every key; a
-// language that lacks one falls back to it. wanted: the languages the player prefers, best first.
+// language that lacks one falls back to it. wanted: the languages the player prefers, best first. The country is
+// left out, so zh-TW and zh-HK get Simplified Chinese: easier for their readers than English.
 function pickLanguage(words, wanted) {
   for (const tag of wanted) {
     const short = tag.toLowerCase().split('-')[0];
@@ -143,6 +144,11 @@ function speaker(words, lang) {
     return text.replace(/\{(\w+)\}/g, (gap, name) => typeof gaps[name] === 'number' ? number.format(gaps[name]) : gaps[name] ?? gap);
   };
 }
+
+// Pieces put together the way the language does it, leaving out the empty ones. listed: with commas. sentences:
+// each with a full stop, unless it ends in a mark of its own. Chinese has marks as wide as a letter, and no spaces.
+const listed = (parts, lang) => parts.filter(Boolean).join(lang === 'zh' ? '，' : ', ');
+const sentences = (lines, lang) => lines.filter(Boolean).map(line => /[.!?:。！？：…]$/.test(line) ? line : `${line}${lang === 'zh' ? '。' : '.'}`).join(lang === 'zh' ? '' : ' ');
 
 // Colours are '#rrggbb'. contrast: 1 for the same, 21 for black on white. readable: the colour itself, or as
 // near to it as can be read on the ground it stands on. blend: k of the way from a to b.
@@ -181,14 +187,14 @@ function pacer() {
 }
 
 // Gathers lines for a screen reader and hands them over together, so that none cuts off the one before.
-function caller(wait) {
+function caller(wait, lang) {
   let lines = [], since = 0, last;
   return {
     say(text) { if (text && lines.at(-1) !== text) lines.push(text); },
     next(dt) {
       since += dt;
       if (!lines.length || since < wait) return null;
-      const text = lines.map(line => /[.!?:]$/.test(line) ? line : `${line}.`).join(' ');
+      const text = sentences(lines, lang);
       lines = []; since = 0;
       return last = text === last ? `${text}\u00a0` : text;      // the same words twice would not be read again
     },
@@ -208,6 +214,17 @@ function padKeys(pads, map) {
     if (y > 0.5) keys.add('ArrowDown');
   }
   return keys;
+}
+
+// Which button a push of the stick goes to, on a screen of them. spots: their middles, in reading order; at: the one
+// chosen now, or -1. Left and right go through all of them; up and down to the nearest in the next row. Both go round.
+function toward(spots, at, way) {
+  if (at < 0) return 0;
+  if (way === 'ArrowRight') return (at + 1) % spots.length;
+  if (way === 'ArrowLeft') return (at + spots.length - 1) % spots.length;
+  const here = spots[at], rows = spots.map(({ y }) => Math.round((y - here.y) / (way === 'ArrowDown' ? 10 : -10)));     // less than half a row apart is the same row
+  const far = i => (rows[i] > 0 ? rows[i] : rows[i] + 1000) * 10000 + Math.abs(spots[i].x - here.x);
+  return spots.reduce((best, _, i) => rows[i] !== 0 && (best === at || far(i) < far(best)) ? i : best, at);
 }
 // Every text of the game, by language. English for now; the other five come with the rest of episode 1.
 // The texts of a level stand in the level's own file.
@@ -259,6 +276,12 @@ const SHARED_WORDS = {
     options: 'OPTIONEN', optionsKey: 'Optionen {O}', optLanguage: 'Sprache', optMotion: 'Bewegung', motionAuto: 'Wie im System', motionLess: 'Weniger', motionFull: 'Voll', optGlow: 'Leuchten', optSound: 'Ton', on: 'An', off: 'Aus', optLog: 'Protokoll', showLog: 'Zeigen', saveLog: 'Als Datei speichern', logSays: 'Was zuletzt geschah. Es bleibt auf diesem Computer, solange du es nicht teilst.', back: 'Zurück mit {Esc}',
     broken: 'Etwas ist schiefgegangen. Dein Spiel ist gespeichert: Mehr steht im Protokoll in den Optionen.', lostGraphics: 'Die Grafik hat kurz ausgesetzt', no3d: 'KEIN 3D', no3dSays: 'Dieses Spiel braucht WebGL, und der Browser konnte es auf diesem Computer nicht starten.',
   },
+  zh: {
+    language: '简体中文', auto: '自动', begin: '按 {Space} 开始', paused: '已暂停', resumeKey: '按 {Esc} 继续', leave: '按 {Q} 返回 Game Vibes', again: '按 {Space} 再玩一次', newBest: '新纪录！', best: '最佳',
+    controls: '操作', arrows: '方向键 / WASD', mouse: '鼠标', space: '空格 / Enter', kPause: '暂停、继续、返回游戏列表', kMute: '开关声音', kOptions: '选项（暂停时或标题画面）', kInfo: '朗读当前局势', close: '按任意键关闭',
+    options: '选项', optionsKey: '选项 {O}', optLanguage: '语言', optMotion: '动态效果', motionAuto: '跟随系统', motionLess: '减少', motionFull: '完整', optGlow: '光晕', optSound: '声音', on: '开', off: '关', optLog: '日志', showLog: '显示', saveLog: '保存为文件', logSays: '最近发生的事情。除非你主动分享，否则只留在这台电脑上。', back: '按 {Esc} 返回',
+    broken: '出错了。你的游戏已保存，详情请看选项中的日志。', lostGraphics: '画面中断了一下', no3d: '无法显示 3D', no3dSays: '本游戏需要 WebGL，但浏览器无法在这台电脑上启动它。',
+  },
 };
 for (const [lang, words] of Object.entries(SHARED_WORDS)) WORDS[lang] = { ...words, ...WORDS[lang] };
 // Until every language has the game's own texts, only those that do are offered: half a language is worse than none.
@@ -305,6 +328,11 @@ const saved = {
   remove(key) { try { localStorage.removeItem(`omarchy-game:${NAME}:${key}`); } catch {} },
 };
 
+// A browser may go on reporting the language it was first opened in; Intl follows the desktop's.
+const LANG = pickLanguage(WORDS, [saved.get('lang', null), Intl.DateTimeFormat().resolvedOptions().locale, ...navigator.languages].filter(Boolean)), say = speaker(WORDS, LANG);
+const tagOf = lang => lang === 'zh' ? 'zh-CN' : lang;      // for the page: it picks the shapes of the letters, and the reader's voice
+document.documentElement.lang = tagOf(LANG);
+
 // Seeded randomness, so #seed=1 plays the same round on every run.
 const FIXED_SEED = launchParam('seed') !== null;
 let _seed = Number(launchParam('seed') ?? Date.now()) >>> 0;
@@ -322,7 +350,7 @@ try {
 } catch (error) {
   for (const screen of document.querySelectorAll('.screen, #hud')) screen.remove();
   document.body.insertAdjacentHTML('beforeend', '<div class="screen show"><div><h1></h1><p></p><p class="dim"></p></div></div>');
-  const text = speaker(WORDS, pickLanguage(WORDS, navigator.languages)), box = document.querySelector('.screen > div').children; box[0].textContent = text('no3d'); box[1].textContent = text('no3dSays');
+  const box = document.querySelector('.screen > div').children; box[0].textContent = say('no3d'); box[1].textContent = say('no3dSays');
   document.querySelector('.screen .dim').textContent = error.message;
   addEventListener('keydown', event => {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -406,12 +434,17 @@ addEventListener('click', () => _unlockSound());
 addEventListener('keyup', event => _held.delete(event.code));
 addEventListener('blur', () => _held.clear());
 
-// A gamepad presses the keys PAD gives for its buttons, and the arrows for its stick.
-let _padHeld = new Set();
+// A gamepad presses the keys PAD gives for its buttons, and the arrows for its stick. On the screens around the
+// game it goes from button to button instead: see _menu in aid.js. What is held as one gives way to the other
+// counts as held, not as pressed: the A that starts a round is not its first move.
+let _padHeld = new Set(), _padMenu = true;
 function _readPad() {
   let pads = []; try { pads = [...navigator.getGamepads()]; } catch {}
-  const now = padKeys(pads, { 0: 'Space', 9: 'Escape', 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight', ...PAD });
-  for (const key of now) { if (!_padHeld.has(key)) { _pressed.add(key); _stepPressed.add(key); } _held.set(`pad ${key}`, key); }
+  const menu = state !== 'playing', fixed = { 9: 'Escape', 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight' };
+  const now = padKeys(pads, menu ? { ...PAD, ...fixed, 0: 'press', 1: 'back' } : { 0: 'Space', ...fixed, ...PAD }), fresh = menu === _padMenu ? [...now].filter(key => !_padHeld.has(key)) : [];
+  _padMenu = menu;
+  if (menu) fresh.forEach(_menu); else for (const key of fresh) { _pressed.add(key); _stepPressed.add(key); }
+  for (const key of now) _held.set(`pad ${key}`, key);
   for (const key of _padHeld) if (!now.has(key)) _held.delete(`pad ${key}`);
   _padHeld = now;
 }
@@ -479,9 +512,10 @@ let _helpFrom = 'title';
 // ---- For everyone: languages, options, screen readers, and when something breaks -----------------
 const comfort = { motion: 'auto', glow: true, ...saved.get('comfort', {}) }, _still = matchMedia('(prefers-reduced-motion: reduce)');
 const calm = () => comfort.motion === 'auto' ? _still.matches : comfort.motion === 'less';
-// A browser may go on reporting the language it was first opened in; Intl follows the desktop's.
-const LANG = pickLanguage(WORDS, [saved.get('lang', null), Intl.DateTimeFormat().resolvedOptions().locale, ...navigator.languages].filter(Boolean)), say = speaker(WORDS, LANG);
-document.documentElement.lang = LANG;
+
+// The fonts. FACE is for text drawn on a canvas too. HAN is named only for Chinese, so nothing else looks different:
+// without it a computer may choose Japanese shapes, or an old bitmap font. In a font list of its own, a game adds it before the last.
+const HAN = '"Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei"', _face = han => `ui-monospace, "JetBrainsMono Nerd Font", ${han ? `${HAN}, ` : ''}monospace, sans-serif`, FACE = _face(LANG === 'zh');
 
 // Texts name keys as {Space}, and those show as keys. Other gaps are filled in as usual.
 const _KEY = /\{(Space|Esc|← →|\?|[A-Z])\}/;
@@ -495,14 +529,18 @@ const put_ = (id, text) => { if ($(id).textContent !== text) $(id).textContent =
   root.setProperty('--text', text); root.setProperty('--bright', readable(accent, ground, 4.5)); root.setProperty('--soft', readable(blend(foreground, ground, 0.35), ground, 4.5)); root.setProperty('--edge', readable(blend(foreground, ground, 0.6), ground, 3));
   for (const name of ['red', 'orange', 'yellow', 'green']) root.setProperty(`--${name}-text`, readable(PALETTE[name], ground, 4.5));
   const style = document.createElement('style'); style.textContent = `
-    body { color: var(--text); font-family: ui-monospace, "JetBrainsMono Nerd Font", monospace, sans-serif; } .key, .screen h1, button b { color: var(--bright); } .dim { color: var(--soft); }
+    body { color: var(--text); font-family: ${FACE}; } .key, .screen h1, button b { color: var(--bright); } .dim { color: var(--soft); }
     button { color: var(--text); border-color: var(--edge); } .row, #hud, #panel { flex-wrap: wrap; } .screen { overflow: auto; } .screen > div { margin: auto; max-width: min(92vw, 1000px); box-sizing: border-box; outline: none; }
-    :focus-visible { outline: 3px solid var(--bright); outline-offset: 2px; } button.plain { background: none; border: none; padding: 4px 10px; font-size: 18px; } .away { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    #options .row { align-items: center; justify-content: flex-start; margin: 10px 0; } #options .row > span { width: 7.5em; text-align: right; margin-inline-end: 8px; } #log { width: min(80vw, 860px); height: 34vh; font: 13px monospace; background: var(--background); color: var(--text); pointer-events: auto; }
+    :focus-visible, .by-pad .screen :is(button, select, input, textarea, a):focus { outline: 3px solid var(--bright); outline-offset: 2px; } button.plain { background: none; border: none; padding: 4px 10px; font-size: 18px; } .away { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    #options .row { align-items: center; justify-content: flex-start; margin: 10px 0; padding-left: calc(7.5em + 18px); } #options .row > span { width: 7.5em; margin-left: calc(-7.5em - 18px); text-align: right; margin-inline-end: 8px; } #log { width: min(80vw, 860px); height: 34vh; font: 13px monospace; background: var(--background); color: var(--text); pointer-events: auto; }
+    /* Chinese may break after any letter: short labels stay whole, and no line is left with one letter. */
+    button:lang(zh) { font-family: ${_face(true)}; } :is(h1, h2, button, td.key, .row > span, #hud > span):lang(zh) { word-break: keep-all; overflow-wrap: break-word; } :is(p, td):lang(zh) { text-wrap: pretty; }
     @media (max-height: 640px) { .screen > div { padding: 12px 24px; } .screen h1 { font-size: 34px; margin-bottom: 4px; } .screen p, button { font-size: 15px; } .row { margin: 5px 0 !important; } }
+    @media (max-height: 420px) { .screen > div { padding: 6px 16px; max-width: 97vw; } .screen h1 { font-size: 26px; margin: 0 !important; } .screen p, button, button.plain, #help table { font-size: 13px; } .screen p { margin: 2px 0 !important; } button { padding: 3px 10px; } button.plain { padding: 1px 8px; } .row { margin: 4px 0 !important; gap: 6px; } #options .row { gap: 6px 10px; font-size: 13px; } #help table { margin: 2px auto; border-spacing: 14px 1px; } }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }`; document.head.append(style);
   document.body.insertAdjacentHTML('beforeend', '<div id="live" class="away" aria-live="polite" aria-atomic="true"></div><div id="alert" class="away" aria-live="assertive" aria-atomic="true"></div><div id="mirror" class="away" role="group"></div><div id="options" class="screen"><div><h1 data-say="options"></h1><div id="settings"></div><p id="log-says" class="dim" data-say="logSays" hidden></p><textarea id="log" readonly hidden></textarea><p class="dim" data-say="back"></p></div></div>');
 }
+if (!document.querySelector('#over [data-say="optionsKey"]')) $('again').insertAdjacentHTML('afterend', '<p><button id="to-options-end" class="plain" data-say="optionsKey"></button></p>');
 const SCREENS = ['title', 'paused', 'over', 'help', 'options'];
 for (const id of SCREENS) { const box = $(id).firstElementChild, head = box.querySelector('h1'); head.id ||= `${id}-name`; box.tabIndex = -1; box.setAttribute('role', 'dialog'); box.setAttribute('aria-labelledby', head.id); }
 $('over').firstElementChild.setAttribute('aria-describedby', 'over-detail'); $('log').setAttribute('aria-label', say('optLog')); renderer.domElement.setAttribute('aria-hidden', 'true');
@@ -515,7 +553,7 @@ function _attend() {
 }
 
 // tell: read out when there is a pause. urge: read out at once, for the answer to a key.
-const _polite = caller(0.5), _urgent = caller(0.05), tell = text => _polite.say(text), urge = text => _urgent.say(text);
+const _polite = caller(0.5, LANG), _urgent = caller(0.05, LANG), tell = text => _polite.say(text), urge = text => _urgent.say(text);
 function _announce(dt) { for (const [voice, id] of [[_polite, 'live'], [_urgent, 'alert']]) { const text = voice.next(dt); if (text) $(id).textContent = text; } }
 
 // The board again as buttons, for screen readers: name says what it is, cells what is on each spot. Arrow keys
@@ -531,16 +569,16 @@ function mirror(name, cells, at, press) {
 function _aimed() { $('mirror').children[_spot]?.focus({ preventScroll: true }); }
 
 // Options, from the title, the pause screen and the end.
-let _optionsFrom = 'title';
+let _optionsFrom = 'title', _optionsBy = null;
 function _setting(name, choices, at, act) {
   const row = document.createElement('div'), label = document.createElement('span'); row.className = 'row'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', name); label.textContent = name; row.append(label);
   choices.forEach((text, n) => { const b = document.createElement('button'); b.textContent = text; b.onclick = () => { act(n); mark(n); }; row.append(b); });
-  const mark = on => [...row.querySelectorAll('button')].forEach((b, n) => { b.classList.toggle('on', n === on); if (on >= 0) b.setAttribute('aria-pressed', n === on); }); mark(at); $('settings').append(row);
+  const mark = on => [...row.querySelectorAll('button')].forEach((b, n) => { b.classList.toggle('on', n === on); if (on >= 0) b.setAttribute('aria-pressed', n === on); }); mark(at); $('settings').append(row); return row;
 }
 const _comfortable = (key, value) => { comfort[key] = value; saved.set('comfort', comfort); };
 function openOptions() {
-  _optionsFrom = state; $('settings').replaceChildren(); $('log').hidden = $('log-says').hidden = true; const langs = Object.keys(SHARED_WORDS);
-  _setting(say('optLanguage'), [say('auto'), ...langs.map(l => SHARED_WORDS[l].language)], langs.indexOf(saved.get('lang', null)) + 1, n => { if (n) saved.set('lang', langs[n - 1]); else saved.remove('lang'); location.reload(); });
+  _optionsFrom = state; _optionsBy = document.activeElement; $('settings').replaceChildren(); $('log').hidden = $('log-says').hidden = true; const langs = Object.keys(SHARED_WORDS);
+  const names = _setting(say('optLanguage'), [say('auto'), ...langs.map(l => SHARED_WORDS[l].language)], langs.indexOf(saved.get('lang', null)) + 1, n => { if (n) saved.set('lang', langs[n - 1]); else saved.remove('lang'); location.reload(); }); langs.forEach((l, i) => { names.querySelectorAll('button')[i + 1].lang = tagOf(l); });
   _setting(say('optMotion'), [say('motionAuto'), say('motionLess'), say('motionFull')], ['auto', 'less', 'full'].indexOf(comfort.motion), n => _comfortable('motion', ['auto', 'less', 'full'][n]));
   if (PALETTE.mode === 'dark') _setting(say('optGlow'), [say('on'), say('off')], comfort.glow ? 0 : 1, n => _comfortable('glow', n === 0));
   _setting(say('optSound'), [say('on'), say('off')], _muted ? 1 : 0, n => { _muted = n === 1; saved.set('muted', _muted); });
@@ -548,9 +586,24 @@ function openOptions() {
   _setting(say('optLog'), [say('showLog'), say('saveLog')], -1, n => { const text = _report(); if (!n) { $('log').hidden = $('log-says').hidden = false; $('log').value = text; $('log').focus(); return; } const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = `${NAME}-log.txt`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); });
   show('options');
 }
-function closeOptions() { show(_optionsFrom); }
+function closeOptions() { show(_optionsFrom); if (_optionsBy?.isConnected) _optionsBy.focus(); }
 $('options').addEventListener('keydown', event => { const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key]; if (!by || event.target.id === 'log') return; const all = [...$('settings').querySelectorAll('button')], i = all.indexOf(document.activeElement); all[(i + by + all.length) % all.length].focus(); });
-for (const [id, act] of [['begin', () => startRound()], ['resume', () => startRound()], ['again', () => startRound()], ['go-on', () => show('playing')], ['leave', () => history.back()], ['to-options', () => openOptions()], ['to-options-too', () => openOptions()]]) if ($(id)) $(id).onclick = act;
+for (const [id, act] of [['begin', () => startRound()], ['resume', () => startRound()], ['again', () => startRound()], ['go-on', () => show('playing')], ['leave', () => history.back()], ['to-options', () => openOptions()], ['to-options-too', () => openOptions()], ['to-options-end', () => openOptions()]]) if ($(id)) $(id).onclick = act;
+
+// The screens with a gamepad: the stick or the cross moves the focus, A presses, B goes back. With nothing chosen, A
+// does what Space does, or goes on from a pause. Start and the buttons in PAD do what they do for keys.
+function _menu(key) {
+  const items = [...document.querySelectorAll('.screen.show :is(button, select, input, textarea, a[href])')].filter(e => !e.disabled && e.getClientRects().length), at = items.indexOf(document.activeElement);
+  document.body.classList.add('by-pad');
+  if (key === 'back') { if (state === 'options') closeOptions(); else if (state === 'help') show(_helpFrom); else if (state === 'paused') show('playing'); else if (state === 'title' && history.length > 1) history.back(); return; }
+  if (key.startsWith('Arrow') && items.length) return items[toward(items.map(e => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }), at, key)].focus();
+  if (key === 'press' && at >= 0) return items[at].click();
+  if (key === 'press' && state === 'paused' && $('go-on')) return $('go-on').click();
+  _pressed.add(key === 'press' ? 'Space' : key);
+}
+for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => document.body.classList.remove('by-pad'), true);
+// A screen taller than the window scrolls with the wheel too, wherever the pointer is.
+addEventListener('wheel', event => { const open = document.querySelector('.screen.show'); if (open && !open.contains(event.target)) open.scrollBy(0, event.deltaY); }, { passive: true });
 
 // When something breaks the player is told, once, and the game goes on if it can.
 const _before = saved.get('log', []), _faults = new Set();
@@ -1151,7 +1204,7 @@ const _dim = DARK ? '#000000' : '#ffffff', NIGHT = DARK ? tone(PALETTE.backgroun
 const HUES = {
   brick: tone(tone(PALETTE.red, PALETTE.orange, 0.55), DARK ? PALETTE.muted : '#f4efe8', DARK ? 0.42 : 0.5), mortar: tone(PALETTE.foreground, DARK ? PALETTE.background : '#ffffff', 0.62),
   plank: tone(tone(PALETTE.orange, PALETTE.yellow, 0.5), DARK ? PALETTE.muted : '#f2ead8', DARK ? 0.4 : 0.52), tile: tone(PALETTE.foreground, DARK ? '#ffffff' : '#ffffff', DARK ? 0.12 : 0.72), plaster: tone(PALETTE.foreground, DARK ? PALETTE.yellow : '#ffffff', DARK ? 0.25 : 0.7),
-  flags: tone(PALETTE.foreground, DARK ? PALETTE.muted : '#ffffff', DARK ? 0.45 : 0.5), cobbles: tone(tone(PALETTE.blue, PALETTE.foreground, 0.6), DARK ? PALETTE.muted : '#ffffff', 0.45), iron: tone(PALETTE.muted, DARK ? PALETTE.foreground : '#30323c', DARK ? 0.35 : 0.55),
+  flags: tone(PALETTE.foreground, DARK ? PALETTE.muted : '#ffffff', DARK ? 0.45 : 0.5), cobbles: tone(tone(PALETTE.blue, PALETTE.foreground, 0.72), DARK ? PALETTE.muted : '#ffffff', 0.4), iron: tone(PALETTE.muted, DARK ? PALETTE.foreground : '#30323c', DARK ? 0.35 : 0.55),
 };
 const BLOOD = tone(PALETTE.red, '#7a0010', 0.55), GORE = tone(PALETTE.red, '#3a0008', 0.62), BRASS = tone(PALETTE.yellow, PALETTE.orange, 0.35), LINEN = DARK ? tone(PALETTE.foreground, PALETTE.yellow, 0.3) : tone(PALETTE.foreground, PALETTE.yellow, 0.35);
 
@@ -1191,10 +1244,10 @@ function makeSurfaces() {
       const at = v * 14, i = Math.floor(at), f = at - i, id = dice(i, 19), long = u * 2 + id * 2, j = Math.floor(long), g = long - j, edge = Math.min(f, 1 - f), end = Math.min(g, 1 - g) * 8, run = grain(u * 6 + id * 6, v * 112, 112, 15) * 0.6 + grain(u * 12, v * 56, 56, 16) * 0.4, gap = Math.min(smooth(0.02, 0.09, edge), smooth(0.01, 0.05, end)), own = dice(i, ((j % 2) + 2) % 2 + 40), wear = dark(0.75 + cloud(u, v, 5, 17) * 0.45, shade + 0.2);
       return [gap * 0.8 + run * 0.2, ...lit_(c.plank, dark(0.52 + own * 0.28 + run * 0.3, shade + 0.15) * mix_(0.3, 1, gap) * wear), 0, 0.28];
     }),
-    // Setts: rounded stones in rows, wet between.
-    cobbles: surface(512, 4, (u, v) => {
-      const row = Math.floor(v * 16), at = u * 14 + (row % 2) * 0.5 + (dice(row, 61) - 0.5) * 0.2, i = Math.floor(at), fx = at - i - 0.5, fy = v * 16 - row - 0.5, id = dice(((i % 14) + 14) % 14, row + 200), d = Math.pow(Math.pow(Math.abs(fx) * 2.1, 3.2) + Math.pow(Math.abs(fy) * 2.1, 3.2), 1 / 3.2) + (cloud(u, v, 32, 41) - 0.5) * 0.18, top = 1 - smooth(0.62, 1, d), q = cloud(u, v, 6, 43);
-      return [top * (0.8 + id * 0.2) + q * 0.08, ...lit_(c.cobbles, mix_(0.24, dark(0.58 + id * 0.34 + q * 0.2, shade + 0.2), top)), 0, mix_(0.75, 0.35, top)];
+    // Setts: worn stones of unequal length in rows, wet between.
+    cobbles: surface(512, 3.4, (u, v) => {
+      const row = Math.floor(v * 13), wide = 8 + (row * 5 % 3), at = u * wide + dice(row, 61) + (cloud(u, v, 5, 45) - 0.5) * 0.5, i = Math.floor(at), high = v * 13 - row, fx = (at - i) * 4 / wide, fy = high * 4 / 13, long = 4 / wide, wob = (cloud(u, v, 20, 41) - 0.5) * 0.05, edge = Math.min(fx, long - fx, fy, 4 / 13 - fy) + wob, id = dice(((i % wide) + wide) % wide, row + 200), face = smooth(0.008, 0.045, edge), dome = smooth(0, 0.13, edge), q = cloud(u, v, 32, 43), wet = smooth(0.5, 0.62, cloud(u, v, 3, 44));
+      const hue = [0, 1, 2].map(k => mix_(c.cobbles[k], c.flags[k], id)), top = dark((0.56 + id * 0.3 + q * 0.3) * mix_(1, 0.72, wet), shade + 0.2); return [dome * (0.75 + id * 0.25) + q * 0.16, ...lit_(hue, mix_(0.3, top, face)), 0, mix_(0.22, 0.9, wet) * mix_(1, 0.5, face)];
     }),
     iron: surface(256, 1.6, (u, v) => { const q = cloud(u, v, 8, 51), w = cloud(u, v, 32, 52), rust = smooth(0.58, 0.72, q), r = rgb(tone(PALETTE.orange, '#40200c', 0.45)), k = 0.7 + w * 0.4; return [w * 0.4, mix_(c.iron[0] * k, r[0] * k, rust * 0.7), mix_(c.iron[1] * k, r[1] * k, rust * 0.7), mix_(c.iron[2] * k, r[2] * k, rust * 0.7), 0, 0.6 * (1 - rust)]; }),
     // Plain cloth, taking its colour from what wears it: a coarse basket weave with worn places.
@@ -1342,7 +1395,7 @@ let SKINS = null; const CLOTHS = {};
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), glowing = (hex, k = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(k), fog: true });
 const DYED = Object.fromEntries(Object.entries(DIP).map(([k, v]) => [k, new THREE.Color(DARK ? tone(v, PALETTE.background, 0.12) : tone(v, '#ffffff', 0.12))])), PLAIN = new THREE.Color(1, 1, 1);
 const LAMPLIGHT = Object.fromEntries(Object.entries(DIP).map(([k, v]) => [k, new THREE.Color(tone(v, '#ffffff', DARK ? 0.42 : 0.6))])), SKYLIGHT = new THREE.Color(DARK ? tone(PALETTE.foreground, PALETTE.blue, 0.45) : '#ffffff'), INDOORS = new THREE.Color(DARK ? tone(PALETTE.foreground, PALETTE.accent, 0.15) : '#ffffff');
-const AMBIENT = DARK ? 0.62 : 1.02, LAMP = DARK ? 2.6 : 0.75, REACH_ = 15;
+const AMBIENT = DARK ? 0.85 : 1.05, LAMP = DARK ? 4.6 : 0.8, REACH_ = 17;
 
 // The light at a point: { color, way }, from the area's own light and every lamp that can be seen from there.
 function lightAt(level, doors, x, y, z, up, out = { color: new THREE.Color(), way: V3() }) {
@@ -1352,7 +1405,7 @@ function lightAt(level, doors, x, y, z, up, out = { color: new THREE.Color(), wa
     const dx = lamp.x - x, dy = lamp.y - y, dz = lamp.z - z, d = Math.hypot(dx, dy, dz); if (d > REACH_ || d < 0.01) continue;
     const front = up ? (dx * up.x + dy * up.y + dz * up.z) / d : 0.7; if (front < -0.25) continue;
     if (!clear(level, doors, { x: lamp.x, y: lamp.y, z: lamp.z }, { x, y, z })) continue;
-    const k = LAMP * lamp.power / (1 + (d / 2.6) ** 2) * (1 - d / REACH_) * (0.35 + 0.65 * Math.max(0, front)), hue = LAMPLIGHT[lamp.color];
+    const k = LAMP * lamp.power / (1 + (d / 3.2) ** 2) * (1 - d / REACH_) * (0.35 + 0.65 * Math.max(0, front)), hue = LAMPLIGHT[lamp.color];
     out.color.r += hue.r * k; out.color.g += hue.g * k; out.color.b += hue.b * k; out.way.x += dx / d * k; out.way.y += dy / d * k; out.way.z += dz / d * k; sum += k;
   }
   out.way.divideScalar(sum * 1.05); return out;
@@ -2142,7 +2195,9 @@ function _frame(dt) {
 
   if (wasPressed('mute')) { _muted = !_muted; saved.set('muted', _muted); }
   if (state === 'help') {
-    if (_pressed.size || wasClicked(0)) show(_helpFrom);
+    const way = (_pressed.has('ArrowDown') ? 1 : 0) - (_pressed.has('ArrowUp') ? 1 : 0);
+    if (way && $('help').scrollHeight > $('help').clientHeight + 1) $('help').scrollBy(0, way * 100);       // more than fits: these keys read on
+    else if (_pressed.size || wasClicked(0)) show(_helpFrom);
   } else if (state === 'options') {
     if (wasPressed('pause') || wasPressed('options')) closeOptions();
   } else if (wasPressed('options') && state !== 'playing') {

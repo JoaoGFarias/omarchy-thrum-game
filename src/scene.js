@@ -3,7 +3,7 @@ let SKINS = null; const CLOTHS = {};
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), glowing = (hex, k = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(k), fog: true });
 const DYED = Object.fromEntries(Object.entries(DIP).map(([k, v]) => [k, new THREE.Color(DARK ? tone(v, PALETTE.background, 0.12) : tone(v, '#ffffff', 0.12))])), PLAIN = new THREE.Color(1, 1, 1);
 const LAMPLIGHT = Object.fromEntries(Object.entries(DIP).map(([k, v]) => [k, new THREE.Color(tone(v, '#ffffff', DARK ? 0.42 : 0.6))])), SKYLIGHT = new THREE.Color(DARK ? tone(PALETTE.foreground, PALETTE.blue, 0.45) : '#ffffff'), INDOORS = new THREE.Color(DARK ? tone(PALETTE.foreground, PALETTE.accent, 0.15) : '#ffffff');
-const AMBIENT = DARK ? 0.62 : 1.02, LAMP = DARK ? 2.6 : 0.75, REACH_ = 15;
+const AMBIENT = DARK ? 0.85 : 1.05, LAMP = DARK ? 4.6 : 0.8, REACH_ = 17;
 
 // The light at a point: { color, way }, from the area's own light and every lamp that can be seen from there.
 function lightAt(level, doors, x, y, z, up, out = { color: new THREE.Color(), way: V3() }) {
@@ -13,7 +13,7 @@ function lightAt(level, doors, x, y, z, up, out = { color: new THREE.Color(), wa
     const dx = lamp.x - x, dy = lamp.y - y, dz = lamp.z - z, d = Math.hypot(dx, dy, dz); if (d > REACH_ || d < 0.01) continue;
     const front = up ? (dx * up.x + dy * up.y + dz * up.z) / d : 0.7; if (front < -0.25) continue;
     if (!clear(level, doors, { x: lamp.x, y: lamp.y, z: lamp.z }, { x, y, z })) continue;
-    const k = LAMP * lamp.power / (1 + (d / 2.6) ** 2) * (1 - d / REACH_) * (0.35 + 0.65 * Math.max(0, front)), hue = LAMPLIGHT[lamp.color];
+    const k = LAMP * lamp.power / (1 + (d / 3.2) ** 2) * (1 - d / REACH_) * (0.35 + 0.65 * Math.max(0, front)), hue = LAMPLIGHT[lamp.color];
     out.color.r += hue.r * k; out.color.g += hue.g * k; out.color.b += hue.b * k; out.way.x += dx / d * k; out.way.y += dy / d * k; out.way.z += dz / d * k; sum += k;
   }
   out.way.divideScalar(sum * 1.05); return out;
