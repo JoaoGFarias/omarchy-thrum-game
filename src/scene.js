@@ -70,7 +70,7 @@ function weave(level) {
   for (let c = 0; c < level.n; c++) {
     if (level.solid[c]) continue;
     const x = c % w * 2, z = Math.floor(c / w) * 2, a = area(c), look_ = wallOf(c), floor = level.floor[c], ceil = level.ceil[c], dye = DYED[look_.dye] ?? PLAIN, wall = look_.wall ?? 'brick';
-    if (!a.machine) sheet(look_.ground ?? 'flags', V3(x, floor, z), V3(2, 0, 0), V3(0, 0, 2), V3(0, 1, 0));
+    sheet(look_.ground ?? 'flags', V3(x, a.machine ? ground(c) : floor, z), V3(2, 0, 0), V3(0, 0, 2), V3(0, 1, 0));
     if (!a.sky && !(a.machine && area(c + 1)?.sky)) { const over = a.machine ? Math.max(ceil, 0) : ceil; if (!level.areas[level.letter[c]].sky && !(a.machine && [1, -1, w, -w, 2, -2].some(d => area(c + d)?.sky))) sheet(wall === 'brick' || wall === 'plank' ? 'plank' : 'plaster', V3(x, over, z), V3(2, 0, 0), V3(0, 0, 2), V3(0, -1, 0)); }
     if (level.cut[c]) {
       const k = level.cut[c] - 1, n = V3(...[[-1, 0, -1], [1, 0, -1], [1, 0, 1], [-1, 0, 1]][k]).normalize(), s = V3(-n.z, 0, n.x), o = V3(x + 1, 0, z + 1).addScaledVector(s, -Math.SQRT2);
@@ -185,7 +185,7 @@ function weave(level) {
     const flat = (hex, k) => new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(k ?? 1), fog: false }), moon = new THREE.Mesh(new THREE.CircleGeometry(5.2, 40), flat(DARK ? tone(PALETTE.foreground, '#ffffff', 0.5) : '#ffffff', DARK ? 1.15 : 1)); moon.position.set(mx + 52, 62, mz - 70); moon.lookAt(mx, 2, mz); moon.renderOrder = -1; extra(moon);
     const ink = flat(DARK ? tone(NIGHT, '#000000', 0.35) : tone(PALETTE.foreground, '#ffffff', 0.62));
     for (const [x, z, r, high_] of [[x1 + 14, z0 - 26, 2.4, 46], [x0 - 22, z0 - 14, 1.8, 34], [x0 + 6, z0 - 40, 2, 40]]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.72, r, high_, 14), ink); m.position.set(x, high_ / 2, z); extra(m); const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.95, r * 0.86, 1.4, 14), ink); rim.position.set(x, high_ - 1.4, z); extra(rim); }
-    for (const [x, z, sx, high_] of [[mx, z0 - 34, 60, 19], [x1 + 30, mz, 24, 17], [x0 - 34, mz, 24, 15]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, high_, 14), ink); m.position.set(x, high_ / 2, z); extra(m); for (let i = 0; i * 7 < sx; i++) { const saw = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 4.6, 4, 4, 1), ink); saw.rotation.y = Math.PI / 4; saw.position.set(x - sx / 2 + 3.5 + i * 7, high_ + 2, z); extra(saw); } }
+    for (const [x, z, sx, high_] of [[mx, Math.min(z0, 0) - 40, 90, 44], [Math.max(x1, w * 2) + 26, mz, 24, 40], [Math.min(x0, 0) - 34, mz, 24, 32]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, high_, 14), ink); m.position.set(x, high_ / 2, z); extra(m); for (let i = 0; i * 7 < sx; i++) { const saw = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 4.6, 4, 4, 1), ink); saw.rotation.y = Math.PI / 4; saw.position.set(x - sx / 2 + 3.5 + i * 7, high_ + 2, z); extra(saw); } }
   }
 
   // Lamps: a hanging shade indoors, a tall post in the yard, each with its flame and a soft ring of light.

@@ -4,9 +4,22 @@ const fx = { drops: null, stains: null, darts: null, tacks: null, trails: null, 
 const gory = () => comfort.gore !== 'thread';
 const DROPS = 900, STAINS = 260, _o = new THREE.Object3D(), _c = new THREE.Color(), _v = V3(), _w = V3(), _hidden = new THREE.Matrix4().makeScale(0, 0, 0);
 function buildFx() {
-  const g = new THREE.BufferGeometry(); fx.drops = { at: new Float32Array(DROPS * 3), color: new Float32Array(DROPS * 3), size: new Float32Array(DROPS), v: new Float32Array(DROPS * 3), life: new Float32Array(DROPS), heavy: new Float32Array(DROPS), wet: new Uint8Array(DROPS), next: 0 };
-  g.setAttribute('position', new THREE.BufferAttribute(fx.drops.at, 3)); g.setAttribute('color', new THREE.BufferAttribute(fx.drops.color, 3)); g.setAttribute('size', new THREE.BufferAttribute(fx.drops.size, 1));
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTall: { value: 720 }, uMist: shared_.uMist, uFar: shared_.uFar }, vertexShader: 'attribute float size; attribute vec3 color; varying vec3 vC; varying float vFar; uniform float uTall; void main() { vC = color; vec4 p = modelViewMatrix * vec4(position, 1.0); vFar = -p.z; gl_PointSize = clamp(size * uTall / max(0.2, -p.z), 0.0, 90.0); gl_Position = projectionMatrix * p; }', fragmentShader: 'varying vec3 vC; varying float vFar; uniform vec3 uMist; uniform vec2 uFar; void main() { vec2 q = gl_PointCoord - 0.5; float d = length(q); if (d > 0.5) discard; float shine = smoothstep(0.26, 0.0, length(q - vec2(-0.14, -0.16))); gl_FragColor = vec4(mix(vC * (0.75 + shine * 1.1), uMist, smoothstep(uFar.x, uFar.y, vFar)), smoothstep(0.5, 0.4, d)); \n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+  const g = new THREE.BufferGeometry(); fx.drops = { at: new Float32Array(DROPS * 3), color: new Float32Array(DROPS * 3), size: new Float32Array(DROPS), v: new Float32Array(DROPS * 3), life: new Float32Array(DROPS), heavy: new Float32Array(DROPS), soft: new Float32Array(DROPS), wet: new Uint8Array(DROPS), next: 0 };
+  g.setAttribute('position', new THREE.BufferAttribute(fx.drops.at, 3)); g.setAttribute('color', new THREE.BufferAttribute(fx.drops.color, 3)); g.setAttribute('size', new THREE.BufferAttribute(fx.drops.size, 1)); g.setAttribute('soft', new THREE.BufferAttribute(fx.drops.soft, 1)); g.setAttribute('v', new THREE.BufferAttribute(fx.drops.v, 3));
+  // Drops are drawn out along their way across the screen; smoke is a soft, thin ball.
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTall: { value: 720 }, uMist: shared_.uMist, uFar: shared_.uFar },
+    vertexShader: `attribute float size, soft; attribute vec3 color, v; varying vec3 vC; varying float vFar, vSoft, vLong; varying vec2 vWay; uniform float uTall;
+      void main() {
+        vC = color; vSoft = soft; vec4 p = modelViewMatrix * vec4(position, 1.0), q = modelViewMatrix * vec4(position + v * 0.03, 1.0); vFar = -p.z; vec2 way = q.xy / max(0.2, -q.z) - p.xy / max(0.2, -p.z); float len = length(way) * max(0.2, -p.z);
+        vLong = soft > 0.5 ? 1.0 : 1.0 + min(2.6, len / max(0.01, size)); vWay = len > 0.0001 ? normalize(way) : vec2(1.0, 0.0); gl_PointSize = clamp(size * uTall / max(0.2, -p.z), 0.0, mix(16.0, 150.0, soft)) * vLong; gl_Position = projectionMatrix * p;
+      }`,
+    fragmentShader: `varying vec3 vC; varying float vFar, vSoft, vLong; varying vec2 vWay; uniform vec3 uMist; uniform vec2 uFar;
+      void main() {
+        vec2 q = vec2(gl_PointCoord.x - 0.5, 0.5 - gl_PointCoord.y); q = vec2(dot(q, vWay), dot(q, vec2(-vWay.y, vWay.x)) * vLong); float d = length(q); if (d > 0.5) discard; float thin = smoothstep(0.5, 0.0, d);
+        gl_FragColor = vec4(mix(vC * (0.8 + 0.35 * thin * (1.0 - vSoft)), uMist, smoothstep(uFar.x, uFar.y, vFar)), mix(smoothstep(0.5, 0.36, d), thin * thin * 0.3, vSoft));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` });
   const points = new THREE.Points(g, m); points.frustumCulled = false; scene.add(points); fx.drops.mesh = points;
   const flat = new THREE.PlaneGeometry(1, 1); fx.stains = { mesh: new THREE.InstancedMesh(flat, new THREE.MeshBasicMaterial({ map: splat(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), STAINS), next: 0, grow: [] };
   fx.stains.mesh.frustumCulled = false; for (let i = 0; i < STAINS; i++) { fx.stains.mesh.setMatrixAt(i, _hidden); fx.stains.mesh.setColorAt(i, _c); } fx.stains.mesh.renderOrder = 1; scene.add(fx.stains.mesh);
@@ -35,7 +48,7 @@ const loose = () => Math.random() - 0.5;
 // n drops from a point, thrown along (dx, dy, dz) and spread.
 function spray(x, y, z, [dx, dy, dz], n, { color = null, size = 0.055, spread = 3, life = 0.9, heavy = 13, wet = true } = {}) {
   const d = fx.drops, hues = gory() ? [BLOOD, GORE, PALETTE.red] : [PALETTE.yellow, LINEN, PALETTE.cyan]; if (calm()) n = Math.ceil(n / 2);
-  for (let k = 0; k < n; k++) { const i = d.next = (d.next + 1) % DROPS, j = i * 3, far = Math.random(); d.at[j] = x; d.at[j + 1] = y; d.at[j + 2] = z; d.v[j] = dx * (0.3 + far) + loose() * spread; d.v[j + 1] = dy * (0.3 + far) + loose() * spread + 1; d.v[j + 2] = dz * (0.3 + far) + loose() * spread; d.life[i] = life * (0.6 + Math.random() * 0.8); d.size[i] = size * (0.5 + Math.random()); d.heavy[i] = heavy; d.wet[i] = wet && color === null ? 1 : 0; _c.set(color ?? hues[k % 3]); _c.toArray(d.color, j); }
+  for (let k = 0; k < n; k++) { const i = d.next = (d.next + 1) % DROPS, j = i * 3, far = Math.random(); d.at[j] = x; d.at[j + 1] = y; d.at[j + 2] = z; d.v[j] = dx * (0.3 + far) + loose() * spread; d.v[j + 1] = dy * (0.3 + far) + loose() * spread + 1; d.v[j + 2] = dz * (0.3 + far) + loose() * spread; d.life[i] = life * (0.6 + Math.random() * 0.8); d.size[i] = size * (0.5 + Math.random()); d.heavy[i] = heavy; d.soft[i] = heavy <= 1 ? 1 : 0; d.wet[i] = wet && color === null ? 1 : 0; _c.set(color ?? hues[k % 3]); _c.toArray(d.color, j); }
 }
 function stain(x, y, z, n, size, { slow = 0, color = null } = {}) {
   const s = fx.stains, i = s.next = (s.next + 1) % STAINS; _o.position.set(x + n.x * 0.015, y + n.y * 0.015, z + n.z * 0.015); _v.copy(_o.position).add(n); _o.up.set(0, Math.abs(n.y) > 0.9 ? 0 : 1, Math.abs(n.y) > 0.9 ? 1 : 0); _o.lookAt(_v); _o.rotateZ(Math.random() * 6.28); _o.scale.set(size, size * (0.8 + Math.random() * 0.4), 1); _o.updateMatrix(); s.mesh.setMatrixAt(i, _o.matrix); s.mesh.instanceMatrix.needsUpdate = true;
@@ -64,7 +77,7 @@ function moveFx(dt, r) {
     if (d.life[i] <= 0) { d.size[i] = 0; continue; } const j = i * 3; d.life[i] -= dt; d.v[j + 1] -= d.heavy[i] * dt; const x = d.at[j] += d.v[j] * dt, y = d.at[j + 1] += d.v[j + 1] * dt, z = d.at[j + 2] += d.v[j + 2] * dt, c = cellOf(level, x, z);
     if (!(c >= 0 && c < level.n) || level.solid[c]) { d.life[i] = 0; continue; } if (y < level.floor[c] + 0.02) { if (d.wet[i] && gory() && Math.random() < 0.3) stain(x, level.floor[c], z, V3(0, 1, 0), 0.16 + Math.random() * 0.3); d.life[i] = 0; } else if (d.life[i] < 0.2) d.size[i] *= 0.9;
   }
-  const { mesh } = d; for (const name of ['position', 'color', 'size']) mesh.geometry.attributes[name].needsUpdate = true; mesh.material.uniforms.uTall.value = innerHeight * renderer.getPixelRatio() * 0.9;
+  const { mesh } = d; for (const name of ['position', 'color', 'size', 'soft', 'v']) mesh.geometry.attributes[name].needsUpdate = true; mesh.material.uniforms.uTall.value = innerHeight * renderer.getPixelRatio() * 0.9;
   for (const g of fx.stains.grow) { g.t = Math.min(1, g.t + dt / g.slow); const k = 0.15 + 0.85 * Math.sqrt(g.t); fx.stains.mesh.setMatrixAt(g.i, _j.copy(g.m).scale(_v.set(k, k, 1))); fx.stains.mesh.instanceMatrix.needsUpdate = true; } fx.stains.grow = fx.stains.grow.filter(g => g.t < 1);
   for (const t of fx.trails) if (t.userData.left > 0) { t.userData.left -= dt; t.material.opacity = Math.max(0, t.userData.left / t.userData.whole) * 0.8; if (t.userData.left <= 0) t.visible = false; }
   for (const l of fx.lamps) l.left -= dt; fx.lamps = fx.lamps.filter(l => l.left > 0);

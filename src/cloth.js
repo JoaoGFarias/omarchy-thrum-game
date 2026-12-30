@@ -12,7 +12,7 @@ const cloud = (u, v, p, s) => grain(u * p, v * p, p, s) * 0.55 + grain(u * p * 2
 const DIP = Object.fromEntries(['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'magenta', 'accent'].map(n => [n, PALETTE[n]]));
 const _dim = DARK ? '#000000' : '#ffffff', NIGHT = DARK ? tone(PALETTE.background, '#000000', 0.25) : tone(PALETTE.background, '#ffffff', 0.2);
 const HUES = {
-  brick: tone(tone(PALETTE.red, PALETTE.orange, 0.55), DARK ? PALETTE.muted : '#f4efe8', DARK ? 0.42 : 0.5), mortar: tone(PALETTE.foreground, DARK ? PALETTE.background : '#ffffff', 0.62),
+  brick: tone(tone(PALETTE.red, PALETTE.orange, 0.55), DARK ? tone(PALETTE.muted, '#5a2418', 0.55) : '#f4efe8', DARK ? 0.55 : 0.5), mortar: tone(PALETTE.foreground, DARK ? PALETTE.background : '#ffffff', 0.62),
   plank: tone(tone(PALETTE.orange, PALETTE.yellow, 0.5), DARK ? PALETTE.muted : '#f2ead8', DARK ? 0.4 : 0.52), tile: tone(PALETTE.foreground, DARK ? '#ffffff' : '#ffffff', DARK ? 0.12 : 0.72), plaster: tone(PALETTE.foreground, DARK ? PALETTE.yellow : '#ffffff', DARK ? 0.25 : 0.7),
   flags: tone(PALETTE.foreground, DARK ? PALETTE.muted : '#ffffff', DARK ? 0.45 : 0.5), cobbles: tone(tone(PALETTE.blue, PALETTE.foreground, 0.72), DARK ? PALETTE.muted : '#ffffff', 0.4), iron: tone(PALETTE.muted, DARK ? PALETTE.foreground : '#30323c', DARK ? 0.35 : 0.55),
 };
@@ -63,7 +63,7 @@ function makeSurfaces() {
     // Plain cloth, taking its colour from what wears it: a coarse basket weave with worn places.
     cloth: surface(256, 2.6, (u, v) => { const n = 32, x = u * n, y = v * n, over = (Math.floor(x) + Math.floor(y)) % 2, fx = x % 1 - 0.5, fy = y % 1 - 0.5, bow = Math.cos((over ? fy : fx) * Math.PI) * 0.5 + Math.cos((over ? fx : fy) * Math.PI) * 0.5, q = cloud(u, v, 8, 71), k = 0.6 + bow * 0.4 + (q - 0.5) * 0.35; return [bow * 0.9 + q * 0.3, k, k, k, 1, 0.05]; }),
     metal: surface(128, 1, (u, v) => { const w = cloud(u, v, 16, 81), s = grain(u * 4, v * 128, 128, 82), k = 0.72 + w * 0.2 + s * 0.16; return [w * 0.3 + s * 0.2, k, k, k, 1, 0.9]; }),
-    skin: surface(128, 1.4, (u, v) => { const w = cloud(u, v, 16, 91), k = 0.72 + w * 0.4; return [w, k, k, k, 1, 0.25]; }),
+    skin: surface(128, 0.35, (u, v) => { const w = cloud(u, v, 16, 91), k = 0.72 + w * 0.4; return [w, k, k, k, 1, 0.25]; }),
   };
 }
 // The fine weave over everything: a twill, seen only from close by.
@@ -84,24 +84,24 @@ function woven(skin, kind = 'wall') {
         attribute vec3 aLit; attribute vec3 aWay;
       #endif
       #ifdef CROWD
-        attribute vec3 iLit; attribute vec3 iWay; attribute vec2 iState;
+        attribute vec3 iLit; attribute vec3 iWay; attribute vec3 iState;
       #endif
       uniform vec3 uLit; uniform vec3 uWay;
-      varying vec3 vAt; varying vec3 vUp; varying vec2 vUv; varying vec3 vDye; varying vec3 vLit; varying vec3 vWay; varying float vMark; varying vec2 vState;
+      varying vec3 vAt; varying vec3 vUp; varying vec2 vUv; varying vec3 vDye; varying vec3 vLit; varying vec3 vWay; varying float vMark; varying vec3 vState;
       void main() {
         vec4 at = vec4(position, 1.0); vec3 up = normal;
         #ifdef USE_INSTANCING
           at = instanceMatrix * at; up = mat3(instanceMatrix) * up;
         #endif
         at = modelMatrix * at; up = mat3(modelMatrix) * up;
-        vAt = at.xyz; vUp = normalize(up); vUv = uv; vDye = aDye; vMark = aMark; vState = vec2(0.0);
+        vAt = at.xyz; vUp = normalize(up); vUv = uv; vDye = aDye; vMark = aMark; vState = vec3(0.0);
         #ifdef WALL
           vLit = aLit; vWay = aWay;
         #else
           vLit = uLit; vWay = uWay;
         #endif
         #ifdef CROWD
-          vLit = iLit; vWay = iWay; vState = iState;
+          vLit = iLit; vWay = iWay; vState = iState; vDye = iState.z > 1.5 ? vDye.brg : iState.z > 0.5 ? mix(vDye.gbr, vDye, 0.25) : vDye;   // the same patches in other colours
         #endif
         gl_Position = projectionMatrix * viewMatrix * at;
         #ifdef HAND
@@ -110,7 +110,7 @@ function woven(skin, kind = 'wall') {
       }`,
     fragmentShader: `
       uniform sampler2D uMap, uRelief, uWeave, uWeaveRelief; uniform vec4 uAt[${LIGHTS}]; uniform vec3 uGlow[${LIGHTS}]; uniform vec3 uMist, uRim, uEmber, uHurt; uniform vec2 uFar; uniform float uTime;
-      varying vec3 vAt; varying vec3 vUp; varying vec2 vUv; varying vec3 vDye; varying vec3 vLit; varying vec3 vWay; varying float vMark; varying vec2 vState;
+      varying vec3 vAt; varying vec3 vUp; varying vec2 vUv; varying vec3 vDye; varying vec3 vLit; varying vec3 vWay; varying float vMark; varying vec3 vState;
       void main() {
         vec4 skin = texture2D(uMap, vUv); vec4 relief = texture2D(uRelief, vUv); vec3 up = normalize(vUp); vec3 eye = cameraPosition - vAt; float far = length(eye); eye /= far;
         #ifdef FIGURE
@@ -133,6 +133,7 @@ function woven(skin, kind = 'wall') {
           vec3 to = uAt[i].xyz - vAt; float d = length(to); if (d > uAt[i].w) continue; to /= d; float fade = 1.0 - d / uAt[i].w;
           light += uGlow[i] * fade * fade * (max(dot(n, to), 0.0) * 0.85 + 0.15 + pow(max(dot(n, normalize(to + eye)), 0.0), 20.0) * relief.b * 0.8);
         }
+        float peak = max(light.r, max(light.g, light.b)); if (peak > 1.15) light *= (1.15 + (peak - 1.15) / (1.0 + (peak - 1.15) * 0.8)) / peak;   // near a lamp the light flattens out instead of burning white
         vec3 color = albedo * light;
         #ifdef FIGURE
           float edge = pow(1.0 - max(dot(up, eye), 0.0), 2.6);

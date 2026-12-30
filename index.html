@@ -27,12 +27,13 @@
   #tools { margin-left: auto; display: flex; gap: 6px; } .tool { padding: 6px 10px; border-radius: 6px; font-size: 13px; color: var(--soft); background: color-mix(in srgb, var(--background) 76%, transparent); border: 1px solid transparent; } .tool.on { color: var(--text); border-color: var(--bright); } .tool b { color: var(--bright); }
   #cards { display: flex; gap: 6px; } #cards canvas { width: 64px; height: 40px; border-radius: 3px; }
   #tip { position: fixed; left: 50%; bottom: 31%; transform: translateX(-50%); font-size: 18px; } #tip:empty, #says:empty, #cards:empty { visibility: hidden !important; }
-  #says { position: fixed; left: 50%; bottom: 112px; transform: translateX(-50%); max-width: min(76vw, 760px); padding: 10px 20px; border-radius: 6px; font-size: 19px; line-height: 1.4; text-align: center; background: color-mix(in srgb, var(--background) 90%, transparent); pointer-events: none; }
+  #says { position: fixed; right: 20px; top: 14px; max-width: min(56vw, 640px); padding: 8px 16px; border-radius: 6px; font-size: 18px; line-height: 1.4; background: color-mix(in srgb, var(--background) 90%, transparent); pointer-events: none; }
   #herald { position: fixed; left: 50%; top: 16%; transform: translate(-50%, -8px); padding: 7px 20px; border-radius: 6px; font-size: 19px; font-weight: 700; opacity: 0; transition: opacity .15s, transform .15s; pointer-events: none; background: color-mix(in srgb, var(--background) 90%, transparent); } #herald.show { opacity: 1; transform: translate(-50%, 0); }
   #title > div { max-width: 760px !important; } #ticket { margin: 14px auto; border-spacing: 22px 5px; font-size: 18px; text-align: left; } #ticket td:last-child { text-align: right; color: var(--bright); }
   #title h1 { font-size: 92px; letter-spacing: 22px; margin-right: -22px; }
   button { font: inherit; font-size: 17px; padding: 9px 16px; border-radius: 10px; cursor: pointer; color: var(--foreground); background: color-mix(in srgb, var(--foreground) 10%, var(--background)); border: 1px solid color-mix(in srgb, var(--foreground) 30%, transparent); } button:disabled { opacity: .45; cursor: default; } button b { color: var(--accent); }
   .row { display: flex; gap: 10px; justify-content: center; margin: 13px 0; } .row .on { border-color: var(--accent); outline: 2px solid var(--accent); }
+  @media (max-width: 900px) { #says { top: 60px; left: 20px; right: 20px; max-width: none; } }
   [hidden] { display: none !important; }
   #title h1 { margin-bottom: 2px; } #title p { margin: 5px 0; } #title .row { margin: 9px 0; }
   #help table { margin: 12px auto; border-spacing: 20px 6px; font-size: 18px; text-align: left; }
@@ -1202,7 +1203,7 @@ const cloud = (u, v, p, s) => grain(u * p, v * p, p, s) * 0.55 + grain(u * p * 2
 const DIP = Object.fromEntries(['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'magenta', 'accent'].map(n => [n, PALETTE[n]]));
 const _dim = DARK ? '#000000' : '#ffffff', NIGHT = DARK ? tone(PALETTE.background, '#000000', 0.25) : tone(PALETTE.background, '#ffffff', 0.2);
 const HUES = {
-  brick: tone(tone(PALETTE.red, PALETTE.orange, 0.55), DARK ? PALETTE.muted : '#f4efe8', DARK ? 0.42 : 0.5), mortar: tone(PALETTE.foreground, DARK ? PALETTE.background : '#ffffff', 0.62),
+  brick: tone(tone(PALETTE.red, PALETTE.orange, 0.55), DARK ? tone(PALETTE.muted, '#5a2418', 0.55) : '#f4efe8', DARK ? 0.55 : 0.5), mortar: tone(PALETTE.foreground, DARK ? PALETTE.background : '#ffffff', 0.62),
   plank: tone(tone(PALETTE.orange, PALETTE.yellow, 0.5), DARK ? PALETTE.muted : '#f2ead8', DARK ? 0.4 : 0.52), tile: tone(PALETTE.foreground, DARK ? '#ffffff' : '#ffffff', DARK ? 0.12 : 0.72), plaster: tone(PALETTE.foreground, DARK ? PALETTE.yellow : '#ffffff', DARK ? 0.25 : 0.7),
   flags: tone(PALETTE.foreground, DARK ? PALETTE.muted : '#ffffff', DARK ? 0.45 : 0.5), cobbles: tone(tone(PALETTE.blue, PALETTE.foreground, 0.72), DARK ? PALETTE.muted : '#ffffff', 0.4), iron: tone(PALETTE.muted, DARK ? PALETTE.foreground : '#30323c', DARK ? 0.35 : 0.55),
 };
@@ -1253,7 +1254,7 @@ function makeSurfaces() {
     // Plain cloth, taking its colour from what wears it: a coarse basket weave with worn places.
     cloth: surface(256, 2.6, (u, v) => { const n = 32, x = u * n, y = v * n, over = (Math.floor(x) + Math.floor(y)) % 2, fx = x % 1 - 0.5, fy = y % 1 - 0.5, bow = Math.cos((over ? fy : fx) * Math.PI) * 0.5 + Math.cos((over ? fx : fy) * Math.PI) * 0.5, q = cloud(u, v, 8, 71), k = 0.6 + bow * 0.4 + (q - 0.5) * 0.35; return [bow * 0.9 + q * 0.3, k, k, k, 1, 0.05]; }),
     metal: surface(128, 1, (u, v) => { const w = cloud(u, v, 16, 81), s = grain(u * 4, v * 128, 128, 82), k = 0.72 + w * 0.2 + s * 0.16; return [w * 0.3 + s * 0.2, k, k, k, 1, 0.9]; }),
-    skin: surface(128, 1.4, (u, v) => { const w = cloud(u, v, 16, 91), k = 0.72 + w * 0.4; return [w, k, k, k, 1, 0.25]; }),
+    skin: surface(128, 0.35, (u, v) => { const w = cloud(u, v, 16, 91), k = 0.72 + w * 0.4; return [w, k, k, k, 1, 0.25]; }),
   };
 }
 // The fine weave over everything: a twill, seen only from close by.
@@ -1274,24 +1275,24 @@ function woven(skin, kind = 'wall') {
         attribute vec3 aLit; attribute vec3 aWay;
       #endif
       #ifdef CROWD
-        attribute vec3 iLit; attribute vec3 iWay; attribute vec2 iState;
+        attribute vec3 iLit; attribute vec3 iWay; attribute vec3 iState;
       #endif
       uniform vec3 uLit; uniform vec3 uWay;
-      varying vec3 vAt; varying vec3 vUp; varying vec2 vUv; varying vec3 vDye; varying vec3 vLit; varying vec3 vWay; varying float vMark; varying vec2 vState;
+      varying vec3 vAt; varying vec3 vUp; varying vec2 vUv; varying vec3 vDye; varying vec3 vLit; varying vec3 vWay; varying float vMark; varying vec3 vState;
       void main() {
         vec4 at = vec4(position, 1.0); vec3 up = normal;
         #ifdef USE_INSTANCING
           at = instanceMatrix * at; up = mat3(instanceMatrix) * up;
         #endif
         at = modelMatrix * at; up = mat3(modelMatrix) * up;
-        vAt = at.xyz; vUp = normalize(up); vUv = uv; vDye = aDye; vMark = aMark; vState = vec2(0.0);
+        vAt = at.xyz; vUp = normalize(up); vUv = uv; vDye = aDye; vMark = aMark; vState = vec3(0.0);
         #ifdef WALL
           vLit = aLit; vWay = aWay;
         #else
           vLit = uLit; vWay = uWay;
         #endif
         #ifdef CROWD
-          vLit = iLit; vWay = iWay; vState = iState;
+          vLit = iLit; vWay = iWay; vState = iState; vDye = iState.z > 1.5 ? vDye.brg : iState.z > 0.5 ? mix(vDye.gbr, vDye, 0.25) : vDye;   // the same patches in other colours
         #endif
         gl_Position = projectionMatrix * viewMatrix * at;
         #ifdef HAND
@@ -1300,7 +1301,7 @@ function woven(skin, kind = 'wall') {
       }`,
     fragmentShader: `
       uniform sampler2D uMap, uRelief, uWeave, uWeaveRelief; uniform vec4 uAt[${LIGHTS}]; uniform vec3 uGlow[${LIGHTS}]; uniform vec3 uMist, uRim, uEmber, uHurt; uniform vec2 uFar; uniform float uTime;
-      varying vec3 vAt; varying vec3 vUp; varying vec2 vUv; varying vec3 vDye; varying vec3 vLit; varying vec3 vWay; varying float vMark; varying vec2 vState;
+      varying vec3 vAt; varying vec3 vUp; varying vec2 vUv; varying vec3 vDye; varying vec3 vLit; varying vec3 vWay; varying float vMark; varying vec3 vState;
       void main() {
         vec4 skin = texture2D(uMap, vUv); vec4 relief = texture2D(uRelief, vUv); vec3 up = normalize(vUp); vec3 eye = cameraPosition - vAt; float far = length(eye); eye /= far;
         #ifdef FIGURE
@@ -1323,6 +1324,7 @@ function woven(skin, kind = 'wall') {
           vec3 to = uAt[i].xyz - vAt; float d = length(to); if (d > uAt[i].w) continue; to /= d; float fade = 1.0 - d / uAt[i].w;
           light += uGlow[i] * fade * fade * (max(dot(n, to), 0.0) * 0.85 + 0.15 + pow(max(dot(n, normalize(to + eye)), 0.0), 20.0) * relief.b * 0.8);
         }
+        float peak = max(light.r, max(light.g, light.b)); if (peak > 1.15) light *= (1.15 + (peak - 1.15) / (1.0 + (peak - 1.15) * 0.8)) / peak;   // near a lamp the light flattens out instead of burning white
         vec3 color = albedo * light;
         #ifdef FIGURE
           float edge = pow(1.0 - max(dot(up, eye), 0.0), 2.6);
@@ -1462,7 +1464,7 @@ function weave(level) {
   for (let c = 0; c < level.n; c++) {
     if (level.solid[c]) continue;
     const x = c % w * 2, z = Math.floor(c / w) * 2, a = area(c), look_ = wallOf(c), floor = level.floor[c], ceil = level.ceil[c], dye = DYED[look_.dye] ?? PLAIN, wall = look_.wall ?? 'brick';
-    if (!a.machine) sheet(look_.ground ?? 'flags', V3(x, floor, z), V3(2, 0, 0), V3(0, 0, 2), V3(0, 1, 0));
+    sheet(look_.ground ?? 'flags', V3(x, a.machine ? ground(c) : floor, z), V3(2, 0, 0), V3(0, 0, 2), V3(0, 1, 0));
     if (!a.sky && !(a.machine && area(c + 1)?.sky)) { const over = a.machine ? Math.max(ceil, 0) : ceil; if (!level.areas[level.letter[c]].sky && !(a.machine && [1, -1, w, -w, 2, -2].some(d => area(c + d)?.sky))) sheet(wall === 'brick' || wall === 'plank' ? 'plank' : 'plaster', V3(x, over, z), V3(2, 0, 0), V3(0, 0, 2), V3(0, -1, 0)); }
     if (level.cut[c]) {
       const k = level.cut[c] - 1, n = V3(...[[-1, 0, -1], [1, 0, -1], [1, 0, 1], [-1, 0, 1]][k]).normalize(), s = V3(-n.z, 0, n.x), o = V3(x + 1, 0, z + 1).addScaledVector(s, -Math.SQRT2);
@@ -1577,7 +1579,7 @@ function weave(level) {
     const flat = (hex, k) => new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(k ?? 1), fog: false }), moon = new THREE.Mesh(new THREE.CircleGeometry(5.2, 40), flat(DARK ? tone(PALETTE.foreground, '#ffffff', 0.5) : '#ffffff', DARK ? 1.15 : 1)); moon.position.set(mx + 52, 62, mz - 70); moon.lookAt(mx, 2, mz); moon.renderOrder = -1; extra(moon);
     const ink = flat(DARK ? tone(NIGHT, '#000000', 0.35) : tone(PALETTE.foreground, '#ffffff', 0.62));
     for (const [x, z, r, high_] of [[x1 + 14, z0 - 26, 2.4, 46], [x0 - 22, z0 - 14, 1.8, 34], [x0 + 6, z0 - 40, 2, 40]]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.72, r, high_, 14), ink); m.position.set(x, high_ / 2, z); extra(m); const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.95, r * 0.86, 1.4, 14), ink); rim.position.set(x, high_ - 1.4, z); extra(rim); }
-    for (const [x, z, sx, high_] of [[mx, z0 - 34, 60, 19], [x1 + 30, mz, 24, 17], [x0 - 34, mz, 24, 15]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, high_, 14), ink); m.position.set(x, high_ / 2, z); extra(m); for (let i = 0; i * 7 < sx; i++) { const saw = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 4.6, 4, 4, 1), ink); saw.rotation.y = Math.PI / 4; saw.position.set(x - sx / 2 + 3.5 + i * 7, high_ + 2, z); extra(saw); } }
+    for (const [x, z, sx, high_] of [[mx, Math.min(z0, 0) - 40, 90, 44], [Math.max(x1, w * 2) + 26, mz, 24, 40], [Math.min(x0, 0) - 34, mz, 24, 32]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, high_, 14), ink); m.position.set(x, high_ / 2, z); extra(m); for (let i = 0; i * 7 < sx; i++) { const saw = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 4.6, 4, 4, 1), ink); saw.rotation.y = Math.PI / 4; saw.position.set(x - sx / 2 + 3.5 + i * 7, high_ + 2, z); extra(saw); } }
   }
 
   // Lamps: a hanging shade indoors, a tall post in the yard, each with its flame and a soft ring of light.
@@ -1730,7 +1732,7 @@ const DOLLS = {
 const crowd = {}, MOST = 60;
 function buildCrowd() {
   for (const [kind, make] of Object.entries(DOLLS)) {
-    const { at, parts } = make(), lit = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 3), 3), way = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 3), 3), state_ = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 2), 2), skin = woven(SKINS.cloth, 'crowd');
+    const { at, parts } = make(), lit = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 3), 3), way = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 3), 3), state_ = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 3), 3), skin = woven(SKINS.cloth, 'crowd');
     const meshes = parts.map(doll => { const g = doll.geometry(); g.setAttribute('iLit', lit); g.setAttribute('iWay', way); g.setAttribute('iState', state_); const m = new THREE.InstancedMesh(g, skin, MOST); m.frustumCulled = false; m.count = 0; scene.add(m); return m; });
     crowd[kind] = { at: at.map(a => V3(...a)), meshes, lit, way, state: state_, n: 0 };
   }
@@ -1757,11 +1759,11 @@ function poseOf(kind, f, a) {
     const k = a.down, fold = Math.sin(Math.min(1, k * 1.3) * Math.PI); legL[0] = mix_(legL[0], -0.25 * a.lean, k) - fold * 0.6; legR[0] = mix_(legR[0], 0.22, k) - fold * 0.5; shinL[0] = fold * 1.3 + 0.25 * k; shinR[0] = fold * 1.2; chest[0] = mix_(chest[0], -0.08, k); chest[2] = 0.18 * k * a.lean; head[0] = mix_(head[0], -0.35, k); head[2] = 0.5 * k * a.lean; armL[2] = mix_(armL[2], -1.35, k); armR[2] = mix_(armR[2], 1.0, k); armL[0] = mix_(armL[0], -0.1, k); armR[0] = mix_(armR[0], 0.1, k); foreL[0] = -0.3; foreR[0] = -0.7 * k;
   }
 }
-const _m = JOINTS.map(() => new THREE.Matrix4()), _j = new THREE.Matrix4(), _e = new THREE.Euler(), _qt = new THREE.Quaternion(), _one = V3(1, 1, 1), _base = new THREE.Matrix4(), _at = V3();
+const _m = JOINTS.map(() => new THREE.Matrix4()), _j = new THREE.Matrix4(), _e = new THREE.Euler(), _qt = new THREE.Quaternion(), _one = V3(1, 1, 1), _size = V3(), _base = new THREE.Matrix4(), _at = V3();
 // Works out where every part of a figure is. Its feet stand at (x, y, z); it looks along yaw.
 function jointsOf(kind, f, a, x, y, z, yaw) {
   poseOf(kind, f, a); const { at } = crowd[kind], low = a.down * a.down * (3 - 2 * a.down);
-  _e.set(-low * Math.PI / 2 * 0.97, Math.PI / 2 - yaw, 0, 'YXZ'); _base.compose(_at.set(x, y + low * 0.15, z), _qt.setFromEuler(_e), _one);
+  _e.set(-low * Math.PI / 2 * 0.97, Math.PI / 2 - yaw, 0, 'YXZ'); _base.compose(_at.set(x, y + low * 0.15, z), _qt.setFromEuler(_e), _size.setScalar(0.94 + dice(f.id, 11) * 0.12));
   for (let i = 0; i < 11; i++) { const p = at[i], [rx, ry, rz] = _pose[i]; _e.set(rx, ry, rz, 'YXZ'); _j.compose(_at.set(p.x + (i ? 0 : _hips[0]), p.y + (i ? 0 : _hips[1] - Math.sin(Math.min(1, a.down * 1.4) * Math.PI) * 0.3), p.z + (i ? 0 : _hips[2])), _qt.setFromEuler(_e), _one); _m[i].multiplyMatrices(i ? _m[PARENT[i]] : _base, _j); }
   return _m;
 }
@@ -1770,18 +1772,31 @@ function jointsOf(kind, f, a, x, y, z, yaw) {
 let hands = null;
 function buildHands() {
   const glove = tone(PALETTE.orange, DARK ? '#2a1a14' : '#5a4030', 0.6), sleeve = tone(PALETTE.blue, DARK ? '#10121c' : '#2c3450', 0.55), steel = DARK ? '#c9d2e0' : '#8d95a6', dark = DARK ? '#3a3d4c' : '#3c4050', wood = tone(HUES.plank, '#2a1608', 0.35), brass = BRASS, z90 = [Math.PI / 2, 0, 0];
-  const fist = (d, x, y, z, s) => { d.add(ball(0.052, 14, 10), [x, y, z], { size: [0.95, 0.85, 1.15], dye: glove, uv: 7 }); for (let i = 0; i < 4; i++) d.add(new THREE.CapsuleGeometry(0.0145, 0.04, 4, 8), [x - s * 0.036, y + 0.02 - i * 0.021, z - 0.028 + i * 0.004], { turn: [0.35, 0, Math.PI / 2 - s * 0.3], dye: glove, uv: 7 }); d.add(new THREE.CapsuleGeometry(0.0165, 0.045, 4, 8), [x - s * 0.018, y + 0.046, z - 0.026], { turn: [1.2, 0, s * 0.5], dye: glove, uv: 7 }); d.add(tube(0.05, 0.062, 0.05, 14), [x + s * 0.012, y - 0.03, z + 0.068], { turn: [1.15, 0, s * -0.2], dye: tone(glove, '#000000', 0.25), uv: 7 }).add(tube(0.056, 0.085, 0.36, 14), [x + s * 0.05, y - 0.115, z + 0.23], { turn: [1.15, 0, s * -0.2], dye: sleeve, uv: 5 }); return d; };
+  // A flat piece with soft edges, from its outline seen from the side: forward and up, in metres.
+  const slab = (list, thick, soft = 0.004) => { const g = new THREE.ExtrudeGeometry(new THREE.Shape(list.map(([f, u]) => new THREE.Vector2(f, u))), { depth: thick - soft * 2, bevelEnabled: true, bevelSize: soft, bevelThickness: soft, bevelSegments: 2, curveSegments: 4 }); g.translate(0, 0, soft - thick / 2); g.rotateY(Math.PI / 2); return g; };
+  const turnedFine = list => new THREE.LatheGeometry(list.map(([r, y]) => new THREE.Vector2(r, y)), 30), finger = (r, len) => new THREE.CapsuleGeometry(r, len, 6, 14), deep = tone(glove, '#000000', 0.35);
+  // A gloved fist round a grip at (x, y, z). s: 1 for the right hand, -1 for the left. The arm goes down and back.
+  const fist = (d, x, y, z, s) => {
+    d.add(ball(0.05, 24, 18), [x + s * 0.017, y - 0.004, z + 0.016], { size: [0.68, 1.02, 0.98], dye: glove, uv: 7 }).add(ball(0.03, 18, 14), [x - s * 0.004, y + 0.03, z + 0.03], { size: [1.05, 0.72, 1.1], dye: glove, uv: 7 });
+    d.add(finger(0.0135, 0.034), [x - s * 0.026, y + 0.036, z + 0.004], { turn: [Math.PI / 2 - 0.12, 0, s * 0.18], dye: glove, uv: 7 }).add(finger(0.0125, 0.02), [x - s * 0.03, y + 0.039, z - 0.028], { turn: [Math.PI / 2 + 0.16, 0, 0], dye: glove, uv: 7 });
+    for (let i = 0; i < 4; i++) { const down = y + 0.012 - i * 0.0225, less = i === 3 ? 0.88 : 1; d.add(finger(0.0125 * less, 0.046), [x + s * 0.002, down, z - 0.033 + i * 0.003], { turn: [0, 0, Math.PI / 2], dye: glove, uv: 7 }).add(finger(0.0122 * less, 0.022), [x - s * 0.031, down - 0.001, z - 0.014 + i * 0.003], { turn: [Math.PI / 2, 0, s * 0.12], dye: glove, uv: 7 }).add(ball(0.0145 * less, 12, 10), [x + s * 0.028, down + 0.002, z - 0.024 + i * 0.003], { dye: glove, uv: 7 }); }
+    const from = V3(x + s * 0.02, y - 0.022, z + 0.045), way = V3(s * 0.2, -0.42, 0.88).normalize(), put = (near, far, r0, r1, dye, uv = 5) => { const g = new THREE.CylinderGeometry(r1, r0, far - near, 26); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V3(0, 1, 0), way)); const at = from.clone().addScaledVector(way, (near + far) / 2); d.add(g, [at.x, at.y, at.z], { dye, uv }); };
+    put(-0.012, 0.03, 0.031, 0.036, glove, 7); put(0.024, 0.036, 0.04, 0.041, deep, 7); put(0.032, 0.05, 0.043, 0.045, sleeve); put(0.05, 0.3, 0.041, 0.068, sleeve); return d;
+  };
   const kinds = {
-    hook: () => { const d = new Doll(); d.add(tube(0.017, 0.017, 0.17, 10), [0, 0, 0], { turn: [0, 0, Math.PI / 2], dye: wood, uv: 6 }).add(tube(0.0105, 0.0125, 0.17, 10), [0, 0.09, -0.012], { dye: steel }).add(new THREE.TorusGeometry(0.062, 0.0105, 9, 24, Math.PI * 1.12), [0, 0.176, -0.074], { turn: [0, Math.PI / 2, 0], dye: steel }).add(new THREE.ConeGeometry(0.0105, 0.07, 9), [0, 0.128, -0.138], { turn: [Math.PI + 0.25, 0, 0], dye: '#ffffff' }); return fist(d, 0.012, -0.012, 0.012, 1); },
+    hook: () => {
+      const d = new Doll(); d.add(tube(0.0165, 0.0165, 0.15, 18), [0, 0, 0], { turn: [0, 0, Math.PI / 2], dye: wood, uv: 6 }); for (const x of [-0.074, 0.074]) d.add(tube(0.0185, 0.0185, 0.012, 18), [x, 0, 0], { turn: [0, 0, Math.PI / 2], dye: brass });
+      d.add(tube(0.0085, 0.0115, 0.17, 16), [0, 0.09, -0.012], { dye: steel }).add(new THREE.TorusGeometry(0.062, 0.0085, 12, 36, Math.PI), [0, 0.174, -0.074], { turn: [0, Math.PI / 2, 0], dye: steel }).add(new THREE.ConeGeometry(0.0086, 0.085, 16), [0, 0.132, -0.133], { turn: [Math.PI + 0.08, 0, 0], dye: '#ffffff' }).add(tube(0.016, 0.016, 0.02, 16), [0, 0.022, -0.012], { dye: brass }); return fist(d, 0.012, -0.004, 0.006, 1);
+    },
     'tack-gun': () => {
-      const d = new Doll(); d.add(brick_(0.046, 0.066, 0.25), [0, 0.052, -0.09], { dye: dark }).add(tube(0.02, 0.02, 0.27, 14), [0, 0.072, -0.12], { turn: z90, dye: steel }).add(tube(0.012, 0.015, 0.12, 12), [0, 0.066, -0.27], { turn: z90, dye: steel }).add(tube(0.02, 0.02, 0.024, 12), [0, 0.066, -0.325], { turn: z90, dye: brass }).add(tube(0.0085, 0.0085, 0.026, 10), [0, 0.066, -0.327], { turn: z90, dye: '#08080a' });
-      d.add(tube(0.045, 0.045, 0.036, 22), [0, 0.0, -0.15], { turn: [0, 0, Math.PI / 2], dye: brass }).add(tube(0.028, 0.028, 0.042, 16), [0, 0.0, -0.15], { turn: [0, 0, Math.PI / 2], dye: dark }); for (let i = 0; i < 10; i++) d.add(tube(0.0035, 0.0012, 0.017, 5), [0.0, 0.018 + Math.sin(i) * 0.0, -0.194 + i * 0.0085], { dye: '#ffffff' });
-      d.add(brick_(0.036, 0.12, 0.05), [0, -0.018, 0.018], { turn: [-0.24, 0, 0], dye: wood, uv: 6 }).add(brick_(0.012, 0.018, 0.024), [0, 0.096, 0.018], { dye: brass }).add(brick_(0.006, 0.018, 0.008), [0, 0.09, -0.24], { dye: brass }).add(ring(0.024, 0.0035), [0, 0.005, -0.034], { turn: [0, Math.PI / 2, 0], dye: brass }); return fist(d, 0.004, -0.028, 0.034, 1);
+      const d = new Doll(); d.add(slab([[-0.03, 0.024], [-0.036, 0.058], [-0.018, 0.08], [0.185, 0.08], [0.205, 0.07], [0.205, 0.034], [0.06, 0.02]], 0.04, 0.005), [], { dye: dark, uv: 5 }).add(slab([[0.02, 0.079], [0.19, 0.079], [0.19, 0.089], [0.035, 0.089]], 0.022, 0.003), [], { dye: steel }).add(tube(0.0115, 0.0145, 0.12, 18), [0, 0.06, -0.265], { turn: z90, dye: steel }).add(tube(0.018, 0.018, 0.022, 20), [0, 0.06, -0.322], { turn: z90, dye: brass }).add(tube(0.0085, 0.0085, 0.024, 12), [0, 0.06, -0.3235], { turn: z90, dye: '#08080a' });
+      d.add(tube(0.04, 0.04, 0.03, 30), [0, 0.012, -0.15], { turn: [0, 0, Math.PI / 2], dye: brass }).add(tube(0.03, 0.03, 0.036, 26), [0, 0.012, -0.15], { turn: [0, 0, Math.PI / 2], dye: dark }).add(tube(0.009, 0.009, 0.042, 14), [0, 0.012, -0.15], { turn: [0, 0, Math.PI / 2], dye: brass }); for (let i = 0; i < 8; i++) d.add(ball(0.0042, 8, 6), [-0.018, 0.012 + Math.sin(i * 0.785) * 0.0225, -0.15 + Math.cos(i * 0.785) * 0.0225], { dye: '#ffffff' });
+      for (let i = 0; i < 4; i++) d.add(brick_(0.0425, 0.028, 0.004), [0, 0.056, 0.012 - i * 0.009], { dye: steel }); d.add(slab([[-0.034, 0.03], [0.018, 0.026], [-0.002, -0.07], [-0.046, -0.066]], 0.034, 0.005), [], { dye: wood, uv: 6 }).add(brick_(0.005, 0.012, 0.012), [-0.008, 0.094, 0.01], { dye: brass }).add(brick_(0.005, 0.012, 0.012), [0.008, 0.094, 0.01], { dye: brass }).add(brick_(0.005, 0.016, 0.009), [0, 0.095, -0.186], { dye: brass }).add(ring(0.022, 0.0032), [0, 0.006, -0.036], { turn: [0, Math.PI / 2, 0], dye: brass }); return fist(d, 0.004, -0.018, 0.026, 1);
     },
     'rag-gun': () => {
-      const d = new Doll(); d.add(turned([[0.028, 0], [0.03, 0.16], [0.028, 0.24], [0.036, 0.3], [0.064, 0.37], [0.068, 0.38], [0.055, 0.375], [0.02, 0.3]]), [0, 0.05, -0.02], { turn: [-Math.PI / 2, 0, 0], dye: brass, uv: 4 }).add(tube(0.05, 0.05, 0.01, 18), [0, 0.05, -0.382], { turn: z90, dye: '#0a0808' }); for (const z of [-0.06, -0.2]) d.add(ring(0.032, 0.007), [0, 0.05, z], { dye: steel });
-      d.add(brick_(0.052, 0.05, 0.27), [0, 0.012, -0.06], { dye: wood, uv: 6 }).add(brick_(0.044, 0.085, 0.16), [0, -0.022, 0.11], { turn: [0.42, 0, 0], dye: wood, uv: 6 }).add(brick_(0.02, 0.05, 0.03), [0.02, 0.09, 0.02], { turn: [-0.5, 0, 0], dye: steel }); [[DIP.red, -0.03], [DIP.yellow, 0.0], [DIP.cyan, 0.03]].forEach(([h, x], i) => d.add(brick_(0.022, 0.06, 0.012), [x, 0.005, -0.375 - i * 0.004], { turn: [0.3, 0, x * 8], dye: h }));
-      fist(d, 0.004, -0.02, 0.07, 1); return fist(d, -0.006, -0.026, -0.15, -1);
+      const d = new Doll(); d.add(turnedFine([[0.027, 0], [0.028, 0.16], [0.026, 0.24], [0.034, 0.3], [0.058, 0.365], [0.063, 0.378], [0.056, 0.38], [0.045, 0.35], [0.02, 0.3]]), [0, 0.05, -0.02], { turn: [-Math.PI / 2, 0, 0], dye: brass, uv: 4 }).add(tube(0.03, 0.03, 0.006, 18), [0, 0.05, -0.335], { turn: z90, dye: '#0a0808' }); for (const z of [-0.06, -0.2]) d.add(new THREE.TorusGeometry(0.03, 0.0055, 10, 30), [0, 0.05, z], { dye: steel });
+      d.add(tube(0.03, 0.028, 0.03, 26), [0, 0.05, -0.012], { turn: z90, dye: steel }).add(slab([[0.21, 0.03], [0.2, 0.004], [0.03, 0.0], [-0.02, -0.012], [-0.17, -0.09], [-0.2, -0.055], [-0.06, 0.03], [0.0, 0.036]], 0.04, 0.008), [], { dye: wood, uv: 6 }).add(slab([[-0.012, 0.06], [0.002, 0.062], [-0.018, 0.098], [-0.036, 0.1]], 0.012, 0.003), [0.012, 0, 0], { dye: steel }); [[DIP.red, -0.024], [DIP.yellow, 0.002], [DIP.cyan, 0.026]].forEach(([h, x], i) => d.add(brick_(0.02, 0.046, 0.008), [x, 0.01 + i * 0.004, -0.385 - i * 0.004], { turn: [0.3, 0, x * 8], dye: h }));
+      fist(d, 0.002, -0.014, 0.05, 1); return fist(d, -0.006, -0.004, -0.16, -1);
     },
   };
   const own = { iLit: new THREE.Color(1, 1, 1), iWay: V3() }, skin = woven(SKINS.skin, 'hand'); skin.uniforms.uLit = { value: own.iLit }; skin.uniforms.uWay = { value: own.iWay };
@@ -1816,9 +1831,22 @@ const fx = { drops: null, stains: null, darts: null, tacks: null, trails: null, 
 const gory = () => comfort.gore !== 'thread';
 const DROPS = 900, STAINS = 260, _o = new THREE.Object3D(), _c = new THREE.Color(), _v = V3(), _w = V3(), _hidden = new THREE.Matrix4().makeScale(0, 0, 0);
 function buildFx() {
-  const g = new THREE.BufferGeometry(); fx.drops = { at: new Float32Array(DROPS * 3), color: new Float32Array(DROPS * 3), size: new Float32Array(DROPS), v: new Float32Array(DROPS * 3), life: new Float32Array(DROPS), heavy: new Float32Array(DROPS), wet: new Uint8Array(DROPS), next: 0 };
-  g.setAttribute('position', new THREE.BufferAttribute(fx.drops.at, 3)); g.setAttribute('color', new THREE.BufferAttribute(fx.drops.color, 3)); g.setAttribute('size', new THREE.BufferAttribute(fx.drops.size, 1));
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTall: { value: 720 }, uMist: shared_.uMist, uFar: shared_.uFar }, vertexShader: 'attribute float size; attribute vec3 color; varying vec3 vC; varying float vFar; uniform float uTall; void main() { vC = color; vec4 p = modelViewMatrix * vec4(position, 1.0); vFar = -p.z; gl_PointSize = clamp(size * uTall / max(0.2, -p.z), 0.0, 90.0); gl_Position = projectionMatrix * p; }', fragmentShader: 'varying vec3 vC; varying float vFar; uniform vec3 uMist; uniform vec2 uFar; void main() { vec2 q = gl_PointCoord - 0.5; float d = length(q); if (d > 0.5) discard; float shine = smoothstep(0.26, 0.0, length(q - vec2(-0.14, -0.16))); gl_FragColor = vec4(mix(vC * (0.75 + shine * 1.1), uMist, smoothstep(uFar.x, uFar.y, vFar)), smoothstep(0.5, 0.4, d)); \n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+  const g = new THREE.BufferGeometry(); fx.drops = { at: new Float32Array(DROPS * 3), color: new Float32Array(DROPS * 3), size: new Float32Array(DROPS), v: new Float32Array(DROPS * 3), life: new Float32Array(DROPS), heavy: new Float32Array(DROPS), soft: new Float32Array(DROPS), wet: new Uint8Array(DROPS), next: 0 };
+  g.setAttribute('position', new THREE.BufferAttribute(fx.drops.at, 3)); g.setAttribute('color', new THREE.BufferAttribute(fx.drops.color, 3)); g.setAttribute('size', new THREE.BufferAttribute(fx.drops.size, 1)); g.setAttribute('soft', new THREE.BufferAttribute(fx.drops.soft, 1)); g.setAttribute('v', new THREE.BufferAttribute(fx.drops.v, 3));
+  // Drops are drawn out along their way across the screen; smoke is a soft, thin ball.
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTall: { value: 720 }, uMist: shared_.uMist, uFar: shared_.uFar },
+    vertexShader: `attribute float size, soft; attribute vec3 color, v; varying vec3 vC; varying float vFar, vSoft, vLong; varying vec2 vWay; uniform float uTall;
+      void main() {
+        vC = color; vSoft = soft; vec4 p = modelViewMatrix * vec4(position, 1.0), q = modelViewMatrix * vec4(position + v * 0.03, 1.0); vFar = -p.z; vec2 way = q.xy / max(0.2, -q.z) - p.xy / max(0.2, -p.z); float len = length(way) * max(0.2, -p.z);
+        vLong = soft > 0.5 ? 1.0 : 1.0 + min(2.6, len / max(0.01, size)); vWay = len > 0.0001 ? normalize(way) : vec2(1.0, 0.0); gl_PointSize = clamp(size * uTall / max(0.2, -p.z), 0.0, mix(16.0, 150.0, soft)) * vLong; gl_Position = projectionMatrix * p;
+      }`,
+    fragmentShader: `varying vec3 vC; varying float vFar, vSoft, vLong; varying vec2 vWay; uniform vec3 uMist; uniform vec2 uFar;
+      void main() {
+        vec2 q = vec2(gl_PointCoord.x - 0.5, 0.5 - gl_PointCoord.y); q = vec2(dot(q, vWay), dot(q, vec2(-vWay.y, vWay.x)) * vLong); float d = length(q); if (d > 0.5) discard; float thin = smoothstep(0.5, 0.0, d);
+        gl_FragColor = vec4(mix(vC * (0.8 + 0.35 * thin * (1.0 - vSoft)), uMist, smoothstep(uFar.x, uFar.y, vFar)), mix(smoothstep(0.5, 0.36, d), thin * thin * 0.3, vSoft));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` });
   const points = new THREE.Points(g, m); points.frustumCulled = false; scene.add(points); fx.drops.mesh = points;
   const flat = new THREE.PlaneGeometry(1, 1); fx.stains = { mesh: new THREE.InstancedMesh(flat, new THREE.MeshBasicMaterial({ map: splat(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), STAINS), next: 0, grow: [] };
   fx.stains.mesh.frustumCulled = false; for (let i = 0; i < STAINS; i++) { fx.stains.mesh.setMatrixAt(i, _hidden); fx.stains.mesh.setColorAt(i, _c); } fx.stains.mesh.renderOrder = 1; scene.add(fx.stains.mesh);
@@ -1847,7 +1875,7 @@ const loose = () => Math.random() - 0.5;
 // n drops from a point, thrown along (dx, dy, dz) and spread.
 function spray(x, y, z, [dx, dy, dz], n, { color = null, size = 0.055, spread = 3, life = 0.9, heavy = 13, wet = true } = {}) {
   const d = fx.drops, hues = gory() ? [BLOOD, GORE, PALETTE.red] : [PALETTE.yellow, LINEN, PALETTE.cyan]; if (calm()) n = Math.ceil(n / 2);
-  for (let k = 0; k < n; k++) { const i = d.next = (d.next + 1) % DROPS, j = i * 3, far = Math.random(); d.at[j] = x; d.at[j + 1] = y; d.at[j + 2] = z; d.v[j] = dx * (0.3 + far) + loose() * spread; d.v[j + 1] = dy * (0.3 + far) + loose() * spread + 1; d.v[j + 2] = dz * (0.3 + far) + loose() * spread; d.life[i] = life * (0.6 + Math.random() * 0.8); d.size[i] = size * (0.5 + Math.random()); d.heavy[i] = heavy; d.wet[i] = wet && color === null ? 1 : 0; _c.set(color ?? hues[k % 3]); _c.toArray(d.color, j); }
+  for (let k = 0; k < n; k++) { const i = d.next = (d.next + 1) % DROPS, j = i * 3, far = Math.random(); d.at[j] = x; d.at[j + 1] = y; d.at[j + 2] = z; d.v[j] = dx * (0.3 + far) + loose() * spread; d.v[j + 1] = dy * (0.3 + far) + loose() * spread + 1; d.v[j + 2] = dz * (0.3 + far) + loose() * spread; d.life[i] = life * (0.6 + Math.random() * 0.8); d.size[i] = size * (0.5 + Math.random()); d.heavy[i] = heavy; d.soft[i] = heavy <= 1 ? 1 : 0; d.wet[i] = wet && color === null ? 1 : 0; _c.set(color ?? hues[k % 3]); _c.toArray(d.color, j); }
 }
 function stain(x, y, z, n, size, { slow = 0, color = null } = {}) {
   const s = fx.stains, i = s.next = (s.next + 1) % STAINS; _o.position.set(x + n.x * 0.015, y + n.y * 0.015, z + n.z * 0.015); _v.copy(_o.position).add(n); _o.up.set(0, Math.abs(n.y) > 0.9 ? 0 : 1, Math.abs(n.y) > 0.9 ? 1 : 0); _o.lookAt(_v); _o.rotateZ(Math.random() * 6.28); _o.scale.set(size, size * (0.8 + Math.random() * 0.4), 1); _o.updateMatrix(); s.mesh.setMatrixAt(i, _o.matrix); s.mesh.instanceMatrix.needsUpdate = true;
@@ -1876,7 +1904,7 @@ function moveFx(dt, r) {
     if (d.life[i] <= 0) { d.size[i] = 0; continue; } const j = i * 3; d.life[i] -= dt; d.v[j + 1] -= d.heavy[i] * dt; const x = d.at[j] += d.v[j] * dt, y = d.at[j + 1] += d.v[j + 1] * dt, z = d.at[j + 2] += d.v[j + 2] * dt, c = cellOf(level, x, z);
     if (!(c >= 0 && c < level.n) || level.solid[c]) { d.life[i] = 0; continue; } if (y < level.floor[c] + 0.02) { if (d.wet[i] && gory() && Math.random() < 0.3) stain(x, level.floor[c], z, V3(0, 1, 0), 0.16 + Math.random() * 0.3); d.life[i] = 0; } else if (d.life[i] < 0.2) d.size[i] *= 0.9;
   }
-  const { mesh } = d; for (const name of ['position', 'color', 'size']) mesh.geometry.attributes[name].needsUpdate = true; mesh.material.uniforms.uTall.value = innerHeight * renderer.getPixelRatio() * 0.9;
+  const { mesh } = d; for (const name of ['position', 'color', 'size', 'soft', 'v']) mesh.geometry.attributes[name].needsUpdate = true; mesh.material.uniforms.uTall.value = innerHeight * renderer.getPixelRatio() * 0.9;
   for (const g of fx.stains.grow) { g.t = Math.min(1, g.t + dt / g.slow); const k = 0.15 + 0.85 * Math.sqrt(g.t); fx.stains.mesh.setMatrixAt(g.i, _j.copy(g.m).scale(_v.set(k, k, 1))); fx.stains.mesh.instanceMatrix.needsUpdate = true; } fx.stains.grow = fx.stains.grow.filter(g => g.t < 1);
   for (const t of fx.trails) if (t.userData.left > 0) { t.userData.left -= dt; t.material.opacity = Math.max(0, t.userData.left / t.userData.whole) * 0.8; if (t.userData.left <= 0) t.visible = false; }
   for (const l of fx.lamps) l.left -= dt; fx.lamps = fx.lamps.filter(l => l.left > 0);
@@ -2088,7 +2116,7 @@ function drawCrowd(dt, k) {
     a.age += dt; a.pace = damp_(a.pace, dead ? 0 : Math.min(1, speed / (KINDS[f.kind].speed * 0.7)), 10, dt); a.stride += dt * Math.min(speed, 7) * (f.kind === 'piecer' ? 2.1 : 3.1); a.act = Math.max(0, a.act - dt * 3.4); a.jolt = damp_(a.jolt, 0, 8, dt); a.flash = Math.max(0, a.flash - dt * 9); a.warn = f.mode === 'warn' ? damp_(a.warn, 1, 22, dt) : damp_(a.warn, 0, 16, dt); if (dead && a.down < 1) a.down = Math.min(1, a.down + dt * 2.1); if (a.pool && (a.pool -= dt) <= 0) { a.pool = 0; stain(f.x - Math.cos(f.yaw) * 0.7, level.floor[cellOf(level, f.x, f.z)], f.z - Math.sin(f.yaw) * 0.7, V3(0, 1, 0), 2.1 + Math.random() * 0.6, { slow: 2.5 }); }
     if (!a.lit || (--a.look < 0 && !dead)) { lightAt(level, round.doors, f.x, f.y + 1.2, f.z, null, _bright); a.lit = { color: _bright.color.clone(), way: _bright.way.clone() }; a.look = 9; a.shown ??= a.lit.color.clone(); } a.shown.lerp(a.lit.color, 0.15);
     const joints = fx.wrecks.get(f.id)?.map((p, j) => _m[j].compose(p.at, p.turn, _one)) ?? jointsOf(f.kind, f, a, x, y, z, yaw); for (let j = 0; j < 11; j++) c.meshes[j].setMatrixAt(n, joints[j]);
-    c.lit.setXYZ(n, Math.max(a.shown.r, 0.16), Math.max(a.shown.g, 0.16), Math.max(a.shown.b, 0.16)); c.way.setXYZ(n, a.lit.way.x, a.lit.way.y, a.lit.way.z); c.state.setXY(n, a.flash * (calm() ? 0.5 : 1), f.mode === 'warn' ? 0.35 + 0.65 * (1 - f.left / f.whole) : dead ? -0.12 : 0.1);
+    const worn = 0.72 + dice(f.id, 9) * 0.4, warm = (dice(f.id, 10) - 0.5) * 0.16; c.lit.setXYZ(n, Math.max(a.shown.r, 0.16) * (worn + warm), Math.max(a.shown.g, 0.16) * worn, Math.max(a.shown.b, 0.16) * (worn - warm)); c.way.setXYZ(n, a.lit.way.x, a.lit.way.y, a.lit.way.z); c.state.setXYZ(n, a.flash * (calm() ? 0.5 : 1), f.mode === 'warn' ? 0.35 + 0.65 * (1 - f.left / f.whole) : dead ? -0.12 : 0.1, f.kind === 'remnant' ? f.id % 3 : 0);
     if (blobs < 80 && !fx.wrecks.has(f.id)) { const size = (f.kind === 'piecer' ? 2 : 1.5) * (1 + a.down * 0.5); _o.position.set(x - Math.cos(yaw) * a.down * 0.8, level.floor[cellOf(level, x, z)] + 0.02, z - Math.sin(yaw) * a.down * 0.8); _o.rotation.set(0, -yaw, 0); _o.scale.set(size * (1 + a.down * 0.6), 1, size); _o.updateMatrix(); fx.blobs.setMatrixAt(blobs++, _o.matrix); }
     if (f.mode === 'warn' && f.aim && threads < 8) { const t = fx.threads[threads++], last = f.left < 0.25; _way.set(x, y + KINDS.overlooker.tall * 0.9, z); stretch(t, _way, _aimAt.set(...f.aim), last ? 0.022 : 0.008); t.material.opacity = last ? 1 : 0.65; }
   });
@@ -2102,9 +2130,9 @@ function drawHands(dt, moving) {
   lightAt(level, round.doors, me.x, me.y + 1.3, me.z, null, _bright); h.own.iLit.lerp(_bright.color.multiplyScalar(1.15), 0.12); h.own.iLit.r = Math.max(h.own.iLit.r, 0.3); h.own.iLit.g = Math.max(h.own.iLit.g, 0.3); h.own.iLit.b = Math.max(h.own.iLit.b, 0.3); h.own.iWay.set(-0.2, 0.55, 0.25).applyAxisAngle(V3(0, 1, 0), -view.yaw - Math.PI / 2);
   // Little movement: a slow lag behind the turn, a slight dip with the step. None in calm mode.
   const still = calm(), speed = Math.hypot(me.vx, me.vz) / SPEED; h.lag = damp_(h.lag ?? 0, still ? 0 : clamp(me.spin * 0.011, -0.05, 0.05), 12, dt); h.step = (h.step ?? 0) + moving * speed * 11; const sway = still ? 0 : speed * 0.007, s = h.swing, arc = Math.sin(Math.min(1, (1 - s) * 1.7) * Math.PI) * (s > 0 ? 1 : 0), dip = h.change > 0.55 ? (1 - h.change) / 0.45 : h.change / 0.55, load = rag && me.cool > 0.12 && me.cool < 0.58 ? Math.sin((me.cool - 0.12) / 0.46 * Math.PI) : 0;
-  h.root.position.set((rag ? 0.13 : tack ? 0.155 : 0.19) + Math.sin(h.step) * sway - h.lag - arc * 0.2, -0.185 - Math.abs(Math.cos(h.step)) * sway - dip * 0.24 - load * 0.055 + h.kick * (rag ? 0.02 : 0.008) + arc * 0.06, -0.37 + h.kick * (rag ? 0.15 : tack ? 0.055 : 0) - arc * 0.2);
+  h.root.position.set((rag ? 0.11 : tack ? 0.13 : 0.17) + Math.sin(h.step) * sway - h.lag - arc * 0.2, -0.155 - Math.abs(Math.cos(h.step)) * sway - dip * 0.24 - load * 0.055 + h.kick * (rag ? 0.02 : 0.008) + arc * 0.06, -0.36 + h.kick * (rag ? 0.15 : tack ? 0.055 : 0) - arc * 0.2);
   h.root.rotation.set((still ? 0.4 : 1) * h.kick * (rag ? 0.42 : tack ? 0.12 : 0) - arc * 0.95 + load * 0.28 + dip * -0.5, (rag ? 0.05 : 0.07) - h.lag * 1.5 + arc * 0.75, load * 0.3 + arc * 0.5);
-  h.flash.userData.left = (h.flash.userData.left ?? 0) - dt; h.flash.visible = h.flash.userData.left > 0 && h.now !== 'hook'; h.flash.position.set(0, rag ? 0.05 : 0.066, rag ? -0.44 : -0.37); h.flash.scale.setScalar(rag ? 0.42 : 0.2);
+  h.flash.userData.left = (h.flash.userData.left ?? 0) - dt; h.flash.visible = h.flash.userData.left > 0 && h.now !== 'hook'; h.flash.position.set(0, rag ? 0.05 : 0.06, rag ? -0.43 : -0.36); h.flash.scale.setScalar(rag ? 0.42 : 0.2);
 }
 function drawCards() { $('cards').replaceChildren(...round.me.cards.map(kind => { const c = document.createElement('canvas'); c.width = 128; c.height = 80; drawCard(c.getContext('2d'), kind, 128, 80); c.setAttribute('role', 'img'); c.setAttribute('aria-label', cardName(kind)); return c; })); }
 let toolsShown = '';

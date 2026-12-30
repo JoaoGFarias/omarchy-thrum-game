@@ -27,12 +27,13 @@
   #tools { margin-left: auto; display: flex; gap: 6px; } .tool { padding: 6px 10px; border-radius: 6px; font-size: 13px; color: var(--soft); background: color-mix(in srgb, var(--background) 76%, transparent); border: 1px solid transparent; } .tool.on { color: var(--text); border-color: var(--bright); } .tool b { color: var(--bright); }
   #cards { display: flex; gap: 6px; } #cards canvas { width: 64px; height: 40px; border-radius: 3px; }
   #tip { position: fixed; left: 50%; bottom: 31%; transform: translateX(-50%); font-size: 18px; } #tip:empty, #says:empty, #cards:empty { visibility: hidden !important; }
-  #says { position: fixed; left: 50%; bottom: 112px; transform: translateX(-50%); max-width: min(76vw, 760px); padding: 10px 20px; border-radius: 6px; font-size: 19px; line-height: 1.4; text-align: center; background: color-mix(in srgb, var(--background) 90%, transparent); pointer-events: none; }
+  #says { position: fixed; right: 20px; top: 14px; max-width: min(56vw, 640px); padding: 8px 16px; border-radius: 6px; font-size: 18px; line-height: 1.4; background: color-mix(in srgb, var(--background) 90%, transparent); pointer-events: none; }
   #herald { position: fixed; left: 50%; top: 16%; transform: translate(-50%, -8px); padding: 7px 20px; border-radius: 6px; font-size: 19px; font-weight: 700; opacity: 0; transition: opacity .15s, transform .15s; pointer-events: none; background: color-mix(in srgb, var(--background) 90%, transparent); } #herald.show { opacity: 1; transform: translate(-50%, 0); }
   #title > div { max-width: 760px !important; } #ticket { margin: 14px auto; border-spacing: 22px 5px; font-size: 18px; text-align: left; } #ticket td:last-child { text-align: right; color: var(--bright); }
   #title h1 { font-size: 92px; letter-spacing: 22px; margin-right: -22px; }
   button { font: inherit; font-size: 17px; padding: 9px 16px; border-radius: 10px; cursor: pointer; color: var(--foreground); background: color-mix(in srgb, var(--foreground) 10%, var(--background)); border: 1px solid color-mix(in srgb, var(--foreground) 30%, transparent); } button:disabled { opacity: .45; cursor: default; } button b { color: var(--accent); }
   .row { display: flex; gap: 10px; justify-content: center; margin: 13px 0; } .row .on { border-color: var(--accent); outline: 2px solid var(--accent); }
+  @media (max-width: 900px) { #says { top: 60px; left: 20px; right: 20px; max-width: none; } }
   [hidden] { display: none !important; }
   #title h1 { margin-bottom: 2px; } #title p { margin: 5px 0; } #title .row { margin: 9px 0; }
   #help table { margin: 12px auto; border-spacing: 20px 6px; font-size: 18px; text-align: left; }
