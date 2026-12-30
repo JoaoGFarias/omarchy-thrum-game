@@ -1245,9 +1245,9 @@ function makeSurfaces() {
       return [gap * 0.8 + run * 0.2, ...lit_(c.plank, dark(0.52 + own * 0.28 + run * 0.3, shade + 0.15) * mix_(0.3, 1, gap) * wear), 0, 0.28];
     }),
     // Setts: worn stones of unequal length in rows, wet between.
-    cobbles: surface(512, 3.4, (u, v) => {
-      const row = Math.floor(v * 13), wide = 8 + (row * 5 % 3), at = u * wide + dice(row, 61) + (cloud(u, v, 5, 45) - 0.5) * 0.5, i = Math.floor(at), high = v * 13 - row, fx = (at - i) * 4 / wide, fy = high * 4 / 13, long = 4 / wide, wob = (cloud(u, v, 20, 41) - 0.5) * 0.05, edge = Math.min(fx, long - fx, fy, 4 / 13 - fy) + wob, id = dice(((i % wide) + wide) % wide, row + 200), face = smooth(0.008, 0.045, edge), dome = smooth(0, 0.13, edge), q = cloud(u, v, 32, 43), wet = smooth(0.5, 0.62, cloud(u, v, 3, 44));
-      const hue = [0, 1, 2].map(k => mix_(c.cobbles[k], c.flags[k], id)), top = dark((0.56 + id * 0.3 + q * 0.3) * mix_(1, 0.72, wet), shade + 0.2); return [dome * (0.75 + id * 0.25) + q * 0.16, ...lit_(hue, mix_(0.3, top, face)), 0, mix_(0.22, 0.9, wet) * mix_(1, 0.5, face)];
+    cobbles: surface(512, 2.6, (u, v) => {
+      const row = Math.floor(v * 13), wide = 8 + (row * 5 % 3), at = u * wide + dice(row, 61) + (cloud(u, v, 5, 45) - 0.5) * 0.5, i = Math.floor(at), high = v * 13 - row, fx = (at - i) * 4 / wide, fy = high * 4 / 13, long = 4 / wide, wob = (cloud(u, v, 20, 41) - 0.5) * 0.05, edge = Math.min(fx, long - fx, fy, 4 / 13 - fy) + wob, id = dice(((i % wide) + wide) % wide, row + 200), face = smooth(0.008, 0.045, edge), dome = smooth(0, 0.05, edge), q = cloud(u, v, 32, 43), wet = smooth(0.5, 0.62, cloud(u, v, 3, 44));
+      const hue = [0, 1, 2].map(k => mix_(c.cobbles[k], c.flags[k], id)), top = dark((0.56 + id * 0.3 + q * 0.3) * mix_(1, 0.72, wet), shade + 0.2); return [dome * (0.42 + id * 0.14) + q * 0.2, ...lit_(hue, mix_(0.3, top, face)), 0, mix_(0.22, 0.9, wet) * mix_(1, 0.5, face)];
     }),
     iron: surface(256, 1.6, (u, v) => { const q = cloud(u, v, 8, 51), w = cloud(u, v, 32, 52), rust = smooth(0.58, 0.72, q), r = rgb(tone(PALETTE.orange, '#40200c', 0.45)), k = 0.7 + w * 0.4; return [w * 0.4, mix_(c.iron[0] * k, r[0] * k, rust * 0.7), mix_(c.iron[1] * k, r[1] * k, rust * 0.7), mix_(c.iron[2] * k, r[2] * k, rust * 0.7), 0, 0.6 * (1 - rust)]; }),
     // Plain cloth, taking its colour from what wears it: a coarse basket weave with worn places.
@@ -1982,7 +1982,7 @@ addEventListener('mousedown', event => { if (mouse.on && event.button === 0) mou
 addEventListener('wheel', event => { if (mouse.on && Math.abs(event.deltaY) > 3) wants.next = true; }, { passive: true });
 // The sticks: the left one walks and sidesteps, the right one turns. The frame reads the left one as arrow keys, so those are left out.
 const byStick = () => { let pads = []; try { pads = [...navigator.getGamepads()].filter(Boolean); } catch {} const pad = pads.find(p => p.axes.length > 2); if (!pad) return null; const ease = v => Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82; return { side: ease(pad.axes[0]), ahead: -ease(pad.axes[1]), turn: ease(pad.axes[2]), cross: i => pad.buttons[i]?.pressed }; };
-const held_ = action => [..._held].some(([code, key]) => ACTIONS[action].includes(key) && !(String(code).startsWith('pad Arrow')));
+const held_ = (action, stick) => [..._held].some(([code, key]) => ACTIONS[action].includes(key) && !(stick && String(code).startsWith('pad Arrow')));
 
 function update() {
   for (const [name, key] of [['next', 'next'], ['use', 'use'], ['back', 'back']]) if (wasPressed(key)) wants[name] = true;
@@ -1991,7 +1991,7 @@ function update() {
   if (chart) return;
   time60 += 1 / 120 * comfort.pace; if (time60 < DT - 1e-9) return; time60 -= DT;
   if (!isHeld('action') && !mouse.down) triggerFree = true;
-  const stick = byStick(), on = action => held_(action) ? 1 : 0, cross = i => stick?.cross(i) ? 1 : 0;
+  const stick = byStick(), on = action => held_(action, stick) ? 1 : 0, cross = i => stick?.cross(i) ? 1 : 0;
   const input = { ahead: clamp(on('up') - on('down') + cross(12) - cross(13) + (stick?.ahead ?? 0), -1, 1), side: clamp(on('stepRight') - on('stepLeft') + (stick?.side ?? 0), -1, 1), turn: clamp(on('right') - on('left') + cross(15) - cross(14) + (stick?.turn ?? 0), -1, 1), spin, fire: triggerFree && (isHeld('action') || mouse.down), pick: wants.pick, next: wants.next, use: wants.use, back: wants.back };
   spin = 0; Object.assign(wants, { pick: 0, next: false, use: false, back: false });
   remember(); const events = step(round, input); score = round.t; for (const e of events) react(e);

@@ -44,7 +44,7 @@ addEventListener('mousedown', event => { if (mouse.on && event.button === 0) mou
 addEventListener('wheel', event => { if (mouse.on && Math.abs(event.deltaY) > 3) wants.next = true; }, { passive: true });
 // The sticks: the left one walks and sidesteps, the right one turns. The frame reads the left one as arrow keys, so those are left out.
 const byStick = () => { let pads = []; try { pads = [...navigator.getGamepads()].filter(Boolean); } catch {} const pad = pads.find(p => p.axes.length > 2); if (!pad) return null; const ease = v => Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82; return { side: ease(pad.axes[0]), ahead: -ease(pad.axes[1]), turn: ease(pad.axes[2]), cross: i => pad.buttons[i]?.pressed }; };
-const held_ = action => [..._held].some(([code, key]) => ACTIONS[action].includes(key) && !(String(code).startsWith('pad Arrow')));
+const held_ = (action, stick) => [..._held].some(([code, key]) => ACTIONS[action].includes(key) && !(stick && String(code).startsWith('pad Arrow')));
 
 function update() {
   for (const [name, key] of [['next', 'next'], ['use', 'use'], ['back', 'back']]) if (wasPressed(key)) wants[name] = true;
@@ -53,7 +53,7 @@ function update() {
   if (chart) return;
   time60 += 1 / 120 * comfort.pace; if (time60 < DT - 1e-9) return; time60 -= DT;
   if (!isHeld('action') && !mouse.down) triggerFree = true;
-  const stick = byStick(), on = action => held_(action) ? 1 : 0, cross = i => stick?.cross(i) ? 1 : 0;
+  const stick = byStick(), on = action => held_(action, stick) ? 1 : 0, cross = i => stick?.cross(i) ? 1 : 0;
   const input = { ahead: clamp(on('up') - on('down') + cross(12) - cross(13) + (stick?.ahead ?? 0), -1, 1), side: clamp(on('stepRight') - on('stepLeft') + (stick?.side ?? 0), -1, 1), turn: clamp(on('right') - on('left') + cross(15) - cross(14) + (stick?.turn ?? 0), -1, 1), spin, fire: triggerFree && (isHeld('action') || mouse.down), pick: wants.pick, next: wants.next, use: wants.use, back: wants.back };
   spin = 0; Object.assign(wants, { pick: 0, next: false, use: false, back: false });
   remember(); const events = step(round, input); score = round.t; for (const e of events) react(e);

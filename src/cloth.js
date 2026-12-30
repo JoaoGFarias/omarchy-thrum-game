@@ -55,9 +55,9 @@ function makeSurfaces() {
       return [gap * 0.8 + run * 0.2, ...lit_(c.plank, dark(0.52 + own * 0.28 + run * 0.3, shade + 0.15) * mix_(0.3, 1, gap) * wear), 0, 0.28];
     }),
     // Setts: worn stones of unequal length in rows, wet between.
-    cobbles: surface(512, 3.4, (u, v) => {
-      const row = Math.floor(v * 13), wide = 8 + (row * 5 % 3), at = u * wide + dice(row, 61) + (cloud(u, v, 5, 45) - 0.5) * 0.5, i = Math.floor(at), high = v * 13 - row, fx = (at - i) * 4 / wide, fy = high * 4 / 13, long = 4 / wide, wob = (cloud(u, v, 20, 41) - 0.5) * 0.05, edge = Math.min(fx, long - fx, fy, 4 / 13 - fy) + wob, id = dice(((i % wide) + wide) % wide, row + 200), face = smooth(0.008, 0.045, edge), dome = smooth(0, 0.13, edge), q = cloud(u, v, 32, 43), wet = smooth(0.5, 0.62, cloud(u, v, 3, 44));
-      const hue = [0, 1, 2].map(k => mix_(c.cobbles[k], c.flags[k], id)), top = dark((0.56 + id * 0.3 + q * 0.3) * mix_(1, 0.72, wet), shade + 0.2); return [dome * (0.75 + id * 0.25) + q * 0.16, ...lit_(hue, mix_(0.3, top, face)), 0, mix_(0.22, 0.9, wet) * mix_(1, 0.5, face)];
+    cobbles: surface(512, 2.6, (u, v) => {
+      const row = Math.floor(v * 13), wide = 8 + (row * 5 % 3), at = u * wide + dice(row, 61) + (cloud(u, v, 5, 45) - 0.5) * 0.5, i = Math.floor(at), high = v * 13 - row, fx = (at - i) * 4 / wide, fy = high * 4 / 13, long = 4 / wide, wob = (cloud(u, v, 20, 41) - 0.5) * 0.05, edge = Math.min(fx, long - fx, fy, 4 / 13 - fy) + wob, id = dice(((i % wide) + wide) % wide, row + 200), face = smooth(0.008, 0.045, edge), dome = smooth(0, 0.05, edge), q = cloud(u, v, 32, 43), wet = smooth(0.5, 0.62, cloud(u, v, 3, 44));
+      const hue = [0, 1, 2].map(k => mix_(c.cobbles[k], c.flags[k], id)), top = dark((0.56 + id * 0.3 + q * 0.3) * mix_(1, 0.72, wet), shade + 0.2); return [dome * (0.42 + id * 0.14) + q * 0.2, ...lit_(hue, mix_(0.3, top, face)), 0, mix_(0.22, 0.9, wet) * mix_(1, 0.5, face)];
     }),
     iron: surface(256, 1.6, (u, v) => { const q = cloud(u, v, 8, 51), w = cloud(u, v, 32, 52), rust = smooth(0.58, 0.72, q), r = rgb(tone(PALETTE.orange, '#40200c', 0.45)), k = 0.7 + w * 0.4; return [w * 0.4, mix_(c.iron[0] * k, r[0] * k, rust * 0.7), mix_(c.iron[1] * k, r[1] * k, rust * 0.7), mix_(c.iron[2] * k, r[2] * k, rust * 0.7), 0, 0.6 * (1 - rust)]; }),
     // Plain cloth, taking its colour from what wears it: a coarse basket weave with worn places.
