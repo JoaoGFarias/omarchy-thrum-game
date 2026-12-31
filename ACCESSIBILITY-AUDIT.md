@@ -6,13 +6,13 @@ This is a job for a person. You do not need to know the game or its code. Work t
 
 ## The game
 
-A fast first-person maze shooter. You are Hester Roake, a deaf former loom mechanic, in a mill that weaves people. There is one level so far.
+A fast first-person maze shooter. You are Hester Roake, a deaf former loom mechanic, in a mill that weaves people. There are five levels, called shifts, played one after the other; the first is enough for this audit.
 
 The goal: from the gate lodge go into the mill yard, find the comb card upstairs across the yard, and leave by the shed gate it opens. Remnants throw pins, Overlookers aim a thread and then pull it, Shearmen run at you with shears. Each attack shows itself before it comes. Everything moves in real time.
 
 ## Install and start
 
-Needs Omarchy. The game is not published yet: put its folder into `~/Games/vibes/` under the name `thrum`. Then start it from the app launcher (Game Vibes) or with `omarchy games vibes launch thrum`.
+Needs Omarchy. Install it with `omarchy games vibes install https://github.com/JoaoGFarias/omarchy-thrum-game.git`. Then start it from the app launcher (Game Vibes) or with `omarchy games vibes launch thrum`.
 
 - **Options:** press **O** on the title, pause or end screen. There you set **Language**, **Movement** (As the system says, Less, Full), **Glow** (only with a dark theme), **Sound**, **Violence** (Blood, Thread only), **View angle** (70° to 110°), **Turning by key**, **Mouse speed**, **Aim help** (None to Strong), **Fire by itself**, **Game speed** (60%, 80%, 100%), **Sound marks** (Marks, Marks and words, Off), **Music**, **Keys for** (Both hands, Left hand, Right hand) and **Log**. **Esc** goes back. Changing the language reloads the game.
 - **Log:** Options, then **Log**, then **Show** or **Save as a file**.
@@ -25,7 +25,7 @@ Needs Omarchy. The game is not published yet: put its folder into `~/Games/vibes
 | Sidestep | Z X, A D | Q E | U O |
 | Use the tool in your hand | Space / Enter | Space | Space / Enter |
 | Open a door | E | F | H |
-| Next tool (or 1 2 3) | C | R | N |
+| Next tool (or 1 to 6) | C | R | N |
 | Turn round | B | X | B |
 | Chart | T | C | Y |
 | Read out the room | I | Z | G |

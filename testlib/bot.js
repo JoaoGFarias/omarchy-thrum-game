@@ -10,7 +10,7 @@ const LATE = 21;                                 // steps between seeing and doi
 export function bot(r, { shake = 0.15, seed = 1 } = {}) {
   let luck = seed * 7919 >>> 0; const rnd = () => (luck = Math.imul(luck ^ luck >>> 15, 0x2c1b3c6d) + 0x9e3779b9 >>> 0) / 4294967296;
   const past = []; let wobble = 0, side = 1, goalMap = null, goalKey = '', stuck = 0, last = null, away = 0;
-  const { level } = r, visited = new Set(); let home = -1, lay = null, dry = -1; const at = (x, z) => cellOf(level, x, z);
+  const { level } = r, visited = new Set(); let home = -1, shore = -1, lay = null, dry = -1; const at = (x, z) => cellOf(level, x, z);
   // Rooms are looked at in pieces of five cells by five.
   const spot = c => `${level.zone[c]} ${Math.floor(c % level.w / 5)} ${Math.floor(c / level.w / 5)}`, spots = new Map(); for (let c = 0; c < level.n; c++) if (!level.solid[c] && !level.post[c] && !level.areas[level.letter[c]].machine && level.door[c] < 0 && !level.zones[level.zone[c]].secret) spots.set(spot(c), c);
   // Dye that has not been let out is as good as a wall to it.
@@ -58,7 +58,9 @@ for (const [k, c] of spots) if (!visited.has(k)) open.push([300 + Math.hypot((c 
     // Out of the way of a roll of cloth that has lined itself up.
     for (const f of seen) if (f.kind === 'bolt' && ['warn', 'leap'].includes(f.mode)) { const w = Math.atan2(me.z - f.z, me.x - f.x); if (Math.hypot(f.x - me.x, f.z - me.z) < 16) move = w + side * Math.PI / 2; }
     // Not into the dye, whatever else is going on.
-    if (move !== null) { const wet = a => [1, 2].some(d => { const c = at(me.x + Math.cos(a) * d, me.z + Math.sin(a) * d); return level.areas[level.letter[c]]?.harm && !r.drained.includes(level.letter[c]); }); if (wet(move)) { const other = [0.8, -0.8, 1.6, -1.6, 2.4, -2.4, Math.PI].find(a => !wet(move + a)); if (other !== undefined) move += other; } }
+    const dyed = c => level.areas[level.letter[c]]?.harm && !r.drained.includes(level.letter[c]);
+    if (!dyed(own)) shore = own; else if (shore >= 0) move = Math.atan2((Math.floor(shore / level.w) + 0.5) * 2 - me.z, (shore % level.w + 0.5) * 2 - me.x);
+    if (move !== null && !dyed(own)) { const wet = a => [1, 2].some(d => { const c = at(me.x + Math.cos(a) * d, me.z + Math.sin(a) * d); return level.areas[level.letter[c]]?.harm && !r.drained.includes(level.letter[c]); }); if (wet(move)) { const other = [0.8, -0.8, 1.6, -1.6, 2.4, -2.4, Math.PI].find(a => !wet(move + a)); if (other !== undefined) move += other; } }
     if (last && Math.hypot(me.x - last.x, me.z - last.z) < 0.02 && move !== null) stuck++; else stuck = Math.max(0, stuck - 2);
     last = { x: me.x, z: me.z };
     if (stuck > 25) { away = 25; stuck = 0; side = -side; }

@@ -3,7 +3,7 @@
 const WORDS = {
   en: {
     lint: 'Lint', dummy: 'Dummy', bolt: 'Bolt', carder: 'Carder', foreman: 'Foreman', dye: 'Scalding dye', 'bobbin-gun': 'Bobbin gun', shuttle: 'Shuttle', 'steam-lance': 'Steam lance', bobbins: 'Bobbins', shuttles: 'Shuttles', steam: 'Steam',
-    pickShift: 'Which shift?', shiftLocked: 'Shift {n}, not reached yet', nextShift: 'Next: {name}. {Space} goes on, {N} plays this shift again.', episode: 'THE FIRES ARE OUT', epSays: 'The first part of the story ends here.', drained: 'The dye runs out, {side}',
+    pickShift: 'Which shift?', shiftLocked: 'Shift {n}, not reached yet', nextShift: 'Next: {name}. {N} plays this shift again.', toNext: 'Press {Space} for the next shift', episode: 'THE FIRES ARE OUT', epSays: 'The first part of the story ends here.', drained: 'The dye runs out, {side}',
     title: 'THRUM', goal: 'Nine Acre Mill burned eleven years ago. Tonight it is weaving again, and what it weaves is people.',
     warnGore: 'For adults: blood and violence. The options can turn the blood to thread.', pickSkill: 'How hard?', easy: 'Easy', normal: 'Normal', hard: 'Hard',
     goOn: 'Press {Space} to go on where you were', fresh: 'Press {N} for a new shift',
@@ -19,7 +19,7 @@ const WORDS = {
   },
   pt: {
     lint: 'Felpa', dummy: 'Manequim', bolt: 'Rolo de pano', carder: 'Cardador', foreman: 'Mestre', dye: 'Tinta escaldante', 'bobbin-gun': 'Metralhadora de bobinas', shuttle: 'Lançadeira', 'steam-lance': 'Lança de vapor', bobbins: 'Bobinas', shuttles: 'Lançadeiras', steam: 'Vapor',
-    pickShift: 'Qual turno?', shiftLocked: 'Turno {n}, ainda não alcançado', nextShift: 'A seguir: {name}. {Space} continua, {N} repete este turno.', episode: 'O FOGO SE APAGOU', epSays: 'A primeira parte da história termina aqui.', drained: 'A tinta escoa, {side}',
+    pickShift: 'Qual turno?', shiftLocked: 'Turno {n}, ainda não alcançado', nextShift: 'A seguir: {name}. {N} repete este turno.', toNext: 'Pressione {Space} para o próximo turno', episode: 'O FOGO SE APAGOU', epSays: 'A primeira parte da história termina aqui.', drained: 'A tinta escoa, {side}',
     title: 'THRUM', goal: 'A tecelagem Nine Acre queimou há onze anos. Esta noite ela voltou a tecer, e o que ela tece é gente.',
     warnGore: 'Para adultos: sangue e violência. Nas opções, o sangue pode virar linha.', pickSkill: 'Qual dificuldade?', easy: 'Fácil', normal: 'Normal', hard: 'Difícil',
     goOn: 'Pressione {Space} para continuar de onde parou', fresh: 'Pressione {N} para um novo turno',
@@ -35,7 +35,7 @@ const WORDS = {
   },
   es: {
     lint: 'Pelusa', dummy: 'Maniquí', bolt: 'Rollo de tela', carder: 'Cardador', foreman: 'Capataz', dye: 'Tinte hirviendo', 'bobbin-gun': 'Ametralladora de bobinas', shuttle: 'Lanzadera', 'steam-lance': 'Lanza de vapor', bobbins: 'Bobinas', shuttles: 'Lanzaderas', steam: 'Vapor',
-    pickShift: '¿Qué turno?', shiftLocked: 'Turno {n}, aún no alcanzado', nextShift: 'Sigue: {name}. {Space} continúa, {N} repite este turno.', episode: 'EL FUEGO SE HA APAGADO', epSays: 'La primera parte de la historia termina aquí.', drained: 'El tinte se vacía, {side}',
+    pickShift: '¿Qué turno?', shiftLocked: 'Turno {n}, aún no alcanzado', nextShift: 'Sigue: {name}. {N} repite este turno.', toNext: 'Pulsa {Space} para el turno siguiente', episode: 'EL FUEGO SE HA APAGADO', epSays: 'La primera parte de la historia termina aquí.', drained: 'El tinte se vacía, {side}',
     title: 'THRUM', goal: 'La fábrica textil Nine Acre ardió hace once años. Esta noche vuelve a tejer, y lo que teje es gente.',
     warnGore: 'Para adultos: sangre y violencia. En las opciones, la sangre puede volverse hilo.', pickSkill: '¿Qué dificultad?', easy: 'Fácil', normal: 'Normal', hard: 'Difícil',
     goOn: 'Pulsa {Space} para seguir donde estabas', fresh: 'Pulsa {N} para un turno nuevo',
@@ -51,7 +51,7 @@ const WORDS = {
   },
   fr: {
     lint: 'Bourre', dummy: 'Mannequin', bolt: 'Rouleau d’étoffe', carder: 'Cardeur', foreman: 'Chef d’atelier', dye: 'Teinture bouillante', 'bobbin-gun': 'Mitrailleuse à bobines', shuttle: 'Navette', 'steam-lance': 'Lance à vapeur', bobbins: 'Bobines', shuttles: 'Navettes', steam: 'Vapeur',
-    pickShift: 'Quel poste ?', shiftLocked: 'Poste {n}, pas encore atteint', nextShift: 'Ensuite : {name}. {Space} pour continuer, {N} pour refaire ce poste.', episode: 'LES FEUX SONT ÉTEINTS', epSays: 'La première partie de l’histoire s’arrête ici.', drained: 'La teinture s’écoule, {side}',
+    pickShift: 'Quel poste ?', shiftLocked: 'Poste {n}, pas encore atteint', nextShift: 'Ensuite : {name}. {N} pour refaire ce poste.', toNext: 'Appuyez sur {Space} pour le poste suivant', episode: 'LES FEUX SONT ÉTEINTS', epSays: 'La première partie de l’histoire s’arrête ici.', drained: 'La teinture s’écoule, {side}',
     title: 'THRUM', goal: 'La filature Nine Acre a brûlé il y a onze ans. Cette nuit, elle tisse à nouveau, et ce qu’elle tisse, ce sont des gens.',
     warnGore: 'Pour adultes : sang et violence. Dans les options, le sang peut devenir du fil.', pickSkill: 'Quelle difficulté ?', easy: 'Facile', normal: 'Normal', hard: 'Difficile',
     goOn: 'Appuyez sur {Space} pour reprendre où vous étiez', fresh: 'Appuyez sur {N} pour un nouveau poste',
@@ -67,7 +67,7 @@ const WORDS = {
   },
   de: {
     lint: 'Fussel', dummy: 'Schneiderpuppe', bolt: 'Stoffballen', carder: 'Kardierer', foreman: 'Werkführer', dye: 'Kochende Farbe', 'bobbin-gun': 'Spulengewehr', shuttle: 'Weberschiffchen', 'steam-lance': 'Dampflanze', bobbins: 'Spulen', shuttles: 'Weberschiffchen', steam: 'Dampf',
-    pickShift: 'Welche Schicht?', shiftLocked: 'Schicht {n}, noch nicht erreicht', nextShift: 'Als Nächstes: {name}. {Space} geht weiter, {N} wiederholt diese Schicht.', episode: 'DIE FEUER SIND AUS', epSays: 'Hier endet der erste Teil der Geschichte.', drained: 'Die Farbe läuft ab, {side}',
+    pickShift: 'Welche Schicht?', shiftLocked: 'Schicht {n}, noch nicht erreicht', nextShift: 'Als Nächstes: {name}. {N} wiederholt diese Schicht.', toNext: 'Mit {Space} zur nächsten Schicht', episode: 'DIE FEUER SIND AUS', epSays: 'Hier endet der erste Teil der Geschichte.', drained: 'Die Farbe läuft ab, {side}',
     title: 'THRUM', goal: 'Die Weberei Nine Acre ist vor elf Jahren abgebrannt. Heute Nacht webt sie wieder, und was sie webt, sind Menschen.',
     warnGore: 'Für Erwachsene: Blut und Gewalt. In den Optionen wird aus dem Blut Faden.', pickSkill: 'Wie schwer?', easy: 'Leicht', normal: 'Normal', hard: 'Schwer',
     goOn: 'Mit {Space} weiter, wo du warst', fresh: 'Mit {N} eine neue Schicht',
@@ -83,7 +83,7 @@ const WORDS = {
   },
   zh: {
     lint: '飞絮', dummy: '人台', bolt: '布卷', carder: '梳棉工', foreman: '工头', dye: '滚烫的染料', 'bobbin-gun': '线轴机枪', shuttle: '梭子', 'steam-lance': '蒸汽喷枪', bobbins: '线轴', shuttles: '梭子', steam: '蒸汽',
-    pickShift: '选哪一班？', shiftLocked: '第 {n} 班，尚未到达', nextShift: '下一班：{name}。按 {Space} 继续，按 {N} 重做这一班。', episode: '炉火已熄', epSays: '故事的第一部分到此结束。', drained: '染料正在排空，{side}',
+    pickShift: '选哪一班？', shiftLocked: '第 {n} 班，尚未到达', nextShift: '下一班：{name}。按 {N} 重做这一班。', toNext: '按 {Space} 进入下一班', episode: '炉火已熄', epSays: '故事的第一部分到此结束。', drained: '染料正在排空，{side}',
     title: 'THRUM', goal: '九亩织厂十一年前毁于大火。今夜它又开始织布，而它织的是人。',
     warnGore: '仅限成年人：含血腥和暴力。可在选项中把血换成线。', pickSkill: '选择难度', easy: '简单', normal: '普通', hard: '困难',
     goOn: '按 {Space} 从上次的地方继续', fresh: '按 {N} 重新上工',

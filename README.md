@@ -2,18 +2,24 @@
 
 A fast first-person maze shooter for [Omarchy](https://omarchy.org) Game Vibes. Nine Acre Mill burned eleven years ago. Tonight it is weaving again, and what it weaves is people. Hester Roake, its deaf former loom mechanic, goes in to stop it.
 
-**For adults: blood and violence.** The options can turn the blood to thread. The game is not published yet: this is the first level, and the rest waits until that one feels right.
+**For adults: blood and violence.** The options can turn the blood to thread. This is the first of three planned parts, complete in itself.
 
 ![The mill yard, with the tack gun in hand](screenshot.png)
 
-- One level, *Clocking On*: a horseshoe round the mill yard, with a locked gate you see first, a card to find and three hidden rooms.
-- Three tools: a bale hook that never runs out, a precise tack gun, and a rag gun for close range.
-- Three kinds of enemy. Each shows its attack before it strikes: Remnants throw pins, Overlookers aim a thread, Shearmen run at you. Hit by another kind, they turn on each other.
-- Three difficulties. Your place is kept when you leave, and at the card you find.
+- Five shifts, each with one idea: a locked gate you see first, lint that burns, bolts of cloth that roll down the lanes between looms, pools of scalding dye to let out, and a fight round a furnace.
+- Six tools: a bale hook that never runs out, tack gun, rag gun, bobbin gun, a shuttle that goes through a whole line and comes back, and a steam lance.
+- Eight kinds of enemy. Each shows its attack before it strikes. Hit by another kind, they turn on each other.
+- Three hidden rooms in every shift, three difficulties, and you keep your tools from shift to shift. Your place is kept when you leave, and at every card you find.
+
+The story is in [docs/STORY.md](docs/STORY.md) and the way through in [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md). Both give everything away.
 
 ## Install
 
-Not published yet, so there is nothing to install from. To try it from a copy of this folder, put the folder into `~/Games/vibes/` under the name `thrum`. It then appears in Game Vibes as **Thrum**.
+```bash
+omarchy games vibes install https://github.com/JoaoGFarias/omarchy-thrum-game.git
+```
+
+It then appears in Game Vibes as **Thrum**.
 
 ## Play
 
@@ -24,7 +30,7 @@ Not published yet, so there is nothing to install from. To try it from a copy of
 | Sidestep | Z X, A D | Q E | U O |
 | Use what is in your hand | Space or Enter | Space | Space or Enter |
 | Open a door | E | F | H |
-| Next tool (or 1 2 3) | C | R | N |
+| Next tool (or 1 to 6) | C | R | N |
 | Turn round | B | X | B |
 | Chart of the mill | T | C | Y |
 | Read out the room | I | Z | G |
@@ -44,6 +50,8 @@ Every key and every gamepad button can be changed, in the options (`O`) under Co
 - Height is aimed for you. How much else the game helps with aiming is up to you, and it can also fire by itself.
 - Padding takes a third of every hit while it lasts. Liniment heals.
 - A fault in the pattern of a wall is a mend: open it.
+- Dye scalds as long as you stand in it. A valve lets it out.
+- A shift you have reached can be chosen on the title screen. It begins with the tools you brought the first time.
 - If you fall, you go back to where your place was kept, or start the shift again.
 
 ## For everyone
@@ -58,12 +66,14 @@ Every key and every gamepad button can be changed, in the options (`O`) under Co
 
 ## Working on it
 
+How it is built: [docs/TECHNICAL.md](docs/TECHNICAL.md). Rules for changes: [AGENTS.md](AGENTS.md).
+
 Change the parts in `src/`, then run `npm run build` to put them together into `index.html`. There is nothing to install.
 
 - `npm test` runs the unit tests and checks that `index.html` is up to date.
 - `npm run coverage` holds the rules, and what all these games share in `src/shared/kit.js`, to 100% coverage. `npm run mutation` checks how much the tests would notice.
-- A level is a text file in `src/levels/`: two grids of letters and a list that explains them. `npm run proof` shows that it can be finished without any hidden room, and that no way leads into a trap.
-- `npm run bot` lets a pretend player with slow reactions play the level many times, and says how often it wins.
+- A level is a text file in `src/levels/`: two grids of letters and a list that explains them. Four of the five are drawn from descriptions in `scripts/shifts/` by `npm run levels`. `npm run proof` shows that it can be finished without any hidden room, and that no way leads into a trap.
+- `npm run bot` lets a pretend player with slow reactions play a level many times, and says how often it wins.
 - All other texts are in `src/words.js` and `src/shared/words.js`, one block for each language.
 - `npm run browser` plays the game in a headless browser.
 

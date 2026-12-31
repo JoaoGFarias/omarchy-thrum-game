@@ -88,6 +88,7 @@ function finish() {
   if (won) { kept = null; if (!FIXED_SEED) saved.remove('state'); } else if (!FIXED_SEED && kept) saved.set('state', kept.level ? keep(kept) : kept);
   const last = stage === SHIFTS.length - 1; onward = won && !last;
   if (onward && !FIXED_SEED) { const { arms, ammo, pad } = round.me; saved.set('reached', Math.max(reached(), stage + 1)); saved.set(`gear-${stage + 1}`, { arms, ammo, pad }); saved.set('stage', stage + 1); }
+  fill($('again'), onward ? 'toNext' : 'again');
   if (won && last) $('over-how').textContent = SHIFTS.length > 1 ? say('epSays') : ''; else fill($('over-how'), won ? 'nextShift' : 'again2', won ? { name: local(SHIFTS[stage + 1].name) } : undefined);
   endRound(won, { title: say(won ? last && SHIFTS.length > 1 ? 'episode' : 'done' : 'dead'), detail: won ? local(level.name) : say('deadBy', { who: say(round.by), place: placeName() }) }); if (document.pointerLockElement) document.exitPointerLock();
 }
