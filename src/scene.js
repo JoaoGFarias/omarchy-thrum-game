@@ -164,7 +164,7 @@ function weave(level) {
   // The yard: a coping on its walls, rows of lit windows, and warp threads strung over it from wall to wall.
   function yard(zone, x0, z0, x1, z1, a) {
     if (zone.cells.length < 20) return;
-    const top = a.ceiling, pane = glowing(DARK ? tone(PALETTE.yellow, PALETTE.orange, 0.3) : tone(PALETTE.blue, '#ffffff', 0.45), DARK ? 1.25 : 0.9), panes = [], cell = new THREE.PlaneGeometry(0.36, 0.5), own = new Set(zone.cells);
+    const top = a.ceiling, pane = glowing(DARK ? tone(DIP.yellow, DIP.orange, 0.3) : tone(PALETTE.blue, '#ffffff', 0.45), DARK ? 1.25 : 0.9), panes = [], cell = new THREE.PlaneGeometry(0.36, 0.5), own = new Set(zone.cells);
     for (const c of zone.cells) SIDE.forEach(([dx, dz]) => {
       const next = c + dx + dz * w; if (!level.solid[next]) return; const x = (c % w + 0.5) * 2 + dx, z = (Math.floor(c / w) + 0.5) * 2 + dz, turn = Math.atan2(-dx, -dz);
       box('flags', x, top + 0.1, z, dx ? 0.7 : 2.02, 0.24, dx ? 2.02 : 0.7, { uv: 0.25 });
@@ -263,7 +263,7 @@ function dial() {
 // The three pattern cards, told apart by the shape of their holes as well as by colour.
 const CARD_HUE = { comb: 'accent', hook: 'red', knot: 'green' };
 function cardHoles(kind) { const on = []; for (let y = 0; y < 5; y++) for (let x = 0; x < 9; x++) if (kind === 'comb' ? y === 0 || x % 2 === 0 : kind === 'hook' ? x === 6 || (y === 4 && x > 2) || (x === 3 && y > 2) : (x + y) % 4 === 0 || (x - y + 8) % 4 === 0) on.push([x, y]); return on; }
-function drawCard(x, kind, w, h) { x.fillStyle = tone(PALETTE.yellow, DARK ? PALETTE.foreground : '#ffffff', 0.62); x.fillRect(0, 0, w, h); x.fillStyle = tone(DIP[CARD_HUE[kind]], '#000000', DARK ? 0.25 : 0.1); for (const [i, j] of cardHoles(kind)) { x.beginPath(); x.arc(w * (0.11 + i * 0.0975), h * (0.17 + j * 0.165), w * 0.037, 0, 7); x.fill(); } }
+function drawCard(x, kind, w, h) { x.fillStyle = tone(DIP.yellow, DARK ? PALETTE.foreground : '#ffffff', 0.62); x.fillRect(0, 0, w, h); x.fillStyle = tone(DIP[CARD_HUE[kind]], '#000000', DARK ? 0.25 : 0.1); for (const [i, j] of cardHoles(kind)) { x.beginPath(); x.arc(w * (0.11 + i * 0.0975), h * (0.17 + j * 0.165), w * 0.037, 0, 7); x.fill(); } }
 const _signs = {}; function cardSign(kind, wide) {
   const map = _signs[kind] ??= (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 160; drawCard(c.getContext('2d'), kind, 256, 160); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
   return new THREE.Mesh(new THREE.PlaneGeometry(wide, wide * 0.625), new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide, color: new THREE.Color(1, 1, 1).multiplyScalar(DARK ? 1.15 : 1) }));

@@ -9,14 +9,16 @@ function grain(x, y, p, s = 0) { const i = Math.floor(x), j = Math.floor(y), a =
 const cloud = (u, v, p, s) => grain(u * p, v * p, p, s) * 0.55 + grain(u * p * 2, v * p * 2, p * 2, s + 1) * 0.28 + grain(u * p * 4, v * p * 4, p * 4, s + 2) * 0.17;
 
 // The theme's colours as the mill wears them. In a light theme everything is bleached and stands in white mist.
-const DIP = Object.fromEntries(['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'magenta', 'accent'].map(n => [n, PALETTE[n]]));
+// Some themes have a red for yellow and for orange. Lamps and wood then turn the mill red, so those two keep their lightness and get a warm hue.
+function warm(hex, hue) { const c = new THREE.Color(hex), hsl = c.getHSL({}, THREE.SRGBColorSpace), at = hsl.h * 360; return hsl.s < 0.15 || (at > 18 && at < 70) ? hex : '#' + c.setHSL(hue / 360, Math.min(0.75, hsl.s), Math.max(0.5, hsl.l), THREE.SRGBColorSpace).getHexString(THREE.SRGBColorSpace); }
+const DIP = Object.fromEntries(['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'magenta', 'accent'].map(n => [n, PALETTE[n]])); DIP.orange = warm(DIP.orange, 28); DIP.yellow = warm(DIP.yellow, 42);
 const _dim = DARK ? '#000000' : '#ffffff', NIGHT = DARK ? tone(PALETTE.background, '#000000', 0.25) : tone(PALETTE.background, '#ffffff', 0.2);
 const HUES = {
   brick: tone(tone(PALETTE.red, PALETTE.orange, 0.55), DARK ? tone(PALETTE.muted, '#5a2418', 0.55) : '#f4efe8', DARK ? 0.55 : 0.5), mortar: tone(PALETTE.foreground, DARK ? PALETTE.background : '#ffffff', 0.62),
-  plank: tone(tone(PALETTE.orange, PALETTE.yellow, 0.5), DARK ? tone(PALETTE.muted, '#76583a', 0.6) : '#f2ead8', DARK ? 0.62 : 0.52), tile: tone(PALETTE.foreground, DARK ? '#ffffff' : '#ffffff', DARK ? 0.12 : 0.72), plaster: tone(PALETTE.foreground, DARK ? PALETTE.yellow : '#ffffff', DARK ? 0.25 : 0.7),
+  plank: tone(tone(DIP.orange, DIP.yellow, 0.5), DARK ? tone(PALETTE.muted, '#76583a', 0.6) : '#f2ead8', DARK ? 0.62 : 0.52), tile: tone(PALETTE.foreground, DARK ? '#ffffff' : '#ffffff', DARK ? 0.12 : 0.72), plaster: tone(PALETTE.foreground, DARK ? DIP.yellow : '#ffffff', DARK ? 0.25 : 0.7),
   flags: tone(PALETTE.foreground, DARK ? PALETTE.muted : '#ffffff', DARK ? 0.45 : 0.5), cobbles: tone(tone(PALETTE.blue, PALETTE.foreground, 0.72), DARK ? PALETTE.muted : '#ffffff', 0.4), iron: tone(PALETTE.muted, DARK ? PALETTE.foreground : '#30323c', DARK ? 0.35 : 0.55),
 };
-const BLOOD = tone(PALETTE.red, '#7a0010', 0.55), GORE = tone(PALETTE.red, '#3a0008', 0.62), BRASS = tone(PALETTE.yellow, PALETTE.orange, 0.35), LINEN = DARK ? tone(PALETTE.foreground, PALETTE.yellow, 0.3) : tone(PALETTE.foreground, PALETTE.yellow, 0.35);
+const BLOOD = tone(PALETTE.red, '#7a0010', 0.55), GORE = tone(PALETTE.red, '#3a0008', 0.62), BRASS = tone(DIP.yellow, DIP.orange, 0.35), LINEN = tone(PALETTE.foreground, DIP.yellow, DARK ? 0.3 : 0.35);
 
 // paint(u, v) gives [height 0 to 1, red, green, blue, dye 0 to 1, gloss 0 to 1] for a point of the surface.
 function surface(size, deep, paint) {

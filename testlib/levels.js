@@ -9,7 +9,7 @@ const room = { floor: 0, ceiling: 4, light: 0.5 };
 export const data = (plan, marks, more = {}) => ({
   format: 1, id: 'test/room', name: { en: 'Room' }, plan: [...plan], marks: marks ? [...marks] : plan.map(row => '.'.repeat(row.length)),
   areas: { a: { ...room, wall: 'brick' }, b: { ...room }, u: { ...room, floor: 0.5 }, h: { ...room, floor: 1.2 }, l: { floor: 0, ceiling: 1.8 }, w: { floor: 1, ceiling: 3, window: true }, m: { floor: 1, ceiling: 4, machine: 'loom' }, s: { ...room, secret: true }, D: { door: 'plain' }, C: { door: 'comb' }, W: { door: 'shut' }, S: { door: 'plain', secret: true }, X: { exit: true, floor: 0, ceiling: 4 }, ...more.areas },
-  things: { '@': { start: 'east' }, '*': { card: 'comb' }, r: { enemy: 'remnant', face: 'west' }, o: { enemy: 'overlooker', face: 'west' }, p: { enemy: 'piecer', face: 'west' }, n: { enemy: 'remnant', from: 'hard' }, t: { item: 'tacks' }, g: { item: 'rags' }, L: { item: 'liniment' }, P: { item: 'padding' }, G: { weapon: 'rag-gun' }, '1': { lamp: 'red' }, i: { post: true }, '/': { cut: true }, k: { decor: 'clock' }, ...more.things },
+  things: { '@': { start: 'east' }, '*': { card: 'comb' }, r: { enemy: 'remnant', face: 'west' }, o: { enemy: 'overlooker', face: 'west' }, p: { enemy: 'shearman', face: 'west' }, n: { enemy: 'remnant', from: 'hard' }, t: { item: 'tacks' }, g: { item: 'rags' }, L: { item: 'liniment' }, P: { item: 'padding' }, G: { weapon: 'rag-gun' }, '1': { lamp: 'red' }, i: { post: true }, '/': { cut: true }, k: { decor: 'clock' }, ...more.things },
   events: more.events ?? [],
 });
 export const level = (...args) => readLevel(data(...args));

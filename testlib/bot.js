@@ -30,7 +30,7 @@ export function bot(r, { shake = 0.15, seed = 1 } = {}) {
     // What it sees now is what it acts on 0.35 s later.
     past.push(r.foes.filter(f => f.mode !== 'dead' && Math.hypot(f.x - me.x, f.z - me.z) < 30 && clear(level, r.doors, from, chest(f))).map(f => ({ id: f.id, kind: f.kind, x: f.x, z: f.z, mode: f.mode })));
     const seen = past.length > LATE ? past.shift() : [], alive = seen.filter(f => r.foes[f.id].mode !== 'dead' || rnd() < 0.5).map(f => ({ ...f, d: Math.hypot(f.x - me.x, f.z - me.z), way: Math.atan2(f.z - me.z, f.x - me.x) }));
-    const danger = f => f.d - (f.kind === 'piecer' ? 6 : 0) + Math.abs(turnTo(me.yaw, f.way)) * 2, foe = alive.sort((a, b) => danger(a) - danger(b))[0];
+    const danger = f => f.d - (f.kind === 'shearman' ? 6 : 0) + Math.abs(turnTo(me.yaw, f.way)) * 2, foe = alive.sort((a, b) => danger(a) - danger(b))[0];
     let face = null, move = null;
     if (near(goalMap, at(me.x, me.z))) { const c = downhill(level, goalMap, at(me.x, me.z)), x = (c % level.w + 0.5) * 2, z = (Math.floor(c / level.w) + 0.5) * 2; move = Math.atan2(z - me.z, x - me.x); if (Math.hypot(x - me.x, z - me.z) < 0.2) move = me.yaw; }
     if (foe) {
@@ -40,7 +40,7 @@ export function bot(r, { shake = 0.15, seed = 1 } = {}) {
       input.fire = off < Math.max(0.06, KINDS[foe.kind].r / foe.d) + shake && (best !== 0 || foe.d < 2.8);
       // Sidestep while fighting, back off from what comes close, and go on when it is far.
       if (rnd() < DT * 1.1) side = -side;
-      const near = foe.kind === 'piecer' ? 7 : 4;
+      const near = foe.kind === 'shearman' ? 7 : 4;
       move = best === 0 ? foe.way : foe.d < near ? foe.way + Math.PI - side * 0.8 : foe.way + side * (foe.d > 12 ? 1 : 1.5);
     } else if (move !== null) face = move;
     // Shots coming near are stepped away from.

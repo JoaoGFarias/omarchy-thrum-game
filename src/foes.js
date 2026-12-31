@@ -9,11 +9,11 @@ import { walk, ray, clear, downhill } from './space.js';
 export const KINDS = {
   remnant: { hp: 25, speed: 2, r: 0.42, tall: 1.85, warn: 0.5, rest: 0.45, every: 1.7, near: 5, far: 17, sore: 10, does: 'throw', damage: 12, flies: 6 },
   overlooker: { hp: 35, speed: 2, r: 0.4, tall: 2.35, warn: 0.8, rest: 0.6, every: 2.4, near: 9, far: 30, sore: 20, does: 'thread', damage: 16, holds: 0.25 },
-  piecer: { hp: 60, speed: 6, r: 0.5, tall: 1.7, warn: 0.3, rest: 0.5, every: 0.7, near: 0, far: 2.4, sore: 34, does: 'slash', damage: 18, leap: 9 },
+  shearman: { hp: 60, speed: 6, r: 0.5, tall: 1.7, warn: 0.3, rest: 0.5, every: 0.7, near: 1.8, far: 2.4, sore: 34, does: 'slash', damage: 18, leap: 9 },
 };
 // By difficulty: how much their hits hurt, how long they warn, how fast shots fly, how many may start an attack in half a second.
 export const SKILL = [{ hurt: 0.5, warn: 1.35, flies: 0.85, starts: 2 }, { hurt: 1, warn: 1, flies: 1.1, starts: 3 }, { hurt: 1.2, warn: 0.8, flies: 1.3, starts: 5 }];
-export const EYE = 1.6, SEES = 26, HEARS = 13, GRUDGE = 6, FLINCH = 0.35;
+export const EYE = 1.6, SEES = 26, HEARS = 13, GRUDGE = 6, FLINCH = 0.35, ROOM = 1.7;      // ROOM: how near to you anybody comes, in m, so that one figure never fills the view
 const TURN = Math.PI * 2;
 export const turnTo = (from, to) => { const d = (to - from) % TURN; return d > Math.PI ? d - TURN : d < -Math.PI ? d + TURN : d; };
 
@@ -132,7 +132,7 @@ export function makeRoom(r, dt) {
   const up = r.foes.filter(f => f.mode !== 'dead' && f.mode !== 'idle');
   up.forEach((f, i) => {
     for (const o of [r.me, ...up.slice(i + 1)]) {
-      const dx = f.x - o.x, dz = f.z - o.z, d = Math.hypot(dx, dz), room = f.r + o.r;
+      const dx = f.x - o.x, dz = f.z - o.z, d = Math.hypot(dx, dz), room = o === r.me ? ROOM : f.r + o.r;
       if (d >= room || d === 0 || Math.abs(f.y - o.y) > 1.5) continue;
       const k = (room - d) / d / (o === r.me ? 1 : 2); walk(r.level, r.doors, f, dx * k, dz * k, dt);
       if (o !== r.me) walk(r.level, r.doors, o, -dx * k, -dz * k, dt);

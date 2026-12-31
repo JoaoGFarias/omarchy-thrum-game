@@ -8,7 +8,7 @@ const WORDS = new Function(`${read('words.js')}\nconst OWN = Object.fromEntries(
 const forms = entry => typeof entry === 'string' ? [entry] : Object.values(entry);
 const gaps = entry => [...new Set(forms(entry).flatMap(text => text.match(/\{[^}]+\}/g) ?? []))].sort().join(' ');
 
-test('the game speaks every language the shared words do', { todo: 'the other five come with the rest of episode 1' }, () => assert.deepEqual(Object.keys(WORDS.OWN).sort(), Object.keys(WORDS.SHARED_WORDS).sort()));
+test('the game speaks every language the shared words do', () => assert.deepEqual(Object.keys(WORDS.OWN).sort(), Object.keys(WORDS.SHARED_WORDS).sort()));
 for (const [name, all] of [['the game', Object.fromEntries(Object.entries(WORDS.OWN).map(([l, keys]) => [l, Object.fromEntries(keys.map(k => [k, WORDS.WORDS[l][k]]))]))], ['every game', WORDS.SHARED_WORDS]]) {
   for (const lang of Object.keys(all)) test(`${lang} has all the words of ${name}, with the same gaps and keys`, () => {
     assert.deepEqual(Object.keys(all[lang]).sort(), Object.keys(all.en).sort());
@@ -37,4 +37,10 @@ test('every text the page asks for exists', () => {
   for (const file of files) for (const [, a, b, c, d] of read(file).matchAll(/data-say="(\w+)"|(?<![\w$])say\('(\w+)'|(?<![\w$])say\([^'()]*\? '(\w+)' : '(\w+)'|fill\([^,]+, '(\w+)'/g)) for (const key of [a, b, c, d]) if (key) asked.add(key);
   assert.ok(asked.size > 20);
   assert.deepEqual([...asked].filter(key => !WORDS.WORDS.en[key]), []);
+});
+test('every text of a level is there in every language, in its own punctuation', () => {
+  const langs = Object.keys(WORDS.SHARED_WORDS).sort(), texts = [], find = v => { if (v && typeof v === 'object') { if (typeof v.en === 'string') texts.push(v); else Object.values(v).forEach(find); } };
+  for (const file of fs.readdirSync(new URL('levels/', src))) find(JSON.parse(read(`levels/${file}`)));
+  assert.ok(texts.length > 10);
+  for (const text of texts) { assert.deepEqual(Object.keys(text).sort(), langs, text.en); assert.deepEqual([...text.zh].filter(c => /\p{Script=Han}/u.test(c) && !simplified.has(c)), [], text.zh); assert.doesNotMatch(text.zh, /[,.!?:;()]/, text.zh); }
 });

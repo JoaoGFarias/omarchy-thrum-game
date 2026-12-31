@@ -55,8 +55,8 @@ const DOLLS = {
       limb(part(), 0.52, 0.07, 0.055, black, coat), limb(part(), 0.5, 0.055, 0.045, black, coat).add(brick_(0.1, 0.07, 0.27), [0, -0.51, 0.06], { dye: black }), limb(part(), 0.52, 0.07, 0.055, black, coat), limb(part(), 0.5, 0.055, 0.045, black, coat).add(brick_(0.1, 0.07, 0.27), [0, -0.51, 0.06], { dye: black })] };
   },
   // Broad, bent forward, with cropping shears for hands.
-  piecer() {
-    const hide = DARK ? tone(PALETTE.red, PALETTE.orange, 0.3) : tone(PALETTE.red, '#3a1420', 0.3), dark = tone(hide, DARK ? NIGHT : '#1c1420', 0.6), pale = LINEN, steel = DARK ? '#dfe6f2' : '#aab2c2', part = () => new Doll();
+  shearman() {
+    const hide = DARK ? tone(PALETTE.red, DIP.orange, 0.3) : tone(PALETTE.red, '#3a1420', 0.3), dark = tone(hide, DARK ? NIGHT : '#1c1420', 0.6), pale = LINEN, steel = DARK ? '#dfe6f2' : '#aab2c2', part = () => new Doll();
     const chest = part().add(ball(0.34, 16, 12), [0, 0.3, 0.02], { size: [1.28, 1.02, 0.95], dye: hide }).add(ball(0.24), [0, 0.02, 0], { size: [1.1, 0.9, 0.9], dye: dark }).add(brick_(0.3, 0.32, 0.03), [-0.12, 0.36, 0.33], { dye: pale, turn: [-0.35, -0.25, 0.2] }).add(brick_(0.22, 0.2, 0.03), [0.2, 0.2, 0.3], { dye: tone(DIP.yellow, hide, 0.3), turn: [0, 0.4, -0.3] });
     for (let i = 0; i < 9; i++) chest.add(tube(0.014, 0.014, 0.13, 4), [Math.sin(i / 8 * 2.4 - 1.2) * 0.34, 0.55 - Math.abs(i - 4) * 0.045, 0.2], { dye: '#1a1014', turn: [0.4, 0, i % 2 ? 0.4 : -0.4] }); for (let i = 0; i < 12; i++) hang(chest, Math.sin(i * 1.7) * 0.36, 0.32 - (i % 3) * 0.1, -0.12 + Math.cos(i * 1.7) * 0.24, 0.3 + (i % 4) * 0.09, i % 3 ? hide : pale, 0.15);
     const head = part().add(ball(0.15), [0, 0.06, 0.06], { size: [1, 0.95, 1.1], dye: pale }).add(brick_(0.22, 0.018, 0.02), [0, 0.0, 0.215], { dye: '#1a1014' }); for (let i = 0; i < 6; i++) head.add(tube(0.008, 0.008, 0.07, 4), [-0.09 + i * 0.036, 0, 0.222], { dye: '#1a1014' }); for (const s of [-1, 1]) head.add(ball(0.03, 8, 6), [s * 0.065, 0.09, 0.19], { dye: '#140808', ember: 1.4 }); for (let i = 0; i < 7; i++) hang(head, (i - 3) * 0.04, 0.16, -0.04, 0.3, i % 2 ? hide : dark, -0.5);
@@ -109,7 +109,7 @@ function jointsOf(kind, f, a, x, y, z, yaw) {
 // ---- Hands and tools: x right, y up, -z forward, in metres before the eye ----------------------------------------
 let hands = null;
 function buildHands() {
-  const glove = tone(PALETTE.orange, DARK ? '#2a1a14' : '#5a4030', 0.6), sleeve = tone(PALETTE.blue, DARK ? '#10121c' : '#2c3450', 0.55), steel = DARK ? '#c9d2e0' : '#8d95a6', dark = DARK ? '#3a3d4c' : '#3c4050', wood = tone(HUES.plank, '#2a1608', 0.35), brass = BRASS, z90 = [Math.PI / 2, 0, 0];
+  const glove = tone(DIP.orange, DARK ? '#2a1a14' : '#5a4030', 0.6), sleeve = tone(PALETTE.blue, DARK ? '#10121c' : '#2c3450', 0.55), steel = DARK ? '#c9d2e0' : '#8d95a6', dark = DARK ? '#3a3d4c' : '#3c4050', wood = tone(HUES.plank, '#2a1608', 0.35), brass = BRASS, z90 = [Math.PI / 2, 0, 0];
   // A flat piece with soft edges, from its outline seen from the side: forward and up, in metres.
   const slab = (list, thick, soft = 0.004) => { const g = new THREE.ExtrudeGeometry(new THREE.Shape(list.map(([f, u]) => new THREE.Vector2(f, u))), { depth: thick - soft * 2, bevelEnabled: true, bevelSize: soft, bevelThickness: soft, bevelSegments: 2, curveSegments: 4 }); g.translate(0, 0, soft - thick / 2); g.rotateY(Math.PI / 2); return g; };
   const turnedFine = list => new THREE.LatheGeometry(list.map(([r, y]) => new THREE.Vector2(r, y)), 30), finger = (r, len) => new THREE.CapsuleGeometry(r, len, 6, 14), deep = tone(glove, '#000000', 0.35);
@@ -139,7 +139,7 @@ function buildHands() {
   };
   const own = { iLit: new THREE.Color(1, 1, 1), iWay: V3() }, skin = woven(SKINS.skin, 'hand'); skin.uniforms.uLit = { value: own.iLit }; skin.uniforms.uWay = { value: own.iWay };
   const root = new THREE.Group(); hands = { root, own, tools: {}, kick: 0, swing: 0, change: 0, now: null }; for (const [id, make] of Object.entries(kinds)) { const m = new THREE.Mesh(make().geometry(), skin); m.frustumCulled = false; m.visible = false; root.add(m); hands.tools[id] = m; }
-  hands.flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: burst(), color: new THREE.Color(tone(PALETTE.yellow, '#ffffff', 0.4)).multiplyScalar(DARK ? 2.4 : 1), transparent: true, depthWrite: false, depthTest: false, fog: false, blending: DARK ? THREE.AdditiveBlending : THREE.NormalBlending })); hands.flash.visible = false; root.add(hands.flash); camera.add(root); scene.add(camera);
+  hands.flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: burst(), color: new THREE.Color(tone(DIP.yellow, '#ffffff', 0.4)).multiplyScalar(DARK ? 2.4 : 1), transparent: true, depthWrite: false, depthTest: false, fog: false, blending: DARK ? THREE.AdditiveBlending : THREE.NormalBlending })); hands.flash.visible = false; root.add(hands.flash); camera.add(root); scene.add(camera);
 }
 function burst() { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 60); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.beginPath(); for (let i = 0; i < 14; i++) { const t = i / 14 * Math.PI * 2, r = i % 2 ? 20 : 62 - dice(i, 3) * 22; x.lineTo(64 + Math.cos(t) * r, 64 + Math.sin(t) * r); } x.fill(); return new THREE.CanvasTexture(c); }
 

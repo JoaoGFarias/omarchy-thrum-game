@@ -1,6 +1,6 @@
 // ---- Playing: input, screens, and showing what the rules say happened ------------------------------------------------
 const LEVELS = ['@json levels/clocking-on.json'], SKILLS = ['easy', 'normal', 'hard'], local = text => text[LANG] ?? text.en;
-for (const [key, value] of Object.entries({ gore: 'full', angle: 90, turn: 1, mouse: 1, help: 2, auto: false, pace: 1, marks: 'marks', music: true })) comfort[key] ??= value;
+for (const [key, value] of Object.entries({ gore: 'full', angle: 90, turn: 1, mouse: 1, help: 2, auto: false, pace: 1, marks: 'marks', music: true, keys: 'both' })) comfort[key] ??= value;
 let round = null, level = null, skill = saved.get('skill', 1), from = null, kept = null, time60 = 0, spin = 0, chart = false, triggerFree = false, chartInk = null;
 const playing_ = () => round, before = { x: 0, z: 0, yaw: 0, foes: [] }, view = { x: 0, y: 0, z: 0, yaw: 0 }, wants = { pick: 0, next: false, use: false, back: false };
 const moods = [];                  // for each foe, how it moves just now: only for show
@@ -14,7 +14,7 @@ function build() {
   buildGlow(0.38, 0.92); buildCrowd(); buildHands(); buildFx();
   SKILLS.forEach((name, n) => { const b = document.createElement('button'); b.textContent = say(name); b.onclick = () => choose(n); $('skills').append(b); }); $('skills').setAttribute('aria-label', say('pickSkill'));
   $('fresh').onclick = () => { from = 'new'; startRound(); };
-  level = readLevel(LEVELS[0]); weave(level); choose(skill); offer();
+  setKeys(); level = readLevel(LEVELS[0]); weave(level); choose(skill); offer();
 }
 function choose(n) { skill = n; if (!FIXED_SEED) saved.set('skill', n); [...$('skills').children].forEach((b, i) => { b.classList.toggle('on', i === n); b.setAttribute('aria-pressed', i === n); }); best = saved.get(bestKey(), null); $('best').textContent = best === null ? '—' : formatScore(best); }
 function offer() { const old = FIXED_SEED ? null : resume(level, saved.get('state', null)); kept = old; $('resume').hidden = $('fresh').hidden = !old; $('begin').hidden = !!old; }
@@ -33,9 +33,24 @@ function reset() {
 function remember() { const { me } = round; before.x = me.x; before.z = me.z; before.yaw = me.yaw; round.foes.forEach((f, i) => { const b = before.foes[i] ??= {}; b.x = f.x; b.y = f.y; b.z = f.z; b.yaw = f.yaw; }); }
 function store() { if (FIXED_SEED || state !== 'playing' && state !== 'paused' || !round || round.over) return; saved.set('state', keep(round)); }
 addEventListener('pagehide', store);
-// The mill does not wait, so turning to another window pauses the game.
-function turnAway() { if (state === 'playing') { show('paused'); store(); } }
-addEventListener('blur', turnAway); document.addEventListener('visibilitychange', () => { if (document.hidden) turnAway(); });
+const pausesAway = () => true;             // the mill does not wait
+document.addEventListener('visibilitychange', () => { if (document.hidden) store(); });     // a hidden page draws nothing more, and draw() is what stores
+
+// ---- Keys --------------------------------------------------------------------------------------------------------
+// Three sets, chosen in the options: for both hands, or everything within reach of one. The arrows, Space and Enter
+// always work, and so does the gamepad, whose buttons press the keys of the set.
+const KEYS = {
+  both: { up: ['w'], down: ['s'], left: [], right: [], stepLeft: ['z', 'a'], stepRight: ['x', 'd'], use: ['e'], next: ['c'], back: ['b'], chart: ['t'], info: ['i'] },
+  left: { up: ['w'], down: ['s'], left: ['a'], right: ['d'], stepLeft: ['q'], stepRight: ['e'], use: ['f'], next: ['r'], back: ['x'], chart: ['c'], info: ['z'] },
+  right: { up: ['i'], down: ['k'], left: ['j'], right: ['l'], stepLeft: ['u'], stepRight: ['o'], use: ['h'], next: ['n'], back: ['b'], chart: ['y'], info: ['g'] },
+}, ARROW = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }, PAD_FOR = { 1: 'back', 2: 'use', 3: 'next', 4: 'stepLeft', 5: 'stepRight', 6: 'chart', 10: 'info' };
+const keyFor = action => ACTIONS[action].at(-1).toUpperCase(), keysFor = (...actions) => actions.flatMap(a => KEYS[comfort.keys][a]).map(k => k.toUpperCase()).join(' ');
+function setKeys() {
+  if (!KEYS[comfort.keys]) comfort.keys = 'both';
+  for (const [action, keys] of Object.entries(KEYS[comfort.keys])) ACTIONS[action] = ARROW[action] ? [ARROW[action], ...keys] : keys; for (const [button, action] of Object.entries(PAD_FOR)) PAD[button] = ACTIONS[action][0];
+  for (const [id, text] of Object.entries({ 'key-move': `↑ ↓ ← → / ${keysFor('up', 'left', 'down', 'right')}`, 'key-step': keysFor('stepLeft', 'stepRight'), 'key-arms': `1 2 3 / ${keysFor('next')}`, 'key-use': keysFor('use'), 'key-back': keysFor('back'), 'key-chart': keysFor('chart'), 'key-info': keysFor('info') })) $(id).textContent = text;
+  drawHud.tip = null;
+}
 
 // ---- Input -------------------------------------------------------------------------------------------------------
 // The mouse is taken with a click in the picture. The browser gives it back on Esc, and that pauses the game.
@@ -72,9 +87,9 @@ function finish() {
 const placeName = () => { const a = level.areas[level.letter[cellOf(level, round.me.x, round.me.z)]]; return a?.name ? local(a.name) : local(level.name); };
 function screenInput(key) { if (key === 'n') { from = 'new'; startRound(); return true; } if (state === 'title' && ['ArrowLeft', 'ArrowRight'].includes(key)) { choose((skill + (key === 'ArrowLeft' ? 2 : 1)) % 3); return true; } return false; }
 function gameOptions(row) {
-  const pick = (name, key, list) => row(say(name), list.map(([text]) => text), list.findIndex(([, v]) => v === comfort[key]), n => { _comfortable(key, list[n][1]); if (key === 'angle') resized(); if (round) Object.assign(round.how, { help: comfort.help, auto: comfort.auto, turn: comfort.turn }); }), three = [[say('slow'), 0.7], [say('middle'), 1], [say('fast'), 1.4]], yes = [[say('on'), true], [say('off'), false]];
+  const pick = (name, key, list) => row(say(name), list.map(([text]) => text), list.findIndex(([, v]) => v === comfort[key]), n => { _comfortable(key, list[n][1]); if (key === 'angle') resized(); if (key === 'keys') setKeys(); if (round) Object.assign(round.how, { help: comfort.help, auto: comfort.auto, turn: comfort.turn }); }), three = [[say('slow'), 0.7], [say('middle'), 1], [say('fast'), 1.4]], yes = [[say('on'), true], [say('off'), false]];
   pick('optGore', 'gore', [[say('goreFull'), 'full'], [say('goreThread'), 'thread']]); pick('optAngle', 'angle', [70, 80, 90, 100, 110].map(n => [say('degrees', { n }), n])); pick('optTurn', 'turn', three); pick('optMouse', 'mouse', three);
-  pick('optHelp', 'help', [[say('none'), 0], [say('light'), 1], [say('middle'), 2], [say('strong'), 3]]); pick('optAuto', 'auto', yes); pick('optPace', 'pace', [0.6, 0.8, 1].map(n => [say('percent', { n: n * 100 }), n])); pick('optMarks', 'marks', [[say('marksOnly'), 'marks'], [say('marksWords'), 'words'], [say('off'), 'off']]); pick('optMusic', 'music', yes);
+  pick('optHelp', 'help', [[say('none'), 0], [say('light'), 1], [say('middle'), 2], [say('strong'), 3]]); pick('optAuto', 'auto', yes); pick('optPace', 'pace', [0.6, 0.8, 1].map(n => [say('percent', { n: n * 100 }), n])); pick('optMarks', 'marks', [[say('marksOnly'), 'marks'], [say('marksWords'), 'words'], [say('off'), 'off']]); pick('optMusic', 'music', yes); pick('optKeys', 'keys', [[say('keysBoth'), 'both'], [say('keysLeft'), 'left'], [say('keysRight'), 'right']]);
 }
 
 // ---- What happened, shown and heard ------------------------------------------------------------------------------
@@ -89,7 +104,7 @@ function react(e) {
   const mood = moods[e.id], f = round.foes[e.id], { me } = round;
   if (e.type === 'shot') {
     hands.kick = 1; hands.swing = e.arm === 'hook' ? 1 : 0; hear(`shot ${e.arm}`); if (e.arm === 'hook') { for (const end of e.ends) if (end.what === 'foe') hear('strike'); else { hear('clang'); spray(end.x, end.y, end.z, [end.n[0] * 2, 1, end.n[2] * 2], 8, { color: BRASS, size: 0.03, life: 0.35 }); } return; }
-    const rag = e.arm === 'rag-gun'; camera.localToWorld(_muzzle.set(rag ? 0.13 : 0.15, -0.13, rag ? -0.75 : -0.72)); hands.flash.visible = true; hands.flash.userData.left = rag ? 0.075 : 0.045; hands.flash.material.rotation = Math.random() * 6; flare(_muzzle.x, _muzzle.y, _muzzle.z, tone(PALETTE.yellow, PALETTE.orange, 0.4), rag ? (DARK ? 9 : 2) : DARK ? 4.5 : 1.1, rag ? 13 : 8, rag ? 0.12 : 0.07);
+    const rag = e.arm === 'rag-gun'; camera.localToWorld(_muzzle.set(rag ? 0.13 : 0.15, -0.13, rag ? -0.75 : -0.72)); hands.flash.visible = true; hands.flash.userData.left = rag ? 0.075 : 0.045; hands.flash.material.rotation = Math.random() * 6; flare(_muzzle.x, _muzzle.y, _muzzle.z, tone(DIP.yellow, DIP.orange, 0.4), rag ? (DARK ? 9 : 2) : DARK ? 4.5 : 1.1, rag ? 13 : 8, rag ? 0.12 : 0.07);
     for (const end of e.ends) { trail(_muzzle, _aimAt.set(end.x, end.y, end.z), rag ? 0.02 : 0.011, rag ? 0.09 : 0.06); if (!end.n || !end.what) continue; const d = [end.x - me.x, end.y - me.y - EYE, end.z - me.z], len = Math.hypot(...d); if (!rag) pin(end.x, end.y, end.z, d.map(v => v / len)); spray(end.x, end.y, end.z, end.n.map(v => v * 2.2), rag ? 3 : 5, { color: rag ? [DIP.red, DIP.cyan, DIP.yellow][Math.floor(Math.random() * 3)] : tone(PALETTE.foreground, '#ffffff', 0.3), size: rag ? 0.05 : 0.026, life: 0.4, spread: 1.6 }); if (!rag) hear('stick', end); }
     if (rag) spray(_muzzle.x, _muzzle.y, _muzzle.z, [Math.cos(me.yaw) * 7, 0.6, Math.sin(me.yaw) * 7], 14, { color: tone(PALETTE.foreground, NIGHT, 0.4), size: 0.09, life: 0.4, heavy: 1, spread: 2.4 });
   } else if (e.type === 'hit' || e.type === 'kill') {
@@ -104,13 +119,13 @@ function react(e) {
   else if (e.type === 'throw') { mood.act = 1; hear('throw', e); mark('throw', e, 0.6, 'heardThrow'); }
   else if (e.type === 'leap') { mood.act = 1; hear('leap', e); mark('warn', e, 0.3, 'heardLeap'); }
   else if (e.type === 'thread') { mood.act = 1; hear('thread', e); mark('throw', e, 0.4, 'heardThread'); trail(V3(...e.from), V3(...e.to), 0.035, 0.18); spray(...e.to, [0, 1, 0], 6, { color: PALETTE.red, size: 0.03, life: 0.3 }); }
-  else if (e.type === 'stick') { hear('stick', e); spray(e.x, e.y, e.z, e.n.map(v => v * 2), 5, { color: PALETTE.orange, size: 0.03, life: 0.3, spread: 1.5 }); }
+  else if (e.type === 'stick') { hear('stick', e); spray(e.x, e.y, e.z, e.n.map(v => v * 2), 5, { color: DIP.orange, size: 0.03, life: 0.3, spread: 1.5 }); }
   else if (e.type === 'hurt') { hear('hurt'); hud.hurt = 1; hud.from = { x: e.x, z: e.z }; hud.arrow = 1; if (gory()) spray(me.x + Math.cos(me.yaw) * 0.5, me.y + EYE - 0.35, me.z + Math.sin(me.yaw) * 0.5, [0, 1, 0], 10, { size: 0.03, spread: 2 }); }
   else if (e.type === 'lost') hear('lost');
   else if (e.type === 'door') { hear('door', e); mark('door', e, 1, e.secret ? null : 'heardDoor'); }
   else if (e.type === 'locked') { hear('locked', e); const text = e.kind === 'shut' ? say('stuck') : say('needs', { what: cardName(e.kind) }); herald(text, 2.6); urge(text); }
   else if (e.type === 'take') {
-    hear(e.sort === 'item' ? 'item' : e.sort); const o = mill.goods.find(g => round.goods[g.id].gone && g.holder.visible); for (const g of mill.goods) if (round.goods[g.id].gone) g.holder.visible = false; if (o) spray(e.x, e.y + 0.5, e.z, [0, 2, 0], 8, { color: e.sort === 'card' ? DIP[CARD_HUE[e.what]] : PALETTE.yellow, size: 0.04, heavy: 3, life: 0.5, spread: 1.4 });
+    hear(e.sort === 'item' ? 'item' : e.sort); const o = mill.goods.find(g => round.goods[g.id].gone && g.holder.visible); for (const g of mill.goods) if (round.goods[g.id].gone) g.holder.visible = false; if (o) spray(e.x, e.y + 0.5, e.z, [0, 2, 0], 8, { color: e.sort === 'card' ? DIP[CARD_HUE[e.what]] : DIP.yellow, size: 0.04, heavy: 3, life: 0.5, spread: 1.4 });
     const text = e.sort === 'card' ? cardName(e.what) : e.sort === 'weapon' ? say('gotTool', { what: say(e.what), n: armOf(e.what) + 1 }) : say('gotAmount', { what: say(e.what), n: GIVES[e.what] }); herald(text, e.sort === 'item' ? 1.2 : 2.6); tell(text); hud.gain = 1;
     if (e.sort === 'card') { drawCards(); if (!FIXED_SEED) { kept = keep(round); saved.set('state', kept); } }
   } else if (e.type === 'empty') { hear('empty'); const text = say('noAmmo', { what: say(e.what) }); herald(text); urge(text); }
@@ -150,11 +165,11 @@ function drawCrowd(dt, k) {
   for (const c of Object.values(crowd)) c.n = 0; let blobs = 0, threads = 0;
   round.foes.forEach((f, i) => {
     const a = moods[i], b = before.foes[i], c = crowd[f.kind], n = c.n++, x = mix_(b.x, f.x, k), z = mix_(b.z, f.z, k), y = mix_(b.y, f.y, k), yaw = b.yaw + turnTo(b.yaw, f.yaw) * k, dead = f.mode === 'dead', speed = Math.hypot(f.x - b.x, f.z - b.z) / DT;
-    a.age += dt; a.pace = damp_(a.pace, dead ? 0 : Math.min(1, speed / (KINDS[f.kind].speed * 0.7)), 10, dt); a.stride += dt * Math.min(speed, 7) * (f.kind === 'piecer' ? 2.1 : 3.1); a.act = Math.max(0, a.act - dt * 3.4); a.jolt = damp_(a.jolt, 0, 8, dt); a.flash = Math.max(0, a.flash - dt * 9); a.warn = f.mode === 'warn' ? damp_(a.warn, 1, 22, dt) : damp_(a.warn, 0, 16, dt); if (dead && a.down < 1) a.down = Math.min(1, a.down + dt * 2.1); if (a.pool && (a.pool -= dt) <= 0) { a.pool = 0; stain(f.x - Math.cos(f.yaw) * 0.7, level.floor[cellOf(level, f.x, f.z)], f.z - Math.sin(f.yaw) * 0.7, V3(0, 1, 0), 2.1 + Math.random() * 0.6, { slow: 2.5 }); }
+    a.age += dt; a.pace = damp_(a.pace, dead ? 0 : Math.min(1, speed / (KINDS[f.kind].speed * 0.7)), 10, dt); a.stride += dt * Math.min(speed, 7) * (f.kind === 'shearman' ? 2.1 : 3.1); a.act = Math.max(0, a.act - dt * 3.4); a.jolt = damp_(a.jolt, 0, 8, dt); a.flash = Math.max(0, a.flash - dt * 9); a.warn = f.mode === 'warn' ? damp_(a.warn, 1, 22, dt) : damp_(a.warn, 0, 16, dt); if (dead && a.down < 1) a.down = Math.min(1, a.down + dt * 2.1); if (a.pool && (a.pool -= dt) <= 0) { a.pool = 0; stain(f.x - Math.cos(f.yaw) * 0.7, level.floor[cellOf(level, f.x, f.z)], f.z - Math.sin(f.yaw) * 0.7, V3(0, 1, 0), 2.1 + Math.random() * 0.6, { slow: 2.5 }); }
     if (!a.lit || (--a.look < 0 && !dead)) { lightAt(level, round.doors, f.x, f.y + 1.2, f.z, null, _bright); a.lit = { color: _bright.color.clone(), way: _bright.way.clone() }; a.look = 9; a.shown ??= a.lit.color.clone(); } a.shown.lerp(a.lit.color, 0.15);
     const joints = fx.wrecks.get(f.id)?.map((p, j) => _m[j].compose(p.at, p.turn, _one)) ?? jointsOf(f.kind, f, a, x, y, z, yaw); for (let j = 0; j < 11; j++) c.meshes[j].setMatrixAt(n, joints[j]);
     const worn = 0.72 + dice(f.id, 9) * 0.4, warm = (dice(f.id, 10) - 0.5) * 0.16; c.lit.setXYZ(n, Math.max(a.shown.r, 0.16) * (worn + warm), Math.max(a.shown.g, 0.16) * worn, Math.max(a.shown.b, 0.16) * (worn - warm)); c.way.setXYZ(n, a.lit.way.x, a.lit.way.y, a.lit.way.z); c.state.setXYZ(n, a.flash * (calm() ? 0.5 : 1), f.mode === 'warn' ? 0.35 + 0.65 * (1 - f.left / f.whole) : dead ? -0.12 : 0.1, f.kind === 'remnant' ? f.id % 3 : 0);
-    if (blobs < 80 && !fx.wrecks.has(f.id)) { const size = (f.kind === 'piecer' ? 2 : 1.5) * (1 + a.down * 0.5); _o.position.set(x - Math.cos(yaw) * a.down * 0.8, level.floor[cellOf(level, x, z)] + 0.02, z - Math.sin(yaw) * a.down * 0.8); _o.rotation.set(0, -yaw, 0); _o.scale.set(size * (1 + a.down * 0.6), 1, size); _o.updateMatrix(); fx.blobs.setMatrixAt(blobs++, _o.matrix); }
+    if (blobs < 80 && !fx.wrecks.has(f.id)) { const size = (f.kind === 'shearman' ? 2 : 1.5) * (1 + a.down * 0.5); _o.position.set(x - Math.cos(yaw) * a.down * 0.8, level.floor[cellOf(level, x, z)] + 0.02, z - Math.sin(yaw) * a.down * 0.8); _o.rotation.set(0, -yaw, 0); _o.scale.set(size * (1 + a.down * 0.6), 1, size); _o.updateMatrix(); fx.blobs.setMatrixAt(blobs++, _o.matrix); }
     if (f.mode === 'warn' && f.aim && threads < 8) { const t = fx.threads[threads++], last = f.left < 0.25; _way.set(x, y + KINDS.overlooker.tall * 0.9, z); stretch(t, _way, _aimAt.set(...f.aim), last ? 0.022 : 0.008); t.material.opacity = last ? 1 : 0.65; }
   });
   for (; threads < 8; threads++) fx.threads[threads].visible = false;
@@ -177,7 +192,7 @@ function drawHud(dt) {
   const { me } = round, arm = ARMS[me.arm]; put_('hp', String(me.hp)); put_('pad', String(me.pad)); $('plate-hp').style.setProperty('--full', `${me.hp}%`); $('plate-pad').style.setProperty('--full', `${me.pad}%`); $('plate-hp').classList.toggle('low', me.hp <= 30); $('plate-pad').hidden = !me.pad; put_('ammo', arm.uses ? String(me.ammo[arm.uses]) : '∞'); put_('ammo-name', say(arm.uses ?? arm.id)); $('plate-ammo').classList.toggle('low', !!arm.uses && me.ammo[arm.uses] < (arm.id === 'rag-gun' ? 3 : 12));
   put_('place', placeName()); put_('cut', say('of', { n: round.tally.kills, all: round.foes.length }));
   const tools = `${me.arms} ${me.arm}`; if (tools !== toolsShown) { toolsShown = tools; $('tools').replaceChildren(...me.arms.map(n => { const el = document.createElement('span'), b = document.createElement('b'); el.className = `tool${n === me.arm ? ' on' : ''}`; b.textContent = n + 1; el.append(b, ` ${say(ARMS[n].id)}`); return el; })); }
-  const door = state === 'playing' ? doorAhead(round) : -1, tip = door >= 0 && !(level.doors[door].secret) ? 'opens' : ''; if (drawHud.tip !== tip) { drawHud.tip = tip; if (tip) fill($('tip'), tip); else $('tip').textContent = ''; }
+  const door = state === 'playing' ? doorAhead(round) : -1, tip = door >= 0 && !(level.doors[door].secret) ? 'opens' : ''; if (drawHud.tip !== tip) { drawHud.tip = tip; if (tip) fill($('tip'), 'opens', { key: `{${keyFor('use')}}` }); else $('tip').textContent = ''; }
   if (state === 'playing') { says.left -= dt; if (says.left <= 0) { const next = says.queue.shift(); put_('says', next ?? ''); says.left = next ? 2.2 + next.length * 0.055 : 0; } }
   const x = clock_, w = innerWidth, h = innerHeight; x.clearRect(0, 0, w, h); if (state !== 'playing' && state !== 'paused') return; if (chart) { drawChart(x, w, h); return; }
   hud.hit = Math.max(0, hud.hit - dt * 5); hud.hurt = Math.max(0, hud.hurt - dt * 2.2); hud.arrow = Math.max(0, hud.arrow - dt * 1.1);
@@ -192,7 +207,7 @@ function drawHud(dt) {
 // The shape says what it was: a filled wedge for an attack about to come, an open eye for one that woke, strokes for
 // something flying, a gate for a door, a cross for one that fell.
 function drawMark(x, m, px, py, a, s, k) {
-  if (k <= 0) return; const ink = { warn: PALETTE.red, wake: PALETTE.yellow, throw: PALETTE.orange, door: PALETTE.blue, fall: PALETTE.foreground }[m.sort]; x.save(); x.translate(px, py); x.rotate(a); x.globalAlpha = k;
+  if (k <= 0) return; const ink = { warn: PALETTE.red, wake: DIP.yellow, throw: DIP.orange, door: PALETTE.blue, fall: PALETTE.foreground }[m.sort]; x.save(); x.translate(px, py); x.rotate(a); x.globalAlpha = k;
   for (const [style, wide] of [[DARK ? '#000000' : '#ffffff', 7], [ink, 3]]) {
     x.strokeStyle = x.fillStyle = style; x.lineWidth = wide; x.lineJoin = 'round'; x.beginPath();
     if (m.sort === 'warn') { x.moveTo(0, -s); x.lineTo(s * 0.85, s * 0.6); x.lineTo(-s * 0.85, s * 0.6); x.closePath(); x.fill(); x.stroke(); } else if (m.sort === 'wake') { x.ellipse(0, 0, s * 0.95, s * 0.5, 0, 0, 7); x.stroke(); x.beginPath(); x.arc(0, 0, s * 0.2, 0, 7); x.fill(); } else if (m.sort === 'throw') { for (const i of [-0.5, 0, 0.5]) { x.moveTo(i * s, -s * 0.6); x.lineTo(i * s, s * (i ? 0.3 : 0.7)); } x.stroke(); } else if (m.sort === 'door') { x.rect(-s * 0.55, -s * 0.7, s * 1.1, s * 1.4); x.moveTo(0, -s * 0.7); x.lineTo(0, s * 0.7); x.stroke(); } else { x.moveTo(-s * 0.4, -s * 0.4); x.lineTo(s * 0.4, s * 0.4); x.moveTo(s * 0.4, -s * 0.4); x.lineTo(-s * 0.4, s * 0.4); x.stroke(); }
@@ -210,5 +225,5 @@ function drawChart(x, w, h) {
   }
   for (const g of round.goods) if (!g.gone && seen(cellOf(level, g.x, g.z))) { const card = g.sort === 'card'; x.fillStyle = card ? DIP[CARD_HUE[g.what]] : ink; x.beginPath(); x.arc(ox + g.x / 2 * size, oy + g.z / 2 * size, size * (card ? 0.42 : 0.15), 0, 7); x.fill(); }
   x.save(); x.translate(ox + round.me.x / 2 * size, oy + round.me.z / 2 * size); x.rotate(round.me.yaw); x.fillStyle = PALETTE.red; x.strokeStyle = ink; x.beginPath(); x.moveTo(size * 0.85, 0); x.lineTo(-size * 0.55, size * 0.55); x.lineTo(-size * 0.25, 0); x.lineTo(-size * 0.55, -size * 0.55); x.closePath(); x.fill(); x.stroke(); x.restore();
-  x.fillStyle = ink; x.textAlign = 'center'; x.font = `26px ${FACE}`; x.fillText(local(level.name), w / 2, 46); x.font = `16px ${FACE}`; x.fillText(spoken('chartSays', { n: level.zones.filter((z, i) => z.secret && !round.seen[i]).length }).replace('T ', 'T '), w / 2, oy + size * level.h + 24);
+  x.fillStyle = ink; x.textAlign = 'center'; x.font = `26px ${FACE}`; x.fillText(local(level.name), w / 2, 46); x.font = `16px ${FACE}`; x.fillText(spoken('chartSays', { key: keyFor('chart'), n: level.zones.filter((z, i) => z.secret && !round.seen[i]).length }), w / 2, oy + size * level.h + 24);
 }

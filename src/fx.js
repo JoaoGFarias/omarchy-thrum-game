@@ -25,11 +25,11 @@ function buildFx() {
   fx.stains.mesh.frustumCulled = false; for (let i = 0; i < STAINS; i++) { fx.stains.mesh.setMatrixAt(i, _hidden); fx.stains.mesh.setColorAt(i, _c); } fx.stains.mesh.renderOrder = 1; scene.add(fx.stains.mesh);
   // Pins in flight: a bright sheaf with a glow, so that they are seen against any wall.
   const sheaf = new Doll(); for (let i = 0; i < 7; i++) sheaf.add(new THREE.ConeGeometry(0.022, 0.62, 5), [i ? Math.cos(i * 0.9) * 0.05 : 0, i ? Math.sin(i * 0.9) * 0.05 : 0, 0.1], { turn: [Math.PI / 2, 0, 0] });
-  fx.darts = new THREE.InstancedMesh(sheaf.geometry(), glowing(tone(PALETTE.orange, DARK ? '#ffffff' : '#000000', DARK ? 0.45 : 0.1), DARK ? 1.9 : 1), 40); fx.darts.frustumCulled = false; fx.darts.count = 0; scene.add(fx.darts);
+  fx.darts = new THREE.InstancedMesh(sheaf.geometry(), glowing(tone(DIP.orange, DARK ? '#ffffff' : '#000000', DARK ? 0.45 : 0.1), DARK ? 1.9 : 1), 40); fx.darts.frustumCulled = false; fx.darts.count = 0; scene.add(fx.darts);
   fx.dartGlow = Array.from({ length: 24 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(), color: new THREE.Color(PALETTE.red).multiplyScalar(DARK ? 1.3 : 1), transparent: true, opacity: DARK ? 0.75 : 0.6, depthWrite: false, fog: false, blending: DARK ? THREE.AdditiveBlending : THREE.NormalBlending })); s.scale.setScalar(0.85); s.visible = false; scene.add(s); return s; });
   const tack = new THREE.ConeGeometry(0.016, 0.1, 5); tack.rotateX(-Math.PI / 2); fx.tacks = { mesh: new THREE.InstancedMesh(tack, new THREE.MeshBasicMaterial({ color: DARK ? '#c9d2e0' : '#5a6070' }), 120), next: 0 }; fx.tacks.mesh.frustumCulled = false; for (let i = 0; i < 120; i++) fx.tacks.mesh.setMatrixAt(i, _hidden); scene.add(fx.tacks.mesh);
   const beam = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true); beam.rotateX(Math.PI / 2); beam.translate(0, 0, 0.5);
-  fx.trails = Array.from({ length: 10 }, () => { const t = new THREE.Mesh(beam, new THREE.MeshBasicMaterial({ color: new THREE.Color(tone(PALETTE.yellow, '#ffffff', 0.5)).multiplyScalar(DARK ? 1.6 : 1), transparent: true, depthWrite: false })); t.visible = false; t.userData.left = 0; scene.add(t); return t; });
+  fx.trails = Array.from({ length: 10 }, () => { const t = new THREE.Mesh(beam, new THREE.MeshBasicMaterial({ color: new THREE.Color(tone(DIP.yellow, '#ffffff', 0.5)).multiplyScalar(DARK ? 1.6 : 1), transparent: true, depthWrite: false })); t.visible = false; t.userData.left = 0; scene.add(t); return t; });
   fx.threads = Array.from({ length: 8 }, () => { const t = new THREE.Mesh(beam, new THREE.MeshBasicMaterial({ color: new THREE.Color(PALETTE.red).multiplyScalar(DARK ? 1.8 : 1), transparent: true, depthWrite: false, fog: false })); t.visible = false; scene.add(t); return t; });
   fx.pulled = [];
   fx.blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: softDot(), color: DARK ? '#000000' : tone(PALETTE.foreground, '#000000', 0.2), transparent: true, opacity: DARK ? 0.75 : 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 80); fx.blobs.frustumCulled = false; scene.add(fx.blobs);
@@ -47,7 +47,7 @@ function splat() {
 const FRESH = tone(PALETTE.red, '#b00018', 0.6), loose = () => Math.random() - 0.5;
 // n drops from a point, thrown along (dx, dy, dz) and spread.
 function spray(x, y, z, [dx, dy, dz], n, { color = null, size = 0.055, spread = 3, life = 0.9, heavy = 13, wet = true } = {}) {
-  const d = fx.drops, hues = gory() ? [BLOOD, GORE, FRESH] : [PALETTE.yellow, LINEN, PALETTE.cyan]; if (calm()) n = Math.ceil(n / 2);
+  const d = fx.drops, hues = gory() ? [BLOOD, GORE, FRESH] : [DIP.yellow, LINEN, PALETTE.cyan]; if (calm()) n = Math.ceil(n / 2);
   for (let k = 0; k < n; k++) { const i = d.next = (d.next + 1) % DROPS, j = i * 3, far = Math.random(); d.at[j] = x; d.at[j + 1] = y; d.at[j + 2] = z; d.v[j] = dx * (0.3 + far) + loose() * spread; d.v[j + 1] = dy * (0.3 + far) + loose() * spread + 1; d.v[j + 2] = dz * (0.3 + far) + loose() * spread; d.life[i] = life * (0.6 + Math.random() * 0.8); d.size[i] = size * (heavy <= 1 ? 1 : 0.65) * (0.4 + Math.random() ** 2 * 1.3); d.heavy[i] = heavy; d.soft[i] = heavy <= 1 ? 1 : 0; d.wet[i] = wet && color === null ? 1 : 0; _c.set(color ?? hues[k % 3]); _c.toArray(d.color, j); }
 }
 function stain(x, y, z, n, size, { slow = 0, color = null } = {}) {
