@@ -13,6 +13,7 @@
     "mutation": "bash scripts/mutation.sh",
     "browser": "bash scripts/browser.sh"
   },
+  "mutationParts": 4,
   "mutation": {
     "src/level.js": ["test/level.test.js"],
     "src/space.js": ["test/space.test.js", "test/recorded.test.js"],
