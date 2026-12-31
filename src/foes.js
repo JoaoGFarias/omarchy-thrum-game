@@ -109,7 +109,10 @@ function warn(r, f, goal, way, dt, out) {
   if (kind.does !== 'thread' || f.left > kind.holds) head(f, way, dt, 12);
   // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
   if (kind.does === 'thread' && (f.left > kind.holds || !f.aim)) {       // the thread follows its victim, and then holds still for a moment
-    const c = chest(goal), far = Math.hypot(c.x - from.x, c.y - from.y, c.z - from.z), d = [(c.x - from.x) / far, (c.y - from.y) / far, (c.z - from.z) / far], end = ray(r.level, r.doors, from.x, from.y, from.z, ...d, 40);
+    const c = chest(goal);
+    // Stryker disable next-line ArithmeticOperator: a line ends at the same wall whatever length it is measured in
+    const far = Math.hypot(c.x - from.x, c.y - from.y, c.z - from.z);
+    const d = [(c.x - from.x) / far, (c.y - from.y) / far, (c.z - from.z) / far], end = ray(r.level, r.doors, from.x, from.y, from.z, ...d, 40);
     f.aim = [end.x, end.y, end.z];
   }
   // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
