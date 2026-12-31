@@ -23,6 +23,22 @@ test('lint goes up in a flash, lights the lint beside it, and burns who stands c
   const wall = room([[2, 1, '@'], [4, 1, 'L'], [6, 1, 'L']], {}, ['##########', '#aaaa#aaX#', '#aaaaaaaa#', '##########']); wall.foes[1].x = 12.4; wall.foes[0].x = 9.6; hurtFoe(wall, wall.foes[0], 9, null, [0, 0], []); assert.notEqual(wall.foes[1].mode, 'dead');
 });
 test('lint set off by a figure counts for nobody', () => { const r = room([[1, 3, '@'], [8, 3, 'L'], [9, 3, 'L'], [12, 3, 'r']]); hurtFoe(r, r.foes[0], 9, r.foes[2], [0, 0], []); assert.equal(r.foes[1].mode, 'dead'); assert.equal(r.tally.kills, 0); });
+test('a flash reaches 2.6 m and the width of who stands there, on the same floor, and throws them outwards', () => {
+  const lit = (dx, dz, from = 0, to = 0) => { const r = room([[1, 1, '@'], [7, 4, 'L'], [9, 4, 'c']]), [f, o] = r.foes, out = []; Object.assign(o, { x: f.x + dx, z: f.z + dz, y: to }); f.y = from; hurtFoe(r, f, 9, null, [0, 0], out); return { out, hit: out.find(e => e.type === 'hit') }; };
+  const { out, hit } = lit(1.2, 0.9); assert.equal(out.find(e => e.type === 'flare').far, KINDS.lint.burns.far); near(hit.push[0], 2.4, 1e-9); near(hit.push[1], 1.8, 1e-9);
+  assert.ok(lit(2.6 + KINDS.carder.r - 0.05, 0).hit); assert.ok(!lit(2.6 + KINDS.carder.r + 0.05, 0).hit); assert.ok(lit(1, 0, 1, 1).hit, 'both a metre up'); assert.ok(!lit(1, 0, 0, 1.6).hit); assert.ok(!lit(1, 0, 1.6, 0).hit);
+  const me = (up, lint) => { const r = room([[4, 3, '@'], [8, 3, 'L']]), out = []; r.me.y = up; Object.assign(r.foes[0], { x: r.me.x + 1, y: lint }); hurtFoe(r, r.foes[0], 9, null, [0, 0], out); return types(out).includes('hurt'); }; assert.ok(me(1, 1)); assert.ok(!me(1.6, 0)); assert.ok(!me(0, 1.6));
+});
+test('a bolt that strikes you stops there', () => {
+  const r = room([[1, 3, '@'], [7, 3, 'b']]), [f] = r.foes; r.me.x = 12; f.x = 20; Object.assign(f, { mode: 'hunt', sees: true, cool: 0, yaw: Math.PI });
+  for (let i = 0; i < 300; i++) if (types(play(r)).includes('hurt')) { assert.equal(f.mode, 'rest'); return; } assert.fail('never struck');
+});
+test('wires fan out evenly whichever way they are thrown', () => {
+  const r = room([[2, 1, '@'], [8, 6, 'c']]), [f] = r.foes, way = Math.atan2(r.me.z - f.z, r.me.x - f.x); Object.assign(f, { mode: 'hunt', sees: true, cool: 0, yaw: way }); for (let i = 0; i < 200 && !r.shots.length; i++) play(r);
+  assert.equal(r.shots.length, 5); const middle = Math.atan2(r.shots[2].vz, r.shots[2].vx), speed = Math.hypot(r.shots[2].vx, r.shots[2].vz); near(middle, way, 0.1);
+  r.shots.forEach((s, i) => { const at = middle + KINDS.carder.fan[i]; near(s.vx, Math.cos(at) * speed, 1e-9); near(s.vz, Math.sin(at) * speed, 1e-9); });
+});
+test('a card that is picked up is kept', () => { const r = room([[1, 3, '@'], [2, 3, 'k']], { things: { k: { card: 'comb' } } }); r.me.x = r.goods[0].x; r.me.z = r.goods[0].z; play(r); assert.deepEqual(r.me.cards, ['comb']); });
 test('a dummy stands still until you are close', () => {
   const at = x => { const r = room([[1, 3, '@'], [x, 3, 'd']]), out = play(r, {}, 40); return types(out).includes('wake'); }; assert.ok(!at(5)); assert.ok(at(3));
 });
@@ -73,4 +89,6 @@ test('a door that opens when somebody falls can be opened once you can reach the
 test('levels may say these things, and mistakes in them are found', () => {
   const plan = ['#########', '#aappqqX#', '#########'], wrong = (events, areas = {}) => faults(data(plan, put(dots(plan), [[1, 1, '@']]), { areas: { ...POOL.areas, ...areas }, events }), kinds).map(f => f.what);
   assert.deepEqual(wrong([{ when: { half: 'foreman' }, then: [{ drain: 'p' }] }, { when: { dead: 'lint' }, then: [{ drain: 'p' }] }]), []); assert.deepEqual(wrong([{ when: { dead: 'nobody' }, then: [{ drain: 'q' }] }, { when: { half: 'nobody' }, then: [{ drain: 'Z' }] }]), ['events.0.when', 'events.0.then.drain', 'events.1.when', 'events.1.then.drain']); assert.deepEqual(wrong([], { p: { floor: 0, ceiling: 4, harm: 0 } }), ['p.harm']);
+  assert.deepEqual(wrong([{ when: { dead: 'lint' }, then: [{ drain: '#' }] }]), ['events.0.then.drain']);
+  assert.ok(wrong([{ when: { dead: 'lint' }, then: [{ drain: 'u' }] }], { u: { floor: 0, ceiling: 4, light: 0.5, harm: 20 } }).includes('events.0.then.drain'), 'dye that is nowhere in the level');
 });

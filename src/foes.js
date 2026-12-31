@@ -50,7 +50,9 @@ export function hurtFoe(r, f, damage, by, push, out) {
 // Lint goes up in a flash, and lights the lint next to it.
 function burst_(r, f, by, out) {
   const { far, near, damage } = KINDS[f.kind].burns, from = eyes(f); told(out, 'flare', f, { far });
+  // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
   for (const o of r.foes) if (o.mode !== 'dead' && Math.hypot(o.x - f.x, o.z - f.z) < far + o.r && Math.abs(o.y - f.y) < 1.5 && clear(r.level, r.doors, from, eyes(o))) { const way = Math.atan2(o.z - f.z, o.x - f.x); hurtFoe(r, o, damage, by, [Math.cos(way) * 3, Math.sin(way) * 3], out); }
+  // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
   if (Math.hypot(r.me.x - f.x, r.me.z - f.z) < near && Math.abs(r.me.y - f.y) < 1.5) hurtMe(r, KINDS[f.kind].damage, f, f.kind, out);
 }
 
