@@ -8,7 +8,23 @@ import { ray, clear } from './space.js';
 export const ARMS = [
   { id: 'hook', damage: 35, rate: 2.2, reach: 2.7, arc: 0.7, push: 3.5, quiet: true },
   { id: 'tack-gun', uses: 'tacks', damage: 12, rate: 4, push: 1 },
-  { id: 'rag-gun', uses: 'rags', damage: 9, rate: 1.1, push: 1.5, spread: [[-0.13, 0.02], [-0.09, -0.03], [-0.05, 0.04], [-0.015, -0.01], [0.015, 0.03], [0.05, -0.04], [0.09, 0.01], [0.13, -0.02]] },
+  {
+    id: 'rag-gun',
+    uses: 'rags',
+    damage: 9,
+    rate: 1.1,
+    push: 1.5,
+    spread: [
+      [-0.13, 0.02],
+      [-0.09, -0.03],
+      [-0.05, 0.04],
+      [-0.015, -0.01],
+      [0.015, 0.03],
+      [0.05, -0.04],
+      [0.09, 0.01],
+      [0.13, -0.02],
+    ],
+  },
   { id: 'bobbin-gun', uses: 'bobbins', damage: 11, rate: 9, push: 0.7 },
   { id: 'shuttle', uses: 'shuttles', damage: 55, rate: 1.1, push: 2, through: true },
   { id: 'steam-lance', uses: 'steam', damage: 14, rate: 12, reach: 5.6, arc: 0.3, push: 0.9 },
@@ -16,65 +32,126 @@ export const ARMS = [
 // Stryker restore all
 export const armOf = id => ARMS.findIndex(a => a.id === id);
 // Stryker disable all: numbers to tune by playing; the bot, not a unit test, says whether they are good
-export const START = { tacks: 50, rags: 0, bobbins: 0, shuttles: 0, steam: 0 }, HOLDS = { tacks: 200, rags: 40, bobbins: 240, shuttles: 12, steam: 160 }, GIVES = { tacks: 20, rags: 6, bobbins: 40, shuttles: 3, steam: 50, liniment: 15, 'liniment-large': 40, padding: 40 };
+export const START = { tacks: 50, rags: 0, bobbins: 0, shuttles: 0, steam: 0 };
+export const HOLDS = { tacks: 200, rags: 40, bobbins: 240, shuttles: 12, steam: 160 };
+export const GIVES = { tacks: 20, rags: 6, bobbins: 40, shuttles: 3, steam: 50, liniment: 15, 'liniment-large': 40, padding: 40 };
 // How far beside a foe the aim may be and still count, in radians, by the strength of the help.
-export const HELP = [0, 0.035, 0.075, 0.13], SHOT = 60;
+export const HELP = [0, 0.035, 0.075, 0.13];
+export const SHOT = 60;
 // Stryker restore all
 
 // The foe nearest to the middle of the view that can be seen and is close enough to it, or null.
 export function onTarget(r, extra = HELP[r.how.help]) {
-  const { me } = r, from = { x: me.x, y: me.y + EYE, z: me.z }; let best = null, least = Infinity;
+  const { me } = r;
+  const from = { x: me.x, y: me.y + EYE, z: me.z };
+  let best = null;
+  let least = Infinity;
   for (const f of r.foes) {
     if (f.mode === 'dead') continue;
-    const d = Math.hypot(f.x - me.x, f.z - me.z), off = Math.abs(turnTo(me.yaw, Math.atan2(f.z - me.z, f.x - me.x))), room = Math.atan2(f.r, d) + extra;
-    // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
+    const d = Math.hypot(f.x - me.x, f.z - me.z);
+    const off = Math.abs(turnTo(me.yaw, Math.atan2(f.z - me.z, f.x - me.x)));
+    const room = Math.atan2(f.r, d) + extra;
+    // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
     if (d > SHOT || off > room || off >= least || !clear(r.level, r.doors, from, chest(f))) continue;
-    best = f; least = off;
+    // Stryker restore EqualityOperator
+    best = f;
+    least = off;
   }
   return best;
 }
 
 // Fires the weapon in hand, if it is ready and has something to fire.
 export function fire(r, out) {
-  const { me } = r, arm = ARMS[me.arm];
+  const { me } = r;
+  const arm = ARMS[me.arm];
   if (me.cool > 0) return;
-  if (arm.uses && !me.ammo[arm.uses]) { if (!me.dry) out.push({ type: 'empty', x: me.x, y: me.y, z: me.z, what: arm.uses }); me.dry = true; return; }
-  me.cool += 1 / arm.rate; me.dry = false; if (arm.uses) me.ammo[arm.uses]--; if (!arm.quiet) r.noise = true;
+  if (arm.uses && !me.ammo[arm.uses]) {
+    if (!me.dry) out.push({ type: 'empty', x: me.x, y: me.y, z: me.z, what: arm.uses });
+    me.dry = true;
+    return;
+  }
+  me.cool += 1 / arm.rate;
+  me.dry = false;
+  if (arm.uses) me.ammo[arm.uses]--;
+  if (!arm.quiet) r.noise = true;
   r.tally.shots++;
-  const before = r.tally.hits, shot = { type: 'shot', arm: arm.id, x: me.x, y: me.y, z: me.z, ends: [] }; out.push(shot);
+  const before = r.tally.hits;
+  const shot = { type: 'shot', arm: arm.id, x: me.x, y: me.y, z: me.z, ends: [] };
+  out.push(shot);
   if (arm.reach) swing(r, arm, shot, out);
   else {
-    const target = onTarget(r), at = target && chest(target), from = { x: me.x, y: me.y + EYE, z: me.z };
-    const yaw = target ? Math.atan2(at.z - from.z, at.x - from.x) : me.yaw, rise = target ? Math.atan2(at.y - from.y, Math.hypot(at.x - from.x, at.z - from.z)) : 0, struck = new Map();
+    const target = onTarget(r);
+    const at = target && chest(target);
+    const from = { x: me.x, y: me.y + EYE, z: me.z };
+    const yaw = target ? Math.atan2(at.z - from.z, at.x - from.x) : me.yaw;
+    const rise = target ? Math.atan2(at.y - from.y, Math.hypot(at.x - from.x, at.z - from.z)) : 0;
+    const struck = new Map();
     for (const [side, up] of arm.spread ?? [[0, 0]]) {
-      const d = [Math.cos(yaw + side) * Math.cos(rise + up), Math.sin(rise + up), Math.sin(yaw + side) * Math.cos(rise + up)], wall = ray(r.level, r.doors, from.x, from.y, from.z, ...d, SHOT);
-      const met = foesOn(r, from, d, wall.t), end = (t, f) => shot.ends.push({ x: from.x + d[0] * t, y: from.y + d[1] * t, z: from.z + d[2] * t, n: f ? null : [wall.nx, wall.ny, wall.nz], what: f ? 'foe' : wall.what });
-      for (const [f, t] of arm.through ? met : met.slice(0, 1)) { end(t, f); struck.set(f, (struck.get(f) ?? 0) + 1); }
+      const d = [Math.cos(yaw + side) * Math.cos(rise + up), Math.sin(rise + up), Math.sin(yaw + side) * Math.cos(rise + up)];
+      const wall = ray(r.level, r.doors, from.x, from.y, from.z, ...d, SHOT);
+      const met = foesOn(r, from, d, wall.t);
+      const end = (t, f) =>
+        shot.ends.push({
+          x: from.x + d[0] * t,
+          y: from.y + d[1] * t,
+          z: from.z + d[2] * t,
+          n: f ? null : [wall.nx, wall.ny, wall.nz],
+          what: f ? 'foe' : wall.what,
+        });
+      for (const [f, t] of arm.through ? met : met.slice(0, 1)) {
+        end(t, f);
+        struck.set(f, (struck.get(f) ?? 0) + 1);
+      }
       if (arm.through || !met.length) end(wall.t, null);
     }
     if (arm.through && struck.size) me.ammo[arm.uses]++;
-    for (const [f, n] of struck) { r.tally.hits++; hurtFoe(r, f, arm.damage * n, null, [Math.cos(yaw) * arm.push * n, Math.sin(yaw) * arm.push * n], out); }
+    for (const [f, n] of struck) {
+      r.tally.hits++;
+      hurtFoe(r, f, arm.damage * n, null, [Math.cos(yaw) * arm.push * n, Math.sin(yaw) * arm.push * n], out);
+    }
   }
   if (r.tally.hits > before) r.tally.good++;
 }
+
 function swing(r, arm, shot, out) {
-  // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
-  const { me } = r, near = r.foes.filter(f => f.mode !== 'dead' && Math.hypot(f.x - me.x, f.z - me.z) - f.r < arm.reach - 0.4 && Math.abs(f.y - me.y) < 1.3 && Math.abs(turnTo(me.yaw, Math.atan2(f.z - me.z, f.x - me.x))) < arm.arc && clear(r.level, r.doors, { x: me.x, y: me.y + 1.2, z: me.z }, chest(f)));
-  for (const f of near) { r.tally.hits++; const c = chest(f); shot.ends.push({ ...c, n: null, what: 'foe' }); hurtFoe(r, f, arm.damage, null, [Math.cos(me.yaw) * arm.push, Math.sin(me.yaw) * arm.push], out); }
+  // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
+  const { me } = r;
+  const near = r.foes.filter(
+    f =>
+      f.mode !== 'dead' &&
+      Math.hypot(f.x - me.x, f.z - me.z) - f.r < arm.reach - 0.4 &&
+      Math.abs(f.y - me.y) < 1.3 &&
+      Math.abs(turnTo(me.yaw, Math.atan2(f.z - me.z, f.x - me.x))) < arm.arc &&
+      clear(r.level, r.doors, { x: me.x, y: me.y + 1.2, z: me.z }, chest(f)),
+  );
+  // Stryker restore EqualityOperator
+  for (const f of near) {
+    r.tally.hits++;
+    const c = chest(f);
+    shot.ends.push({ ...c, n: null, what: 'foe' });
+    hurtFoe(r, f, arm.damage, null, [Math.cos(me.yaw) * arm.push, Math.sin(me.yaw) * arm.push], out);
+  }
   if (near.length) return;
   const wall = ray(r.level, r.doors, me.x, me.y + 1.3, me.z, Math.cos(me.yaw), 0, Math.sin(me.yaw), arm.reach - 0.6);
   if (wall.what) shot.ends.push({ x: wall.x, y: wall.y, z: wall.z, n: [wall.nx, wall.ny, wall.nz], what: wall.what });
 }
+
 // The foes a line meets before far, as upright cylinders, and how far away, the nearest first. A line that goes by has no such
 // point: the root of a negative number, which is less and more than nothing.
 function foesOn(r, o, d, far) {
-  const met = [], flat = d[0] ** 2 + d[2] ** 2;
+  const met = [];
+  const flat = d[0] ** 2 + d[2] ** 2;
   for (const f of r.foes) {
     if (f.mode === 'dead') continue;
-    const px = o.x - f.x, pz = o.z - f.z, half = px * d[0] + pz * d[2], root = half * half - flat * (px * px + pz * pz - f.r * f.r);
-    const at = Math.max(0, (-half - Math.sqrt(root)) / flat), y = o.y + d[1] * at;
-    // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
+    const px = o.x - f.x;
+    const pz = o.z - f.z;
+    const half = px * d[0] + pz * d[2];
+    const root = half * half - flat * (px * px + pz * pz - f.r * f.r);
+    const at = Math.max(0, (-half - Math.sqrt(root)) / flat);
+    const y = o.y + d[1] * at;
+    // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
     if (half < 0 && at < far && y > f.y - 0.1 && y < f.y + KINDS[f.kind].tall + 0.1) met.push([f, at]);
   }
+  // Stryker restore EqualityOperator
   return met.sort((a, b) => a[1] - b[1]);
 }

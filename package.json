@@ -12,6 +12,7 @@
     "proof": "node testlib/proof.mjs src/levels/*.json",
     "bot": "node testlib/play.mjs",
     "mutation": "bash scripts/mutation.sh",
+    "tidy": "bash scripts/tidy.sh",
     "browser": "bash scripts/browser.sh"
   },
   "mutationParts": 4,

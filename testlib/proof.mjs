@@ -7,8 +7,11 @@ import { ARMS } from '../src/arms.js';
 
 let failed = false;
 for (const file of process.argv.slice(2)) {
-  const data = JSON.parse(fs.readFileSync(file, 'utf8')), wrong = faults(data, { foes: Object.keys(KINDS), arms: ARMS.map(a => a.id) });
+  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const wrong = faults(data, { foes: Object.keys(KINDS), arms: ARMS.map(a => a.id) });
   const proof = wrong.length ? null : solve(readLevel(data));
-  console.log(file, JSON.stringify(proof ?? wrong, null, 1)); failed ||= !proof?.ok;
+  console.log(file, JSON.stringify(proof ?? wrong, null, 1));
+  failed ||= !proof?.ok;
 }
+
 process.exit(failed ? 1 : 0);
