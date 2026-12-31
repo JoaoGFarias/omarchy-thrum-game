@@ -33,7 +33,7 @@ let mill = null;         // what is built for the level now showing: { level, ro
 function weave(level) {
   if (mill) { scene.remove(mill.root); mill.root.traverse(o => { if (o.isMesh || o.isPoints) o.geometry.dispose(); }); }
   const shutDoors = level.doors.map(() => 0), bolts = {}, bolt = name => bolts[name] ??= new Bolt(), root = new THREE.Group(), { w, h } = level, light = { color: new THREE.Color(), way: V3() }, p = V3(), q = V3();
-  mill = { level, root, doors: [], goods: [], moving: [], shafts: [], halos: [] }; scene.add(root);
+  mill = { level, root, doors: [], goods: [], pools: [], moving: [], shafts: [], halos: [] }; scene.add(root);
   const solidAt = (x, y, z) => { const c = cellOf(level, x, z); return level.solid[c] || y < level.floor[c] - 0.01 || y > level.ceil[c] + 0.01; };
 
   // A flat piece from corner o along a and b (their lengths in metres), split small enough for the light to fall well.
@@ -124,6 +124,8 @@ function weave(level) {
     }
     if (a.machine === 'loom') loom(x0, z0, x1, z1, a.floor);
     if (a.machine === 'bales') bales(x0, z0, x1, z1, zone.cells[0]);
+    if (a.machine === 'furnace') furnace(x0, z0, x1, z1, ground(zone.cells[0]), a.floor);
+    if (a.harm) { const hue = DIP[a.dye] ?? DIP.red, skin = new THREE.MeshBasicMaterial({ color: new THREE.Color(hue).multiplyScalar(DARK ? 0.75 : 1), transparent: true, opacity: 0.86, fog: true }), pool = new THREE.Group(); for (const c of zone.cells) { const g = new THREE.PlaneGeometry(2, 2); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, skin); m.position.set(c % w * 2 + 1, a.floor + 0.14, Math.floor(c / w) * 2 + 1); pool.add(m); } extra(pool); mill.pools.push({ letter: zone.letter, pool, cells: zone.cells, y: a.floor, hue }); }
     if (a.sky) yard(zone, x0, z0, x1, z1, a);
   });
   function ground(c) { for (const d of [1, -1, w, -w, 2, -2]) if (area(c + d) && !area(c + d).machine && !level.solid[c + d]) return level.floor[c + d]; return level.floor[c]; }
@@ -151,6 +153,11 @@ function weave(level) {
     for (const [x, y, z, sx, sy, sz] of list) { const b = new THREE.BoxGeometry(sx, sy, sz).toNonIndexed(); for (let i = 0; i < b.attributes.position.count; i++) { P.push(b.attributes.position.getX(i) + x, b.attributes.position.getY(i) + y, b.attributes.position.getZ(i) + z); N.push(b.attributes.normal.getX(i), b.attributes.normal.getY(i), b.attributes.normal.getZ(i)); U.push(P.at(-3) * 2, P.at(-2) * 2 + P.at(-1)); D.push(dye.r, dye.g, dye.b); M.push(0); } }
     for (const [name, data, size] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2], ['aDye', D, 3], ['aMark', M, 1]]) g.setAttribute(name, new THREE.Float32BufferAttribute(data, size));
     const m = woven(SKINS.metal, 'prop'); m.uniforms.uLit = { value: own.iLit }; m.uniforms.uWay = { value: own.iWay }; return new THREE.Mesh(g, m);
+  }
+  // A boiler: riveted iron with a fire behind its bars, on the sides that can be seen.
+  function furnace(x0, z0, x1, z1, y0, y1) {
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, sx = x1 - x0, sz = z1 - z0, high = y1 - y0, iron = { dye: new THREE.Color(HUES.iron), mark: 1, uv: 0.6 }; box('metal', cx, y0 + high / 2, cz, sx - 0.1, high, sz - 0.1, iron); for (const y of [0.12, 0.5, 0.94]) box('metal', cx, y0 + high * y, cz, sx, 0.14, sz, { dye: new THREE.Color(BRASS), mark: 1 }); rod('metal', cx, y1 + 1.4, cz, Math.min(sx, sz) * 0.2, 2.8, iron);
+    for (const [dx, dz] of SIDE) { const fire = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(1.5, (dx ? sz : sx) * 0.6), high * 0.3), glowing(DIP.orange, DARK ? 1.8 : 1)); fire.position.set(cx + dx * (sx / 2 - 0.02), y0 + high * 0.3, cz + dz * (sz / 2 - 0.02)); fire.rotation.y = Math.atan2(dx, dz); extra(fire); for (let i = -2; i <= 2; i++) rod('metal', cx + dx * sx / 2 + (dz ? i * 0.28 : 0), y0 + high * 0.3, cz + dz * sz / 2 + (dx ? i * 0.28 : 0), 0.035, high * 0.32, { ...iron, sides: 6 }); }
   }
   function bales(x0, z0, x1, z1, c) {
     const y0 = ground(c), high = level.floor[c] - y0, hues = ['cyan', 'red', 'yellow', 'blue', 'magenta']; let k = c;
@@ -203,6 +210,8 @@ function weave(level) {
   function decor({ kind, x, y, z, yaw }) {
     const turn = -yaw - Math.PI / 2, m = at(x, y, z, turn), put = (name, sx, sy, sz, dx, dy, dz, opts) => shape(name, new THREE.BoxGeometry(sx, sy, sz), m.clone().multiply(at(dx, dy, dz)), opts), wood = { uv: 0.3 }, brass = { dye: new THREE.Color(BRASS), mark: 1 };
     if (kind === 'barrel') { for (const [dx, dz, s] of [[0, 0, 1], [0.62, 0.5, 0.82]]) { shape('plank', new THREE.LatheGeometry([[0, 0], [0.34, 0], [0.43, 0.3], [0.46, 0.55], [0.43, 0.8], [0.34, 1.1], [0.3, 1.06], [0, 1.06]].map(([r, h_]) => new THREE.Vector2(r * s, h_ * s)), 14), at(x + dx - 0.25, y, z + dz - 0.25), { uv: 0.6 }); for (const h_ of [0.28, 0.82]) shape('metal', new THREE.TorusGeometry(0.44 * s, 0.022, 5, 18), at(x + dx - 0.25, y + h_ * s, z + dz - 0.25, 0, Math.PI / 2), { dye: new THREE.Color(HUES.iron), mark: 1 }); } }
+    // A dummy that is only a dummy: it has no pins.
+    if (kind === 'dummy') { const cloth = { dye: new THREE.Color(tone(DIP.yellow, LINEN, 0.72)), mark: 1, uv: 0.9 }, lathe = (list, up) => shape('cloth', new THREE.LatheGeometry(list.map(([r, h_]) => new THREE.Vector2(r, h_)), 14), at(x, y + up, z, turn, 0, 0, [1.12, 1, 0.84]), cloth); lathe([[0.02, -0.2], [0.17, -0.18], [0.24, 0], [0.2, 0.12]], 0.98); lathe([[0.2, -0.16], [0.17, 0.04], [0.22, 0.3], [0.25, 0.44], [0.12, 0.6], [0.075, 0.74], [0.02, 0.75]], 1.06); rod('plank', x, y + 0.46, z, 0.028, 0.72); rod('plank', x, y + 0.05, z, 0.3, 0.07, { top: 0.05 }); }
     // The time recorder of the clocking-on hall: a case, a dial, a slot, and a rack of cards on either side.
     if (kind === 'clock') {
       put('plank', 1.05, 2.3, 0.42, 0, 1.15, 0.62, wood); put('plank', 1.25, 0.12, 0.52, 0, 2.34, 0.6, wood); put('metal', 0.5, 0.34, 0.1, 0, 1.12, 0.37, brass);

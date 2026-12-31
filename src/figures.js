@@ -66,6 +66,40 @@ const DOLLS = {
   },
 };
 
+// The later kinds. Those with fewer parts leave the others empty.
+const NOTHING = () => new Doll().add(new THREE.TetrahedronGeometry(0.0001)), SCALE = { foreman: 1.24 }, STILL = Array(10).fill([0, 0, 0]);
+Object.assign(DOLLS, {
+  // A knot of fluff with two sparks in it.
+  lint() {
+    const pale = DARK ? tone(LINEN, '#ffffff', 0.2) : tone(LINEN, '#8a8494', 0.25), d = new Doll(); d.add(ball(0.19, 9, 7), [], { dye: pale });
+    for (let i = 0; i < 11; i++) d.add(ball(0.09 + dice(i, 21) * 0.05, 7, 5), [Math.sin(i * 2.4) * 0.17, (i / 10 - 0.5) * 0.3, Math.cos(i * 2.4) * 0.17], { dye: i % 3 ? pale : tone([DIP.yellow, DIP.cyan, DIP.magenta][i % 3], pale, 0.4) }); for (let i = 0; i < 14; i++) d.add(tube(0.008, 0.002, 0.26, 4), [Math.sin(i * 1.7) * 0.24, (dice(i, 22) - 0.5) * 0.3, Math.cos(i * 1.7) * 0.24], { dye: pale, turn: [i, 0, i * 1.3] });
+    for (const s of [-1, 1]) d.add(ball(0.032, 7, 5), [s * 0.075, 0.05, 0.2], { dye: DIP.orange, ember: 1.6 }); return { at: [[0, 0.3, 0], ...STILL], parts: [d, ...STILL.map(NOTHING)] };
+  },
+  // A tailor's dummy on its stand, with pins for fingers. Without the pins it is only a dummy.
+  dummy() {
+    const cloth = tone(DIP.yellow, LINEN, 0.72), wood = tone(HUES.plank, '#2a1608', 0.3), seam = '#3a2c28', part = () => new Doll(), chest = part().add(turned([[0.02, -0.2], [0.2, -0.16], [0.17, 0.04], [0.22, 0.3], [0.25, 0.44], [0.12, 0.6], [0.075, 0.66], [0.075, 0.74], [0.02, 0.75]]), [], { size: [1.15, 1, 0.82], dye: cloth }).add(ball(0.065, 10, 8), [0, 0.8, 0], { dye: wood });
+    for (let i = 0; i < 10; i++) chest.add(tube(0.006, 0.006, 0.07, 4), [0, -0.1 + i * 0.07, 0.19 + Math.sin(i / 9 * 3) * 0.015], { dye: seam, turn: [0, 0, 1.57] }); for (const y of [0.02, 0.3]) chest.add(ring(0.235, 0.006), [0, y, 0], { size: [1.05, 0.8, 1], turn: [Math.PI / 2, 0, 0], dye: seam });
+    const pins = d => { for (let i = 0; i < 5; i++) d.add(tube(0.008, 0.002, 0.34, 4), [(i - 2) * 0.022, -0.52, 0.02], { dye: '#eef2fa', ember: 0.5, turn: [0.1, 0, (i - 2) * 0.13] }); return d; }, arm = () => limb(part(), 0.36, 0.06, 0.05, cloth, seam);
+    return { at: [[0, 0.98, 0], [0, 0.08, 0], [0, 0, 0], [-0.27, 0.42, 0], [0, -0.36, 0], [0.27, 0.42, 0], [0, -0.36, 0], ...STILL.slice(6)], parts: [part().add(turned([[0.02, -0.2], [0.17, -0.18], [0.24, 0], [0.2, 0.12], [0.02, 0.14]]), [], { size: [1.1, 1, 0.85], dye: cloth }).add(tube(0.028, 0.028, 0.72), [0, -0.52, 0], { dye: wood }).add(tube(0.05, 0.3, 0.07, 16), [0, -0.93, 0], { dye: wood }), chest, NOTHING(), arm(), pins(limb(part(), 0.36, 0.05, 0.04, cloth, seam)), arm(), pins(limb(part(), 0.36, 0.05, 0.04, cloth, seam)), NOTHING(), NOTHING(), NOTHING(), NOTHING()] };
+  },
+  // A roll of cloth, taller than your waist, with an eye at each end.
+  bolt() {
+    const hue = DARK ? tone(DIP.cyan, DIP.blue, 0.4) : tone(DIP.blue, '#1c2440', 0.3), core = tone(HUES.plank, '#2a1608', 0.4), d = new Doll(); d.add(tube(0.58, 0.58, 1.25, 22), [], { dye: hue, turn: [0, 0, Math.PI / 2] }); for (const x of [-0.36, 0, 0.36]) d.add(tube(0.588, 0.588, 0.1, 22), [x, 0, 0], { dye: x ? DIP.yellow : LINEN, turn: [0, 0, Math.PI / 2] });
+    for (const s of [-1, 1]) { for (const r of [0.5, 0.38, 0.26]) d.add(ring(r, 0.02), [s * 0.63, 0, 0], { dye: LINEN, turn: [0, Math.PI / 2, 0] }); d.add(tube(0.13, 0.13, 0.12, 14), [s * 0.64, 0, 0], { dye: core, turn: [0, 0, Math.PI / 2] }).add(ball(0.06, 8, 6), [s * 0.71, 0, 0], { dye: PALETTE.red, ember: 1.5 }); } d.add(brick_(1.2, 0.05, 0.34), [0, 0.56, 0.12], { dye: tone(hue, '#ffffff', 0.25), turn: [0.22, 0, 0] });
+    return { at: [[0, 0.6, 0], ...STILL], parts: [d, ...STILL.map(NOTHING)] };
+  },
+  // A remnant wound round a carding drum: its chest is all wire.
+  carder() {
+    const made = DOLLS.remnant(), iron = DARK ? '#8b93a6' : '#6a7080', wire = '#eef2fa', drum = new Doll().add(tube(0.42, 0.42, 0.74, 20), [0, 0.34, 0.02], { dye: iron, turn: [0, 0, Math.PI / 2] }); for (let i = 0; i < 60; i++) { const t = i * 0.62, x = (i % 12 - 5.5) * 0.06; drum.add(tube(0.009, 0.003, 0.17, 4), [x, 0.34 + Math.cos(t) * 0.48, 0.02 + Math.sin(t) * 0.48], { dye: wire, ember: 0.25, turn: [t, 0, 0] }); }
+    for (const s of [-1, 1]) drum.add(tube(0.3, 0.3, 0.06, 18), [s * 0.41, 0.34, 0.02], { dye: BRASS, turn: [0, 0, Math.PI / 2] }); drum.add(tube(0.17, 0.2, 0.3), [0, -0.02, 0], { dye: DIP.red }); made.parts[1] = drum; made.at[2] = [0, 0.72, 0.1]; made.at[3] = [-0.5, 0.42, 0]; made.at[5] = [0.5, 0.42, 0]; return made;
+  },
+  // An overlooker grown huge, with a crown of needles and the mill's thread wound round it.
+  foreman() {
+    const made = DOLLS.overlooker(), red = DARK ? tone(PALETTE.red, NIGHT, 0.25) : tone(PALETTE.red, '#30101c', 0.3); for (let i = 0; i < 13; i++) made.parts[2].add(tube(0.016, 0.003, 0.42, 5), [Math.sin(i / 13 * 6.283) * 0.2, 0.5, Math.cos(i / 13 * 6.283) * 0.2 - 0.02], { dye: '#eef2fa', ember: 0.5, turn: [Math.cos(i / 13 * 6.283) * 0.35, 0, -Math.sin(i / 13 * 6.283) * 0.35] });
+    for (const s of [-1, 1]) made.parts[1].add(ball(0.18, 12, 9), [s * 0.26, 0.64, 0], { dye: red, size: [1.2, 0.75, 1.1] }); for (let i = 0; i < 6; i++) made.parts[1].add(ring(0.225, 0.016), [0, 0.02 + i * 0.09, 0], { dye: i % 2 ? red : DIP.yellow, turn: [Math.PI / 2 + (i % 2 ? 0.16 : -0.16), 0, 0], size: [1.15, 0.85, 1] }); made.parts[0].add(turned([[0.4, -0.64], [0.41, -0.6], [0.36, -0.5]]), [], { size: [1.05, 1, 0.9], dye: red }); return made;
+  },
+});
+
 // The crowd: for each kind one mesh for every part, with places for as many as the level can hold.
 const crowd = {}, MOST = 60;
 function buildCrowd() {
@@ -80,11 +114,14 @@ const _pose = JOINTS.map(() => [0, 0, 0]), _hips = [0, 0, 0];
 function poseOf(kind, f, a) {
   for (const p of _pose) p[0] = p[1] = p[2] = 0; _hips[0] = _hips[1] = _hips[2] = 0;
   const [hips, chest, head, armL, foreL, armR, foreR, legL, shinL, legR, shinR] = _pose, walk_ = a.stride, s = Math.sin(walk_), c = Math.cos(walk_), go_ = a.pace, warn = a.warn, idle = Math.sin(a.age * 1.3 + f.id) * 0.04;
-  if (kind === 'remnant') {
+  if (kind === 'lint') { hips[0] = walk_ * 0.9; hips[2] = Math.sin(a.age * 2 + f.id) * 0.2; _hips[1] = Math.abs(s) * 0.14 * go_ + warn * 0.12 + a.act * 0.35; return; }
+  if (kind === 'bolt') { hips[0] = walk_ * 0.55 - warn * 0.35 + Math.sin(a.age * 60) * 0.03 * warn; _hips[1] = -0.35 * a.down; return; }
+  if (kind === 'dummy') { const up = f.mode === 'idle' ? 0 : 1; hips[2] = s * 0.1 * go_; hips[0] = 0.16 * go_; armL[0] = -0.12 + up * mix_(-0.9, -2.3, warn) + a.act * 1.2; armR[0] = -0.05 + up * mix_(-0.7, -2.5, warn) + a.act * 1.2; armL[2] = -0.12; armR[2] = 0.12; foreL[0] = foreR[0] = -0.3 * up; if (a.jolt > 0) { hips[0] -= 0.4 * a.jolt; chest[2] = 0.3 * a.jolt * a.lean; } return; }
+  if (kind === 'remnant' || kind === 'carder') {
     legL[0] = s * 0.55 * go_; legR[0] = -s * 0.55 * go_; shinL[0] = Math.max(0, -c) * 0.9 * go_; shinR[0] = Math.max(0, c) * 0.9 * go_; _hips[1] = Math.abs(c) * 0.04 * go_; hips[2] = s * 0.07 * go_; chest[0] = 0.12 + idle; chest[2] = -s * 0.12 * go_ + 0.05; head[2] = 0.22 + Math.sin(a.age * 0.9 + f.id * 2) * 0.1; head[0] = 0.1;
     armL[0] = -0.35 - s * 0.4 * go_ + idle; armL[2] = -0.14; foreL[0] = -0.5; armR[0] = mix_(-0.3 + s * 0.4 * go_, -2.75, warn); armR[2] = 0.14; foreR[0] = mix_(-0.5, -0.75, warn); chest[1] = mix_(0, -0.45, warn); head[1] = mix_(0, 0.4, warn);
     if (a.act > 0) { armR[0] = mix_(-0.5, -1.5, a.act); foreR[0] = -0.1; chest[1] = 0.5 * a.act; chest[0] = 0.4 * a.act; }
-  } else if (kind === 'overlooker') {
+  } else if (kind === 'overlooker' || kind === 'foreman') {
     legL[0] = s * 0.35 * go_; legR[0] = -s * 0.35 * go_; shinL[0] = Math.max(0, -c) * 0.5 * go_; shinR[0] = Math.max(0, c) * 0.5 * go_; chest[0] = 0.06 + idle * 0.5; head[0] = mix_(0.08, 0.02, warn); head[2] = Math.sin(a.age * 0.7 + f.id) * 0.06;
     armL[0] = mix_(0.45, -1.25, warn); armL[2] = mix_(-0.18, 0.35, warn); foreL[0] = mix_(-0.9, -0.95, warn); armR[0] = mix_(0.45, -1.45, warn); armR[2] = mix_(0.18, -0.1, warn); foreR[0] = mix_(-0.9, -0.15, warn); if (a.act > 0) { chest[0] = -0.25 * a.act; head[0] = -0.2 * a.act; }
   } else {
@@ -101,7 +138,7 @@ const _m = JOINTS.map(() => new THREE.Matrix4()), _j = new THREE.Matrix4(), _e =
 // Works out where every part of a figure is. Its feet stand at (x, y, z); it looks along yaw.
 function jointsOf(kind, f, a, x, y, z, yaw) {
   poseOf(kind, f, a); const { at } = crowd[kind], low = a.down * a.down * (3 - 2 * a.down);
-  _e.set(-low * Math.PI / 2 * 0.97, Math.PI / 2 - yaw, 0, 'YXZ'); _base.compose(_at.set(x, y + low * 0.15, z), _qt.setFromEuler(_e), _size.setScalar(0.94 + dice(f.id, 11) * 0.12));
+  _e.set(-low * Math.PI / 2 * 0.97, Math.PI / 2 - yaw, 0, 'YXZ'); _base.compose(_at.set(x, y + low * 0.15, z), _qt.setFromEuler(_e), _size.setScalar((SCALE[kind] ?? 1) * (0.94 + dice(f.id, 11) * 0.12)));
   for (let i = 0; i < 11; i++) { const p = at[i], [rx, ry, rz] = _pose[i]; _e.set(rx, ry, rz, 'YXZ'); _j.compose(_at.set(p.x + (i ? 0 : _hips[0]), p.y + (i ? 0 : _hips[1] - Math.sin(Math.min(1, a.down * 1.4) * Math.PI) * 0.3), p.z + (i ? 0 : _hips[2])), _qt.setFromEuler(_e), _one); _m[i].multiplyMatrices(i ? _m[PARENT[i]] : _base, _j); }
   return _m;
 }
@@ -136,6 +173,18 @@ function buildHands() {
       d.add(tube(0.03, 0.028, 0.03, 26), [0, 0.05, -0.012], { turn: z90, dye: steel }).add(slab([[0.21, 0.03], [0.2, 0.004], [0.03, 0.0], [-0.02, -0.012], [-0.17, -0.09], [-0.2, -0.055], [-0.06, 0.03], [0.0, 0.036]], 0.04, 0.008), [], { dye: wood, uv: 6 }).add(slab([[-0.012, 0.06], [0.002, 0.062], [-0.018, 0.098], [-0.036, 0.1]], 0.012, 0.003), [0.012, 0, 0], { dye: steel }); [[DIP.red, -0.024], [DIP.yellow, 0.002], [DIP.cyan, 0.026]].forEach(([h, x], i) => d.add(brick_(0.02, 0.046, 0.008), [x, 0.01 + i * 0.004, -0.385 - i * 0.004], { turn: [0.3, 0, x * 8], dye: h }));
       fist(d, 0.002, -0.014, 0.05, 1); return fist(d, -0.006, -0.004, -0.16, -1);
     },
+    'bobbin-gun': () => {
+      const d = new Doll(); d.add(slab([[-0.05, 0.02], [-0.04, 0.075], [0.2, 0.08], [0.24, 0.06], [0.22, 0.02]], 0.05, 0.006), [], { dye: dark, uv: 5 }); [DIP.red, DIP.yellow, DIP.cyan, DIP.green].forEach((h, i) => { const t = i * Math.PI / 2 + 0.4, x = Math.cos(t) * 0.026, y = 0.05 + Math.sin(t) * 0.026; d.add(tube(0.011, 0.011, 0.24, 14), [x, y, -0.27], { turn: z90, dye: steel }).add(tube(0.021, 0.021, 0.06, 18), [x, y, -0.19], { turn: z90, dye: h }); });
+      d.add(tube(0.05, 0.05, 0.022, 26), [0, 0.05, -0.15], { turn: z90, dye: brass }).add(tube(0.045, 0.045, 0.02, 26), [0, 0.05, -0.36], { turn: z90, dye: brass }).add(slab([[-0.034, 0.03], [0.018, 0.026], [-0.002, -0.07], [-0.046, -0.066]], 0.034, 0.005), [], { dye: wood, uv: 6 }); return fist(d, 0.004, -0.018, 0.026, 1);
+    },
+    shuttle: () => {
+      const d = new Doll(); d.add(turnedFine([[0.001, -0.17], [0.02, -0.12], [0.034, -0.04], [0.034, 0.04], [0.02, 0.12], [0.001, 0.17]]), [0, 0.055, -0.2], { turn: z90, dye: wood, uv: 6 }); for (const s of [-1, 1]) d.add(new THREE.ConeGeometry(0.0125, 0.05, 14), [0, 0.055, -0.2 + s * 0.16], { turn: [s * Math.PI / 2, 0, 0], dye: '#ffffff' }); d.add(tube(0.022, 0.022, 0.11, 18), [0, 0.078, -0.2], { turn: z90, dye: DIP.magenta });
+      d.add(slab([[-0.04, 0.0], [-0.04, 0.03], [0.32, 0.03], [0.32, 0.01]], 0.03, 0.004), [], { dye: dark, uv: 5 }).add(tube(0.006, 0.006, 0.2, 8), [0, 0.03, -0.05], { turn: [0, 0, Math.PI / 2], dye: steel }); return fist(d, 0.004, -0.018, 0.026, 1);
+    },
+    'steam-lance': () => {
+      const d = new Doll(); d.add(tube(0.015, 0.017, 0.42, 20), [0, 0.05, -0.2], { turn: z90, dye: brass }).add(turnedFine([[0.016, 0], [0.034, 0.05], [0.036, 0.062], [0.026, 0.055]]), [0, 0.05, -0.41], { turn: [-Math.PI / 2, 0, 0], dye: steel }).add(tube(0.037, 0.037, 0.13, 26), [0, 0.092, -0.06], { turn: z90, dye: tone(DIP.red, '#3a1418', 0.35) }); for (const z of [0.005, -0.125]) d.add(ball(0.037, 16, 10), [0, 0.092, z], { size: [1, 1, 0.45], dye: brass });
+      d.add(ring(0.024, 0.005), [0.045, 0.092, -0.06], { turn: [0, Math.PI / 2, 0], dye: DIP.yellow }); for (let i = 0; i < 5; i++) d.add(tube(0.021, 0.021, 0.008, 18), [0, 0.05, -0.17 - i * 0.02], { turn: z90, dye: wood }); fist(d, 0.002, -0.014, 0.05, 1); return fist(d, -0.006, -0.004, -0.2, -1);
+    },
   };
   const own = { iLit: new THREE.Color(1, 1, 1), iWay: V3() }, skin = woven(SKINS.skin, 'hand'); skin.uniforms.uLit = { value: own.iLit }; skin.uniforms.uWay = { value: own.iWay };
   const root = new THREE.Group(); hands = { root, own, tools: {}, kick: 0, swing: 0, change: 0, now: null }; for (const [id, make] of Object.entries(kinds)) { const m = new THREE.Mesh(make().geometry(), skin); m.frustumCulled = false; m.visible = false; root.add(m); hands.tools[id] = m; }
@@ -149,6 +198,9 @@ function goodsShape(what) {
   if (what === 'tacks') { d.add(brick_(0.42, 0.22, 0.3), [0, 0.11, 0], { dye: tone(DIP.yellow, '#8a5a20', 0.35) }).add(brick_(0.43, 0.07, 0.31), [0, 0.12, 0], { dye: DIP.red }); for (let i = 0; i < 16; i++) d.add(tube(0.02, 0.003, 0.09, 6), [(dice(i, 1) - 0.5) * 0.34, 0.25, (dice(i, 2) - 0.5) * 0.22], { dye: steel, turn: [dice(i, 3) - 0.5, 0, (dice(i, 4) - 0.5) * 2] }); }
   if (what === 'rags') for (let i = 0; i < 4; i++) d.add(tube(0.085, 0.085, 0.4, 12), [(i % 2) * 0.19 - 0.09, 0.09 + (i > 1 ? 0.15 : 0), (i > 1 ? 0.03 : 0)], { turn: [Math.PI / 2, 0, 0.1], dye: [DIP.red, DIP.cyan, DIP.yellow, DIP.magenta][i] }).add(tube(0.088, 0.088, 0.05, 12), [(i % 2) * 0.19 - 0.09, 0.09 + (i > 1 ? 0.15 : 0), i > 1 ? 0.03 : 0], { turn: [Math.PI / 2, 0, 0], dye: '#f2ece0' });
   if (what.startsWith('liniment')) { const s = what === 'liniment' ? 1 : 1.5; d.add(turned([[0.01, 0], [0.1, 0], [0.11, 0.03], [0.11, 0.22], [0.05, 0.3], [0.04, 0.36], [0.055, 0.37], [0.055, 0.41], [0.01, 0.41]]), [], { size: [s, s, s], dye: DIP.green }).add(brick_(0.13, 0.13, 0.02), [0, 0.13 * s, 0.103 * s], { size: [s, s, 1], dye: tone(DIP.green, '#06281a', 0.6) }).add(brick_(0.09, 0.028, 0.022), [0, 0.13 * s, 0.11 * s], { size: [s, s, 1], dye: '#ffffff' }).add(brick_(0.028, 0.09, 0.022), [0, 0.13 * s, 0.11 * s], { size: [s, s, 1], dye: '#ffffff' }); }
+  if (what === 'bobbins') [DIP.red, DIP.yellow, DIP.cyan].forEach((h, i) => { const x = (i - 1) * 0.2, z = i % 2 * 0.12; d.add(tube(0.085, 0.085, 0.24, 14), [x, 0.17, z], { dye: h }); for (const y of [0.03, 0.31]) d.add(tube(0.11, 0.11, 0.035, 14), [x, y, z], { dye: HUES.plank }); });
+  if (what === 'shuttles') for (let i = 0; i < 3; i++) d.add(ball(0.1, 12, 8), [0, 0.1 + i * 0.13, (i - 1) * 0.05], { size: [2.7, 0.62, 0.8], turn: [0, i * 0.5, 0], dye: tone(HUES.plank, DIP.orange, 0.3) }).add(ball(0.05, 8, 6), [0, 0.15 + i * 0.13, (i - 1) * 0.05], { size: [2, 0.7, 1], turn: [0, i * 0.5, 0], dye: DIP.magenta });
+  if (what === 'steam') { d.add(tube(0.17, 0.17, 0.42, 18), [0, 0.27, 0], { dye: tone(DIP.red, '#3a1418', 0.3) }).add(ball(0.17, 14, 8), [0, 0.48, 0], { size: [1, 0.55, 1], dye: BRASS }).add(tube(0.04, 0.04, 0.12), [0, 0.6, 0], { dye: BRASS }).add(ring(0.09, 0.016), [0, 0.66, 0], { turn: [Math.PI / 2, 0, 0], dye: DIP.yellow }); }
   if (what === 'padding') { d.add(ball(0.24), [0, 0.3, 0], { size: [1.1, 1.2, 0.55], dye: tone(DIP.blue, LINEN, 0.2) }); for (let i = -1; i <= 1; i++) d.add(tube(0.012, 0.012, 0.42, 5), [i * 0.12, 0.3, 0.13], { dye: '#f2ece0' }).add(brick_(0.4, 0.014, 0.02), [0, 0.3 + i * 0.13, 0.13], { dye: '#f2ece0' }); }
   return d;
 }

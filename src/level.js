@@ -7,7 +7,7 @@ export const HARDER = ['easy', 'normal', 'hard'], FACES = { east: 0, south: Math
 // Stryker disable all: lists of names and limits, which a test could only repeat
 export const CARDS = ['comb', 'hook', 'knot'], ITEMS = ['tacks', 'rags', 'bobbins', 'shuttles', 'steam', 'liniment', 'liniment-large', 'padding'];
 const WALLS = ['brick', 'plank', 'tile', 'plaster', 'iron'], GROUNDS = ['flags', 'boards', 'cobbles', 'iron'], DYES = ['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'magenta', 'accent'];
-const MACHINES = ['loom', 'bales', 'bench', 'furnace'], DECOR = ['clock', 'barrel', 'washing', 'cart', 'shaft'];
+const MACHINES = ['loom', 'bales', 'furnace'], DECOR = ['clock', 'barrel', 'washing', 'dummy'];
 const LIMIT = { size: 96, foes: 150, events: 10 };
 // Stryker restore all
 const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]];

@@ -1,7 +1,7 @@
 // ---- Playing: input, screens, and showing what the rules say happened ------------------------------------------------
-const LEVELS = ['@json levels/clocking-on.json'], SKILLS = ['easy', 'normal', 'hard'], local = text => text[LANG] ?? text.en;
+const LEVELS = ['@json levels/clocking-on.json'], SHIFTS = LEVELS.map(readLevel), SKILLS = ['easy', 'normal', 'hard'], local = text => text[LANG] ?? text.en;
 for (const [key, value] of Object.entries({ gore: 'full', angle: 90, turn: 1, mouse: 1, help: 2, auto: false, pace: 1, marks: 'marks', music: true, keys: 'both' })) comfort[key] ??= value;
-let round = null, level = null, skill = saved.get('skill', 1), from = null, kept = null, time60 = 0, spin = 0, chart = false, triggerFree = false, chartInk = null;
+let stage = 0, onward = false, round = null, level = null, skill = saved.get('skill', 1), from = null, kept = null, time60 = 0, spin = 0, chart = false, triggerFree = false, chartInk = null;
 const playing_ = () => round, before = { x: 0, z: 0, yaw: 0, foes: [] }, view = { x: 0, y: 0, z: 0, yaw: 0 }, wants = { pick: 0, next: false, use: false, back: false };
 const moods = [];                  // for each foe, how it moves just now: only for show
 const marks = [];                  // sounds, as marks: { sort, x, z, left, whole }
@@ -14,16 +14,21 @@ function build() {
   buildGlow(0.38, 0.92); buildCrowd(); buildHands(); buildFx();
   SKILLS.forEach((name, n) => { const b = document.createElement('button'); b.textContent = say(name); b.onclick = () => choose(n); $('skills').append(b); }); $('skills').setAttribute('aria-label', say('pickSkill'));
   $('fresh').onclick = () => { from = 'new'; startRound(); };
-  setKeys(); level = readLevel(LEVELS[0]); weave(level); choose(skill); offer();
+  SHIFTS.forEach((one, n) => { const b = document.createElement('button'); b.textContent = `${n + 1} ${local(one.name)}`; b.onclick = () => { if (n <= reached() && n !== stage) { setStage(n); from = 'new'; reset(); offer(); } }; $('shifts').append(b); }); $('shifts').setAttribute('aria-label', say('pickShift')); $('shifts').hidden = SHIFTS.length < 2;
+  const old = FIXED_SEED ? null : saved.get('state', null); setKeys(); setStage(Math.max(0, FIXED_SEED ? Number(launchParam('shift') ?? 1) - 1 : old ? SHIFTS.findIndex(l => l.id === old.id) : Math.min(reached(), saved.get('stage', 0)))); offer();
 }
+// The shifts: which one is on, how far the player has come, and what they carried out of the one before.
+const reached = () => FIXED_SEED ? SHIFTS.length - 1 : Math.min(SHIFTS.length - 1, saved.get('reached', 0));
+function setStage(n) { stage = n; onward = false; if (!FIXED_SEED) saved.set('stage', n); if (level !== SHIFTS[n]) { level = SHIFTS[n]; weave(level); } choose(skill); [...$('shifts').children].forEach((b, i) => { b.classList.toggle('on', i === n); b.setAttribute('aria-pressed', i === n); b.disabled = i > reached(); b.setAttribute('aria-label', i > reached() ? say('shiftLocked', { n: i + 1 }) : b.textContent); }); }
 function choose(n) { skill = n; if (!FIXED_SEED) saved.set('skill', n); [...$('skills').children].forEach((b, i) => { b.classList.toggle('on', i === n); b.setAttribute('aria-pressed', i === n); }); best = saved.get(bestKey(), null); $('best').textContent = best === null ? '—' : formatScore(best); }
 function offer() { const old = FIXED_SEED ? null : resume(level, saved.get('state', null)); kept = old; $('resume').hidden = $('fresh').hidden = !old; $('begin').hidden = !!old; }
 function resized() {
   const wide = comfort.angle * Math.PI / 180; camera.aspect = innerWidth / innerHeight; camera.fov = 2 * Math.atan(Math.tan(wide / 2) / Math.max(1.2, camera.aspect)) * 180 / Math.PI; camera.updateProjectionMatrix(); fitPixels();
   const c = $('over-all'), k = Math.min(2, devicePixelRatio); c.width = innerWidth * k; c.height = innerHeight * k; clock_.setTransform(k, 0, 0, k, 0, 0);
 }
-const howNow = () => ({ skill, help: comfort.help, auto: comfort.auto, turn: comfort.turn });
+const howNow = () => ({ skill, help: comfort.help, auto: comfort.auto, turn: comfort.turn, gear: FIXED_SEED ? null : saved.get(`gear-${stage}`, null) });
 function reset() {
+  if (onward && from !== 'new') { setStage(stage + 1); kept = null; } onward = false;
   const old = from === 'new' ? null : kept; round = old ? resume(level, old) ?? begin(level, howNow(), FIXED_SEED ? _seed : Date.now()) : begin(level, howNow(), FIXED_SEED ? _seed : Date.now()); if (old) skill = round.how.skill; from = null;
   Object.assign(round.how, { help: comfort.help, auto: comfort.auto, turn: comfort.turn });
   time60 = spin = 0; chart = triggerFree = false; score = round.t; moods.length = 0; for (const f of round.foes) moods.push({ stride: f.id * 1.7, pace: 0, warn: 0, act: 0, jolt: 0, flash: 0, down: f.mode === 'dead' ? 1 : 0, age: f.id, lean: f.id % 2 ? 1 : -1, lit: null, look: f.id % 9 });
@@ -48,7 +53,7 @@ const keyFor = action => ACTIONS[action].at(-1).toUpperCase(), keysFor = (...act
 function setKeys() {
   if (!KEYS[comfort.keys]) comfort.keys = 'both';
   for (const [action, keys] of Object.entries(KEYS[comfort.keys])) ACTIONS[action] = ARROW[action] ? [ARROW[action], ...keys] : keys; for (const [button, action] of Object.entries(PAD_FOR)) PAD[button] = ACTIONS[action][0];
-  for (const [id, text] of Object.entries({ 'key-move': `↑ ↓ ← → / ${keysFor('up', 'left', 'down', 'right')}`, 'key-step': ACTIONS.stepLeft.map((key, i) => `${key} ${ACTIONS.stepRight[i]}`).join(' / ').toUpperCase(), 'key-arms': `1 2 3 / ${keysFor('next')}`, 'key-use': keysFor('use'), 'key-back': keysFor('back'), 'key-chart': keysFor('chart'), 'key-info': keysFor('info') })) $(id).textContent = text;
+  for (const [id, text] of Object.entries({ 'key-move': `↑ ↓ ← → / ${keysFor('up', 'left', 'down', 'right')}`, 'key-step': ACTIONS.stepLeft.map((key, i) => `${key} ${ACTIONS.stepRight[i]}`).join(' / ').toUpperCase(), 'key-arms': `1 – 6 / ${keysFor('next')}`, 'key-use': keysFor('use'), 'key-back': keysFor('back'), 'key-chart': keysFor('chart'), 'key-info': keysFor('info') })) $(id).textContent = text;
   drawHud.tip = null;
 }
 
@@ -66,7 +71,7 @@ const held_ = (action, stick) => [..._held].some(([code, key]) => ACTIONS[action
 
 function update() {
   for (const [name, key] of [['next', 'next'], ['use', 'use'], ['back', 'back']]) if (wasPressed(key)) wants[name] = true;
-  for (let i = 1; i <= 3; i++) if (wasPressed(`tool${i}`)) wants.pick = i;
+  for (let i = 1; i <= ARMS.length; i++) if (wasPressed(`tool${i}`)) wants.pick = i;
   if (wasPressed('info')) urge(standing()); if (wasPressed('chart')) { chart = !chart; if (chart) tell(say('chart')); }
   if (chart) return;
   time60 += 1 / 120 * comfort.pace; if (time60 < DT - 1e-9) return; time60 -= DT;
@@ -81,8 +86,10 @@ function finish() {
   const won = round.over === 'won', t = round.tally, share = t.shots ? Math.round(t.good / t.shots * 100) : 0, rows = [['tSeconds', say('of', { n: t.kills, all: round.foes.length })], ['tMends', say('of', { n: round.found, all: level.zones.filter(z => z.secret).length })], ['tGoods', say('of', { n: t.goods, all: round.goods.length })], ['tAim', say('percent', { n: share })], ['tTime', formatScore(round.t)]];
   $('ticket').replaceChildren(...rows.map(([key, value]) => { const row = document.createElement('tr'); for (const text of [say(key), value]) { const cell = document.createElement('td'); cell.textContent = text; row.append(cell); } return row; }));
   if (won) { kept = null; if (!FIXED_SEED) saved.remove('state'); } else if (!FIXED_SEED && kept) saved.set('state', kept.level ? keep(kept) : kept);
-  if (won) $('over-how').textContent = ''; else fill($('over-how'), 'again2');
-  endRound(won, { title: say(won ? 'done' : 'dead'), detail: won ? local(level.name) : say('deadBy', { who: say(round.by), place: placeName() }) }); if (document.pointerLockElement) document.exitPointerLock();
+  const last = stage === SHIFTS.length - 1; onward = won && !last;
+  if (onward && !FIXED_SEED) { const { arms, ammo, pad } = round.me; saved.set('reached', Math.max(reached(), stage + 1)); saved.set(`gear-${stage + 1}`, { arms, ammo, pad }); saved.set('stage', stage + 1); }
+  if (won && last) $('over-how').textContent = SHIFTS.length > 1 ? say('epSays') : ''; else fill($('over-how'), won ? 'nextShift' : 'again2', won ? { name: local(SHIFTS[stage + 1].name) } : undefined);
+  endRound(won, { title: say(won ? last && SHIFTS.length > 1 ? 'episode' : 'done' : 'dead'), detail: won ? local(level.name) : say('deadBy', { who: say(round.by), place: placeName() }) }); if (document.pointerLockElement) document.exitPointerLock();
 }
 const placeName = () => { const a = level.areas[level.letter[cellOf(level, round.me.x, round.me.z)]]; return a?.name ? local(a.name) : local(level.name); };
 function screenInput(key) { if (key === 'n') { from = 'new'; startRound(); return true; } if (state === 'title' && ['ArrowLeft', 'ArrowRight'].includes(key)) { choose((skill + (key === 'ArrowLeft' ? 2 : 1)) % 3); return true; } return false; }
@@ -104,6 +111,8 @@ function react(e) {
   const mood = moods[e.id], f = round.foes[e.id], { me } = round;
   if (e.type === 'shot') {
     hands.kick = 1; hands.swing = e.arm === 'hook' ? 1 : 0; hear(`shot ${e.arm}`); if (e.arm === 'hook') { for (const end of e.ends) if (end.what === 'foe') hear('strike'); else { hear('clang'); spray(end.x, end.y, end.z, [end.n[0] * 2, 1, end.n[2] * 2], 8, { color: BRASS, size: 0.03, life: 0.35 }); } return; }
+    if (e.arm === 'steam-lance') { camera.localToWorld(_muzzle.set(0.12, -0.12, -0.8)); const c = Math.cos(me.yaw), s = Math.sin(me.yaw); hands.kick = 0.3; spray(_muzzle.x, _muzzle.y, _muzzle.z, [c * 19, 0.4, s * 19], 7, { color: tone(PALETTE.foreground, '#ffffff', 0.6), size: 0.24, life: 0.3, heavy: -2, spread: 2.2, wet: false }); return; }
+    if (e.arm === 'shuttle') { camera.localToWorld(_muzzle.set(0.13, -0.12, -0.6)); const end = e.ends.at(-1), hit = e.ends.length > 1; trail(_muzzle, _aimAt.set(end.x, end.y, end.z), 0.045, hit ? 0.3 : 0.14); if (!hit && end.n) { hear('clang', end); spray(end.x, end.y, end.z, end.n.map(v => v * 2.5), 9, { color: BRASS, size: 0.04, life: 0.5 }); } return; }
     const rag = e.arm === 'rag-gun'; camera.localToWorld(_muzzle.set(rag ? 0.13 : 0.15, -0.13, rag ? -0.75 : -0.72)); hands.flash.visible = true; hands.flash.userData.left = rag ? 0.075 : 0.045; hands.flash.material.rotation = Math.random() * 6; flare(_muzzle.x, _muzzle.y, _muzzle.z, tone(DIP.yellow, DIP.orange, 0.4), rag ? (DARK ? 9 : 2) : DARK ? 4.5 : 1.1, rag ? 13 : 8, rag ? 0.12 : 0.07);
     for (const end of e.ends) { trail(_muzzle, _aimAt.set(end.x, end.y, end.z), rag ? 0.02 : 0.011, rag ? 0.09 : 0.06); if (!end.n || !end.what) continue; const d = [end.x - me.x, end.y - me.y - EYE, end.z - me.z], len = Math.hypot(...d); if (!rag) pin(end.x, end.y, end.z, d.map(v => v / len)); spray(end.x, end.y, end.z, end.n.map(v => v * 2.2), rag ? 3 : 5, { color: rag ? [DIP.red, DIP.cyan, DIP.yellow][Math.floor(Math.random() * 3)] : tone(PALETTE.foreground, '#ffffff', 0.3), size: rag ? 0.05 : 0.026, life: 0.4, spread: 1.6 }); if (!rag) hear('stick', end); }
     if (rag) spray(_muzzle.x, _muzzle.y, _muzzle.z, [Math.cos(me.yaw) * 7, 0.6, Math.sin(me.yaw) * 7], 14, { color: tone(PALETTE.foreground, NIGHT, 0.4), size: 0.09, life: 0.4, heavy: 1, spread: 2.4 });
@@ -117,7 +126,9 @@ function react(e) {
   } else if (e.type === 'wake') { hear(`wake ${e.kind}`, e); mark('wake', e, 0.9, 'heardWake'); }
   else if (e.type === 'warn') { hear(`warn ${e.kind}`, e); mark('warn', e, e.lasts, 'heardWarn'); }
   else if (e.type === 'throw') { mood.act = 1; hear('throw', e); mark('throw', e, 0.6, 'heardThrow'); }
-  else if (e.type === 'leap') { mood.act = 1; hear('leap', e); mark('warn', e, 0.3, 'heardLeap'); }
+  else if (e.type === 'leap') { mood.act = 1; hear('leap', e); mark('warn', e, e.kind === 'bolt' ? 1 : 0.3, e.kind === 'shearman' ? 'heardLeap' : 'heardWarn'); if (e.kind === 'bolt') hear('roll', e); }
+  else if (e.type === 'flare') { hear('flare', e); mark('fall', e, 0.5); const high = e.y + 0.4; flare(e.x, high, e.z, tone(DIP.orange, DIP.yellow, 0.4), DARK ? 7 : 1.6, 11, 0.22); spray(e.x, high, e.z, [0, 2.4, 0], 26, { color: DIP.orange, size: 0.13, life: 0.5, heavy: -1, spread: 7, wet: false }); spray(e.x, high, e.z, [0, 1.5, 0], 12, { color: DIP.yellow, size: 0.07, life: 0.4, heavy: 0, spread: 9, wet: false }); }
+  else if (e.type === 'drain') { hear('drain'); const p = mill.pools.find(o => o.letter === e.letter), c = p?.cells[p.cells.length >> 1]; if (p) tell(say('drained', { side: sideOf({ x: (c % level.w + 0.5) * 2, z: (Math.floor(c / level.w) + 0.5) * 2 }) })); }
   else if (e.type === 'thread') { mood.act = 1; hear('thread', e); mark('throw', e, 0.4, 'heardThread'); trail(V3(...e.from), V3(...e.to), 0.035, 0.18); spray(...e.to, [0, 1, 0], 6, { color: PALETTE.red, size: 0.03, life: 0.3 }); }
   else if (e.type === 'stick') { hear('stick', e); spray(e.x, e.y, e.z, e.n.map(v => v * 2), 5, { color: DIP.orange, size: 0.03, life: 0.3, spread: 1.5 }); }
   else if (e.type === 'hurt') { hear('hurt'); hud.hurt = 1; hud.from = { x: e.x, z: e.z }; hud.arrow = 1; if (gory()) spray(me.x + Math.cos(me.yaw) * 0.5, me.y + EYE - 0.35, me.z + Math.sin(me.yaw) * 0.5, [0, 1, 0], 10, { size: 0.03, spread: 2 }); }
@@ -144,11 +155,11 @@ function standing() {
 const hud = { hit: 0, hurt: 0, arrow: 0, from: { x: 0, z: 0 }, gain: 0, danger: 0 }, damp_ = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt)), TITLE_VIEW = { x: 17.5, z: 33, y: 1.9, yaw: -0.95 };
 let was = 'title';
 function draw(dt, share = 0) {
-  if (state !== was) { if (state === 'title' || was === 'title') document.body.classList.toggle('playing', state !== 'title'); if (state === 'paused') { store(); if (document.pointerLockElement) document.exitPointerLock(); } if (state === 'title') offer(); was = state; }
+  if (state !== was) { if (state === 'title' || was === 'title') document.body.classList.toggle('playing', state !== 'title'); if (state === 'paused') { store(); if (document.pointerLockElement) document.exitPointerLock(); } if (state === 'title') { if (onward) { from = null; reset(); } offer(); } was = state; }
   document.body.classList.toggle('playing', state === 'playing' || state === 'paused');
   const moving = state === 'playing' && !chart ? dt * comfort.pace : ['over', 'won', 'title'].includes(state) ? dt : 0, k = clamp((time60 + share / 120 * comfort.pace) / DT, 0, 1), { me } = round; shared_.uTime.value += moving;
   // The view: between the last two steps, and turned at once by the mouse. The height follows steps softly.
-  if (state === 'title') { const t = calm() ? 0 : Math.sin(shared_.uTime.value * 0.12) * 0.22; Object.assign(view, { x: TITLE_VIEW.x, z: TITLE_VIEW.z, y: TITLE_VIEW.y - EYE, yaw: TITLE_VIEW.yaw + t }); }
+  if (state === 'title') { const t = calm() ? 0 : Math.sin(shared_.uTime.value * 0.12) * 0.22; const from_ = stage ? { x: level.start.x, z: level.start.z, y: level.start.y + 1.9, yaw: level.start.yaw } : TITLE_VIEW; Object.assign(view, { x: from_.x, z: from_.z, y: from_.y - EYE, yaw: from_.yaw + t }); }
   else { view.x = mix_(before.x, me.x, k); view.z = mix_(before.z, me.z, k); view.yaw = before.yaw + turnTo(before.yaw, me.yaw) * k + spin; view.y = calm() || Math.abs(view.y - me.y) > 3 ? me.y : damp_(view.y, me.y, 16, dt); }
   const fallen = round.over === 'lost' ? Math.min(1, (hud.fall = (hud.fall ?? 0) + dt * 1.8)) : hud.fall = 0; camera.position.set(view.x, view.y + EYE - fallen * fallen * 1.15, view.z); camera.rotation.set(0, -view.yaw - Math.PI / 2, fallen * 0.5); camera.updateMatrixWorld();
   drawMill(moving); drawCrowd(moving, k); drawHands(dt, moving); moveFx(moving, round); drawHud(dt);
@@ -157,6 +168,7 @@ function draw(dt, share = 0) {
 const resting = () => false;
 function drawMill(dt) {
   const t = shared_.uTime.value; mill.doors.forEach((d, i) => { const open = round.doors[i]; d.leaf.position.y = open * open * (3 - 2 * open) * (d.high - 0.06); });
+  for (const p of mill.pools) { const out_ = round.drained.includes(p.letter); p.low = damp_(p.low ?? 0, out_ ? 1 : 0, 2.2, dt); p.pool.position.y = -0.3 * p.low + (calm() ? 0 : Math.sin(t * 1.3) * 0.02); p.pool.visible = p.low < 0.97; if (!out_ && dt && Math.random() < dt * Math.min(14, p.cells.length * 0.35)) { const c = p.cells[Math.floor(Math.random() * p.cells.length)]; spray((c % level.w + Math.random()) * 2, p.y + 0.2, (Math.floor(c / level.w) + Math.random()) * 2, [0, 0.8, 0], 1, { color: tone(p.hue, PALETTE.foreground, 0.5), size: 0.3, life: 1.4, heavy: -0.6, spread: 0.3, wet: false }); } }
   if (dt && !calm()) { for (const m of mill.moving) { const b = (t / (LOOMBEAT * 7) + m.at) * Math.PI * 2; m.frames[0].position.y = m.y + Math.sin(b) * 0.13; m.frames[1].position.y = m.y - Math.sin(b) * 0.13; m.beater.position.z = m.z + Math.max(0, Math.sin(b * 2)) * 0.32; } for (const s of mill.shafts) if (s.spin) s.spin.rotation.x = t * 5; else s.sway.rotation.set(Math.sin(t * 1.1 + s.at) * 0.16, Math.sin(t * 0.7 + s.at * 2) * 0.12, 0); }
   for (const g of mill.goods) { if (g.holder.visible !== !round.goods[g.id].gone) g.holder.visible = !round.goods[g.id].gone; if (g.turns && !calm()) { g.holder.rotation.y += dt * 1.4; g.holder.position.y = round.goods[g.id].y + Math.sin(t * 2) * 0.06; } }
 }
@@ -169,8 +181,8 @@ function drawCrowd(dt, k) {
     if (!a.lit || (--a.look < 0 && !dead)) { lightAt(level, round.doors, f.x, f.y + 1.2, f.z, null, _bright); a.lit = { color: _bright.color.clone(), way: _bright.way.clone() }; a.look = 9; a.shown ??= a.lit.color.clone(); } a.shown.lerp(a.lit.color, 0.15);
     const joints = fx.wrecks.get(f.id)?.map((p, j) => _m[j].compose(p.at, p.turn, _one)) ?? jointsOf(f.kind, f, a, x, y, z, yaw); for (let j = 0; j < 11; j++) c.meshes[j].setMatrixAt(n, joints[j]);
     const worn = 0.72 + dice(f.id, 9) * 0.4, warm = (dice(f.id, 10) - 0.5) * 0.16; c.lit.setXYZ(n, Math.max(a.shown.r, 0.16) * (worn + warm), Math.max(a.shown.g, 0.16) * worn, Math.max(a.shown.b, 0.16) * (worn - warm)); c.way.setXYZ(n, a.lit.way.x, a.lit.way.y, a.lit.way.z); c.state.setXYZ(n, a.flash * (calm() ? 0.5 : 1), f.mode === 'warn' ? 0.35 + 0.65 * (1 - f.left / f.whole) : dead ? -0.12 : 0.1, f.kind === 'remnant' ? f.id % 3 : 0);
-    if (blobs < 80 && !fx.wrecks.has(f.id)) { const size = (f.kind === 'shearman' ? 2 : 1.5) * (1 + a.down * 0.5); _o.position.set(x - Math.cos(yaw) * a.down * 0.8, level.floor[cellOf(level, x, z)] + 0.02, z - Math.sin(yaw) * a.down * 0.8); _o.rotation.set(0, -yaw, 0); _o.scale.set(size * (1 + a.down * 0.6), 1, size); _o.updateMatrix(); fx.blobs.setMatrixAt(blobs++, _o.matrix); }
-    if (f.mode === 'warn' && f.aim && threads < 8) { const t = fx.threads[threads++], last = f.left < 0.25; _way.set(x, y + KINDS.overlooker.tall * 0.9, z); stretch(t, _way, _aimAt.set(...f.aim), last ? 0.022 : 0.008); t.material.opacity = last ? 1 : 0.65; }
+    if (blobs < 80 && !fx.wrecks.has(f.id)) { const size = ({ shearman: 2, lint: 0.8, bolt: 2.3, foreman: 2.6 }[f.kind] ?? 1.5) * (1 + a.down * 0.5); _o.position.set(x - Math.cos(yaw) * a.down * 0.8, level.floor[cellOf(level, x, z)] + 0.02, z - Math.sin(yaw) * a.down * 0.8); _o.rotation.set(0, -yaw, 0); _o.scale.set(size * (1 + a.down * 0.6), 1, size); _o.updateMatrix(); fx.blobs.setMatrixAt(blobs++, _o.matrix); }
+    if (f.mode === 'warn' && f.aim && threads < 8) { const t = fx.threads[threads++], last = f.left < 0.25; _way.set(x, y + KINDS[f.kind].tall * 0.9, z); stretch(t, _way, _aimAt.set(...f.aim), last ? 0.022 : 0.008); t.material.opacity = last ? 1 : 0.65; }
   });
   for (; threads < 8; threads++) fx.threads[threads].visible = false;
   for (const c of Object.values(crowd)) { for (const m of c.meshes) { m.count = c.n; m.instanceMatrix.needsUpdate = true; } c.lit.needsUpdate = c.way.needsUpdate = c.state.needsUpdate = true; } fx.blobs.count = blobs; fx.blobs.instanceMatrix.needsUpdate = true;
@@ -178,18 +190,18 @@ function drawCrowd(dt, k) {
 function drawHands(dt, moving) {
   const { me } = round, id = ARMS[me.arm].id, h = hands, show_ = state === 'playing' || state === 'paused'; h.root.visible = show_; if (!show_) return;
   if (h.now !== id) { if (h.now === null) { h.now = id; h.change = 0.6; } else if (h.change < 0.55) h.now = id; } for (const [name, m] of Object.entries(h.tools)) m.visible = name === h.now;
-  const rag = h.now === 'rag-gun', tack = h.now === 'tack-gun'; h.change = Math.max(0, h.change - dt * 4.5); h.kick = damp_(h.kick, 0, rag ? 6.5 : 17, moving); h.swing = Math.max(0, h.swing - moving * 3.4);
+  const rag = h.now === 'rag-gun', tack = ['tack-gun', 'bobbin-gun', 'shuttle', 'steam-lance'].includes(h.now); h.change = Math.max(0, h.change - dt * 4.5); h.kick = damp_(h.kick, 0, rag ? 6.5 : 17, moving); h.swing = Math.max(0, h.swing - moving * 3.4);
   lightAt(level, round.doors, me.x, me.y + 1.3, me.z, null, _bright); h.own.iLit.lerp(_bright.color.multiplyScalar(1.15), 0.12); h.own.iLit.r = Math.max(h.own.iLit.r, 0.3); h.own.iLit.g = Math.max(h.own.iLit.g, 0.3); h.own.iLit.b = Math.max(h.own.iLit.b, 0.3); h.own.iWay.set(-0.2, 0.55, 0.25).applyAxisAngle(V3(0, 1, 0), -view.yaw - Math.PI / 2);
   // Little movement: a slow lag behind the turn, a slight dip with the step. None in calm mode.
   const still = calm(), speed = Math.hypot(me.vx, me.vz) / SPEED; h.lag = damp_(h.lag ?? 0, still ? 0 : clamp(me.spin * 0.011, -0.05, 0.05), 12, dt); h.step = (h.step ?? 0) + moving * speed * 11; const sway = still ? 0 : speed * 0.007, s = h.swing, arc = Math.sin(Math.min(1, (1 - s) * 1.7) * Math.PI) * (s > 0 ? 1 : 0), dip = h.change > 0.55 ? (1 - h.change) / 0.45 : h.change / 0.55, load = rag && me.cool > 0.12 && me.cool < 0.58 ? Math.sin((me.cool - 0.12) / 0.46 * Math.PI) : 0;
   h.root.position.set((rag ? 0.11 : tack ? 0.13 : 0.17) + Math.sin(h.step) * sway - h.lag - arc * 0.2, -0.155 - Math.abs(Math.cos(h.step)) * sway - dip * 0.24 - load * 0.055 + h.kick * (rag ? 0.02 : 0.008) + arc * 0.06, -0.36 + h.kick * (rag ? 0.15 : tack ? 0.055 : 0) - arc * 0.2);
   h.root.rotation.set((still ? 0.4 : 1) * h.kick * (rag ? 0.42 : tack ? 0.12 : 0) - arc * 0.95 + load * 0.28 + dip * -0.5, (rag ? 0.05 : 0.07) - h.lag * 1.5 + arc * 0.75, load * 0.3 + arc * 0.5);
-  h.flash.userData.left = (h.flash.userData.left ?? 0) - dt; h.flash.visible = h.flash.userData.left > 0 && h.now !== 'hook'; h.flash.position.set(0, rag ? 0.05 : 0.06, rag ? -0.43 : -0.36); h.flash.scale.setScalar(rag ? 0.42 : 0.2);
+  h.flash.userData.left = (h.flash.userData.left ?? 0) - dt; h.flash.visible = h.flash.userData.left > 0 && !['hook', 'shuttle', 'steam-lance'].includes(h.now); h.flash.position.set(0, rag ? 0.05 : 0.06, rag ? -0.43 : -0.36); h.flash.scale.setScalar(rag ? 0.42 : 0.2);
 }
 function drawCards() { $('cards').replaceChildren(...round.me.cards.map(kind => { const c = document.createElement('canvas'); c.width = 128; c.height = 80; drawCard(c.getContext('2d'), kind, 128, 80); c.setAttribute('role', 'img'); c.setAttribute('aria-label', cardName(kind)); return c; })); }
 let toolsShown = '';
 function drawHud(dt) {
-  const { me } = round, arm = ARMS[me.arm]; put_('hp', String(me.hp)); put_('pad', String(me.pad)); $('plate-hp').style.setProperty('--full', `${me.hp}%`); $('plate-pad').style.setProperty('--full', `${me.pad}%`); $('plate-hp').classList.toggle('low', me.hp <= 30); $('plate-pad').hidden = !me.pad; put_('ammo', arm.uses ? String(me.ammo[arm.uses]) : '∞'); put_('ammo-name', say(arm.uses ?? arm.id)); $('plate-ammo').classList.toggle('low', !!arm.uses && me.ammo[arm.uses] < (arm.id === 'rag-gun' ? 3 : 12));
+  const { me } = round, arm = ARMS[me.arm]; put_('hp', String(me.hp)); put_('pad', String(me.pad)); $('plate-hp').style.setProperty('--full', `${me.hp}%`); $('plate-pad').style.setProperty('--full', `${me.pad}%`); $('plate-hp').classList.toggle('low', me.hp <= 30); $('plate-pad').hidden = !me.pad; put_('ammo', arm.uses ? String(me.ammo[arm.uses]) : '∞'); put_('ammo-name', say(arm.uses ?? arm.id)); $('plate-ammo').classList.toggle('low', !!arm.uses && me.ammo[arm.uses] < ({ 'rag-gun': 3, shuttle: 2, 'bobbin-gun': 30, 'steam-lance': 30 }[arm.id] ?? 12));
   put_('place', placeName()); put_('cut', say('of', { n: round.tally.kills, all: round.foes.length }));
   const tools = `${me.arms} ${me.arm}`; if (tools !== toolsShown) { toolsShown = tools; $('tools').replaceChildren(...me.arms.map(n => { const el = document.createElement('span'), b = document.createElement('b'); el.className = `tool${n === me.arm ? ' on' : ''}`; b.textContent = n + 1; el.append(b, ` ${say(ARMS[n].id)}`); return el; })); }
   const door = state === 'playing' ? doorAhead(round) : -1, tip = door >= 0 && !(level.doors[door].secret) ? 'opens' : ''; if (drawHud.tip !== tip) { drawHud.tip = tip; if (tip) fill($('tip'), 'opens', { key: `{${keyFor('use')}}` }); else $('tip').textContent = ''; }
