@@ -33,6 +33,9 @@ function reset() {
 function remember() { const { me } = round; before.x = me.x; before.z = me.z; before.yaw = me.yaw; round.foes.forEach((f, i) => { const b = before.foes[i] ??= {}; b.x = f.x; b.y = f.y; b.z = f.z; b.yaw = f.yaw; }); }
 function store() { if (FIXED_SEED || state !== 'playing' && state !== 'paused' || !round || round.over) return; saved.set('state', keep(round)); }
 addEventListener('pagehide', store);
+// The mill does not wait, so turning to another window pauses the game.
+function turnAway() { if (state === 'playing') { show('paused'); store(); } }
+addEventListener('blur', turnAway); document.addEventListener('visibilitychange', () => { if (document.hidden) turnAway(); });
 
 // ---- Input -------------------------------------------------------------------------------------------------------
 // The mouse is taken with a click in the picture. The browser gives it back on Esc, and that pauses the game.
