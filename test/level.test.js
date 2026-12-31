@@ -54,7 +54,7 @@ test('ids, names and texts are checked to the letter', () => {
 });
 test('numbers may reach their bounds and not pass them', () => {
   for (const [light, ok] of [[0, true], [1, true], [-0.01, false], [1.01, false]]) wrong(d => { d.areas.a.light = light; }, ...ok ? [] : ['value a.light']);
-  wrong(d => { Object.assign(d.areas.a, { floor: 3, ceiling: 4 }); }, 'low a'); wrong(d => { Object.assign(d.areas.a, { floor: 1, ceiling: 2.7 }); }); for (const key of ['floor', 'ceiling']) { wrong(d => { delete d.areas.X[key]; }, `missing X.${key}`); wrong(d => { delete d.areas.a[key]; }, `missing a.${key}`); }
+  wrong(d => { Object.assign(d.areas.a, { floor: 3, ceiling: 4 }); }, 'low a'); wrong(d => { Object.assign(d.areas.a, { floor: 0, ceiling: 1.7 }); }); for (const key of ['floor', 'ceiling']) { wrong(d => { delete d.areas.X[key]; }, `missing X.${key}`); wrong(d => { delete d.areas.a[key]; }, `missing a.${key}`); }
 });
 test('a grid is at least 3 and at most 96 cells each way, and all of it text', () => {
   wrong(d => { d.plan = [...d.plan.slice(1), 7]; }, 'grid size'); wrong(d => { d.areas = 'ab'; }, 'missing lists'); wrong(d => { d.things = 5; }, 'missing lists');

@@ -736,7 +736,6 @@ function faults(data, kinds) {
   for (const [letter, entry] of Object.entries(areas)) {
     if ('door' in entry) fields(entry, DOOR, [], letter);
     else if ('exit' in entry) fields(entry, EXIT, ['floor', 'ceiling'], letter);
-    // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
     else { fields(entry, AREA, ['floor', 'ceiling'], letter); if (entry.window !== true && !entry.machine && entry.ceiling - entry.floor < HEAD) bad('low', letter); }
   }
   const sorts = thingRules(kinds);
