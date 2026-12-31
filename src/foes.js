@@ -96,9 +96,8 @@ export function stepFoe(r, f, dt, out) {
   if (f.sees && d < 12 && Math.abs(goal.y - f.y) < 0.7 && (goal !== r.me || cells < d)) { if (kind.does === 'slash' && d > 3.5) to += Math.sin(r.t * 4 + f.id * 2) * 0.6; }
   else {
     const here = cellOf(r.level, f.x, f.z), next = downhill(r.level, r.map, here);
-    // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
-    if (next === here && goal === r.me && d > 3) { head(f, way, dt); return; }                 // no way there: it waits, and still attacks what it sees
-    if (next !== here) to = Math.atan2((Math.floor(next / r.level.w) + 0.5) * 2 - f.z, (next % r.level.w + 0.5) * 2 - f.x);
+    if (next === here) { head(f, way, dt); return; }                 // no way there: it waits, and still attacks what it sees
+    to = Math.atan2((Math.floor(next / r.level.w) + 0.5) * 2 - f.z, (next % r.level.w + 0.5) * 2 - f.x);
   }
   head(f, to, dt); go(r, f, to, kind.speed, dt);
 }

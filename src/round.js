@@ -28,7 +28,7 @@ function mapped(r) {
   // Doors never shut again, so how many are open says which.
   // Stryker disable next-line EqualityOperator: counting the shut ones would do as well
   const { level, me } = r, open = r.doors.filter(d => d >= AJAR).length, stand = footing(level, r.doors, me.x, me.z), kept = MAPS.get(r) ?? { map: new Uint16Array(level.n) };
-  // Stryker disable next-line ConditionalExpression,CallExpression: without it the same map is worked out again and again
+  // Stryker disable next-line ConditionalExpression,CallExpression,ObjectLiteral: without it the same map is worked out again and again
   if (kept.here !== stand || kept.open !== open) { flood(level, r.doors, stand, false, kept.map); Object.assign(kept, { here: stand, open }); MAPS.set(r, kept); }
   r.map = kept.map;
 }
@@ -142,6 +142,7 @@ export function around(r) {
   return {
     letter: level.letter[cellOf(level, me.x, me.z)], hp: me.hp, pad: me.pad, cards: me.cards, arm: ARMS[me.arm].id, ammo: me.ammo[ARMS[me.arm].uses],
     foes: r.foes.filter(f => f.mode !== 'dead' && seen(f)).map(f => spot(f.kind, f)).sort(near), goods: r.goods.filter(g => !g.gone && seen(g)).map(g => spot(g.what, g)).sort(near),
+    // Stryker disable next-line ArithmeticOperator: the four sides are the same ones backwards
     doors: level.doors.map((door, k) => ({ ...spot(door.kind, middle(r, k)), door, open: r.opening[k] })).filter(({ door }) => !door.secret && door.cells.some(c => [1, -1, level.w, -level.w].some(d => level.zone[c + d] === zone))).map(({ what, side: s, far, open }) => ({ what, side: s, far, open })).sort(near),
   };
 }
@@ -152,15 +153,15 @@ export function resume(level, data) {
   try {
     if (data.id !== level.id || data.over !== null) return null;
     const fresh = begin(level, data.how, data.seed), same = (a, b) => {
-      if (a === null || b === null) return true;
+      if (a === null) return true;
       if (typeof a !== typeof b || Array.isArray(a) !== Array.isArray(b)) return false;
       if (typeof a === 'number') return Number.isFinite(b);
       return typeof a !== 'object' || Array.isArray(a) || Object.keys(a).every(key => key in b && same(a[key], b[key]));
     };
     for (const key of ['doors', 'opening', 'fired', 'seen', 'foes', 'goods']) if (data[key].length !== fresh[key].length || !data[key].every((v, i) => same(fresh[key][i], v))) return null;
     if (!same({ ...fresh, level: 0, map: 0 }, { ...data, level: 0, map: 0 })) return null;
-    const { me } = data, here = b => { const c = cellOf(level, b.x, b.z); return c >= 0 && c < level.n && !level.solid[c]; };
+    const { me } = data, here = b => { const c = cellOf(level, b.x, b.z); return level.solid[c] === 0; };
     if (!here(me) || me.hp <= 0 || me.hp > 100 || !me.arms.includes(me.arm) || me.arms.some(a => !ARMS[a]) || !data.foes.every(f => here(f) && KINDS[f.kind] && f.foe < data.foes.length) || !data.shots.every(s => here(s) && data.foes[s.by])) return null;
-    const r = { ...structuredClone(data), level }; look(r, []); return r;
+    const r = { ...structuredClone(data), level }; mapped(r); return r;
   } catch { return null; }
 }
