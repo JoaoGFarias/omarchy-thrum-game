@@ -77,4 +77,4 @@ async () => {
   out.cardShown = $('cards').children.length === 1;
   out.saved = JSON.parse(localStorage.getItem(`omarchy-game:${T.name}:state`))?.me.cards[0] === 'comb';
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, errs });
-};
+}

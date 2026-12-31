@@ -58,4 +58,4 @@ async () => {
   await wait(100);
   out.pauseFocus = document.activeElement.closest('#paused') !== null;
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, errs });
-};
+}

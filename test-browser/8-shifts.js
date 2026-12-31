@@ -76,4 +76,4 @@ async () => {
   out.end = $('over-title').textContent === T.words.episode;
   T.show('title');
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, errs, ids });
-};
+}

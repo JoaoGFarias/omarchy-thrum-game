@@ -90,4 +90,4 @@ async () => {
   }
   localStorage.clear();
   return JSON.stringify({ ok: !errs.length, errs });
-};
+}

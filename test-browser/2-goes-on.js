@@ -42,4 +42,4 @@ async () => {
   await key('n', 'KeyN');
   out.fresh = await until(() => T.state === 'playing' && !T.r.me.cards.length);
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, errs });
-};
+}

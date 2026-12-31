@@ -61,4 +61,4 @@ async () => {
   await press(9);
   out.goesOn = await until(() => T.state === 'playing');
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, errs });
-};
+}
