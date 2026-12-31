@@ -2,7 +2,7 @@ async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); for (let i
   // All five shifts: chosen on the title, seen, fought in, and one leading to the next with the tools carried along.
   const out = {}, errs = [], $ = id => document.getElementById(id), frames = async n => { for (let i = 0; i < n; i++) await new Promise(r => requestAnimationFrame(r)); }, until = async f => { for (let i = 0; i < 200 && !f(); i++) await wait(30); return !!f(); }; addEventListener("error", e => errs.push(e.message));
   const key = async (k, c = k) => { for (const type of ["keydown", "keyup"]) { (document.activeElement ?? window).dispatchEvent(new KeyboardEvent(type, { key: k, code: c, bubbles: true, cancelable: true })); await frames(3); } }, store = name => JSON.parse(localStorage.getItem(`omarchy-game:${T.name}:${name}`) ?? "null");
-  localStorage.clear(); await key("Escape"); if (T.state !== "title") { await key("q", "KeyQ"); } out.onlyTheFirst = [...$("shifts").children].map(b => b.disabled).join() === "false,true,true,true,true";
+  localStorage.clear(); T.stage(0); out.onlyTheFirst = [...$("shifts").children].map(b => b.disabled).join() === "false,true,true,true,true";
   $("begin").hidden ? $("fresh").click() : $("begin").click(); await until(() => T.state === "playing"); const ids = [];
   for (let n = 0; n < 5; n++) {
     ids.push(T.level.id.slice(5)); const { me } = T.r; await frames(3);
@@ -14,4 +14,4 @@ async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); for (let i
     if (n < 4) { if (!$("over-how").textContent.includes(T.words.nextShift.split("{")[0].trim())) errs.push("no word of the next"); if (store("reached") !== n + 1) errs.push(`reached ${store("reached")}`); await wait(700); $("again").click(); await until(() => T.state === "playing" && T.level.id.slice(5) !== ids.at(-1)); if (T.r.me.arms.length !== 6 || T.r.me.pad !== 40) errs.push("tools not carried"); }
   }
   out.all = ids.join() === "clocking-on,carding-room,weaving-shed,dye-house,boilers"; out.end = $("over-title").textContent === T.words.episode;
-  await wait(700); await key("Escape"); return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, errs, ids }); }
+  T.show("title"); return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, errs, ids }); }
