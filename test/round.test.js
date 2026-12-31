@@ -121,6 +121,21 @@ test('events open, wake and say, each once', () => {
 });
 test('a secret counts when you step in, and the exit ends the round', () => { const r = room([[1, 1, '@']], {}, {}, ['##########', '#aaaSssaX#', '##########']); assert.equal(until(r, 'door', { ahead: 1, use: true }).secret, true); until(r, 'secret', { ahead: 1 }); assert.equal(r.found, 1); until(r, 'won', { ahead: 1 }); assert.equal(r.over, 'won'); });
 
+test('a round begins like this', () => {
+  const r = room([[1, 3, '@'], [4, 3, 't'], [5, 3, 'J'], [6, 3, 'r']], {}, { things: { J: { item: 'rags', from: 'hard' } } }), { me, foes, goods, ...rest } = keep(r);
+  assert.deepEqual(rest, { id: 'test/room', how: { skill: 1, help: 2, auto: false, turn: 1 }, t: 0, tick: 0, seed: 5, over: null, by: null, noise: false, starts: [], doors: [], opening: [], shots: [], fired: [], seen: [false, false], found: 0, tally: { shots: 0, good: 0, hits: 0, kills: 0, hurt: 0, goods: 0 } });
+  assert.deepEqual(me, { x: 3, y: 0, z: 7, yaw: 0, r: 0.36, vx: 0, vz: 0, spin: 0, held: 0, hp: 100, pad: 0, cards: [], arms: [0, 1], arm: 1, cool: 0, swap: 0, whirl: 0, dry: false, ammo: { tacks: 50, rags: 0 } }); assert.deepEqual(goods, [{ id: 0, sort: 'item', what: 'tacks', x: 9, y: 0, z: 7, gone: false }]); assert.equal(foes.length, 1);
+});
+test('a door on another height is out of reach, and so are things', () => { const r = room([[4, 1, '@']], {}, {}, LONG); r.me.y = 0.9; assert.equal(doorAhead(r), 0); r.me.y = 1.2; assert.equal(doorAhead(r), -1); const g = room([[1, 3, '@'], [1, 4, 't']]); g.goods[0].z = 7.5; g.goods[0].y = 1.2; play(g); assert.equal(g.goods[0].gone, false); g.goods[0].y = 0.9; play(g); assert.equal(g.goods[0].gone, true); });
+test('a tool found twice is carried once, in its place, and changing tools hides no wait and no click', () => {
+  const r = room([[1, 3, '@'], [2, 3, 'G'], [3, 3, 'G']]); r.me.arms = [1, 0]; play(r, { ahead: 1 }, 30); assert.deepEqual(r.me.arms, [0, 1, 2]); r.me.cool = 0.8; play(r, { pick: 1 }); near(r.me.cool, 0.8 - DT, 1e-9); r.me.cool = 0; play(r, { pick: 2 }); near(r.me.cool, 0.22 - DT, 1e-9);
+  r.me.ammo = { tacks: 0, rags: 0 }; r.me.cool = 0; const out = [...play(r, { fire: true }, 5), ...play(r, { fire: true, pick: 3 }), ...play(r, { fire: true }, 30)]; assert.deepEqual(kindsOf(out), ['empty', 'swap', 'empty']);
+});
+test('whoever stands still falls too, a mend counts once, and after the end nothing moves', () => {
+  const r = room([[1, 3, '@']]); r.me.y = 2; play(r, {}, 60); assert.equal(r.me.y, 0); const s = room([[1, 1, '@']], {}, {}, ['##########', '#aaaSssaX#', '##########']), out = [...play(s, { ahead: 1, use: true }, 60)]; assert.equal(out.filter(e => e.type === 'secret').length, 1); assert.equal(s.found, 1);
+  until(s, 'won', { ahead: 1 }); const { t, tick } = s; play(s, { ahead: 1 }, 3); assert.deepEqual([s.t, s.tick], [t, tick]);
+});
+
 // ---- Text, saves and sameness
 test('the room can be told in words', () => { const r = room([[3, 1, '@'], [4, 1, 'r'], [1, 1, 't'], [2, 1, 'L'], [6, 1, 'r']], {}, {}, LONG); const a = around(r); assert.deepEqual(a.foes, [{ what: 'remnant', side: 'ahead', far: 2 }]); assert.deepEqual(a.goods, [{ what: 'liniment', side: 'behind', far: 2 }, { what: 'tacks', side: 'behind', far: 4 }]); assert.deepEqual(a.doors, [{ what: 'plain', side: 'ahead', far: 4, open: false }]); r.me.yaw = Math.PI / 2; assert.equal(around(r).foes[0].side, 'left'); r.me.yaw = -Math.PI / 2; assert.equal(around(r).foes[0].side, 'right'); assert.equal(a.ammo, 50); });
 test('a kept round goes on exactly as it would have', () => { const l = readLevel(JSON.parse(fs.readFileSync(new URL('../src/levels/clocking-on.json', import.meta.url), 'utf8'))), a = begin(l, { skill: 1 }, 3), next = bot(a, { seed: 3 }), keys = []; for (let i = 0; i < 1800; i++) { const k = next(); keys.push(k); step(a, k); if (i === 1200) a.half = keep(a); } const { half, ...rest } = a, b = resume(l, half); assert.ok(b); for (const k of keys.slice(1201)) step(b, k); assert.deepEqual(keep(b), keep({ ...rest })); });

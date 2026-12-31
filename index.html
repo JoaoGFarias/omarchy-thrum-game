@@ -1183,9 +1183,11 @@ function begin(level, how, seed) {
 // What isn't kept, because it follows from the rest: the map to the player.
 const MAPS = new WeakMap();
 function mapped(r) {
-  const { level, me } = r, open = r.doors.reduce((n, d) => n * 2 + (d >= AJAR ? 1 : 0), 0);
-  const kept = MAPS.get(r) ?? { map: new Uint16Array(level.n) };
-  const stand = footing(level, r.doors, me.x, me.z); if (kept.here !== stand || kept.open !== open) { flood(level, r.doors, stand, false, kept.map); kept.here = stand; kept.open = open; MAPS.set(r, kept); }
+  // Doors never shut again, so how many are open says which.
+  // Stryker disable next-line EqualityOperator: counting the shut ones would do as well
+  const { level, me } = r, open = r.doors.filter(d => d >= AJAR).length, stand = footing(level, r.doors, me.x, me.z), kept = MAPS.get(r) ?? { map: new Uint16Array(level.n) };
+  // Stryker disable next-line ConditionalExpression,CallExpression: without it the same map is worked out again and again
+  if (kept.here !== stand || kept.open !== open) { flood(level, r.doors, stand, false, kept.map); Object.assign(kept, { here: stand, open }); MAPS.set(r, kept); }
   r.map = kept.map;
 }
 function look(r, out) {
@@ -1201,8 +1203,8 @@ function happen(r, cause, what, out) {
     if (r.fired[i] || event.when[cause] !== what) return;
     r.fired[i] = true;
     for (const act of event.then) {
-      if (act.open) r.level.doors.forEach((door, k) => { if (door.letter === act.open) openDoor(r, k, out); });
-      if (act.wake) for (const f of r.foes) if (r.level.letter[cellOf(r.level, f.x, f.z)] === act.wake) notice(f, out, 0.6);
+      r.level.doors.forEach((door, k) => { if (door.letter === act.open) openDoor(r, k, out); });
+      for (const f of r.foes) if (r.level.letter[cellOf(r.level, f.x, f.z)] === act.wake) notice(f, out, 0.6);
       if (act.say) out.push({ type: 'say', text: act.say, x: r.me.x, y: r.me.y, z: r.me.z });
     }
   });
@@ -1217,6 +1219,7 @@ function doorAhead(r) {
     if (r.opening[k]) return;
     for (const c of door.cells) {
       const x = (c % level.w + 0.5) * 2, z = (Math.floor(c / level.w) + 0.5) * 2, d = Math.hypot(x - me.x, z - me.z);
+      // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
       if (d < near && Math.abs(level.floor[c] - me.y) < 1 && Math.abs(turnTo(me.yaw, Math.atan2(z - me.z, x - me.x))) < 1.05) { near = d; best = k; }
     }
   });
@@ -1231,6 +1234,7 @@ function use(r, out) {
 function take(r, out) {
   const { me } = r;
   for (const g of r.goods) {
+    // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
     if (g.gone || Math.hypot(g.x - me.x, g.z - me.z) > 1.1 || Math.abs(g.y - me.y) > 1) continue;
     const { what } = g;
     if (g.sort === 'card') me.cards.push(what);
@@ -1238,7 +1242,7 @@ function take(r, out) {
     else if (what in HOLDS) { if (me.ammo[what] >= HOLDS[what]) continue; me.ammo[what] = Math.min(HOLDS[what], me.ammo[what] + GIVES[what]); }
     else { const part = what === 'padding' ? 'pad' : 'hp'; if (me[part] >= 100) continue; me[part] = Math.min(100, me[part] + GIVES[what]); }
     g.gone = true; r.tally.goods++; out.push({ type: 'take', sort: g.sort, what, x: g.x, y: g.y, z: g.z });
-    if (g.sort === 'card') happen(r, 'take', what, out);
+    happen(r, 'take', what, out);
   }
 }
 function swap(r, n, out) { const { me } = r; if (n === me.arm || !me.arms.includes(n)) return; me.arm = n; me.cool = Math.max(me.cool, 0.22); me.dry = false; out.push({ type: 'swap', arm: ARMS[n].id, x: me.x, y: me.y, z: me.z }); }
@@ -1246,13 +1250,16 @@ function swap(r, n, out) { const { me } = r; if (n === me.arm || !me.arms.includ
 function step(r, input) {
   const out = [], { me, level, how } = r;
   if (r.over) return out;
-  r.t += DT; r.tick++; r.noise = false; r.starts = r.starts.filter(t => r.t - t < 0.5);
+  r.t += DT; r.tick++; r.noise = false;
+  // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
+  r.starts = r.starts.filter(t => r.t - t < 0.5);
 
   // Turning by key starts slowly, for aiming, and speeds up; it slows down over a foe as well.
   const target = onTarget(r), held = input.turn !== 0;
   me.held = held ? me.held + DT : 0;
   const want = input.turn * (1.7 + 2.3 * Math.min(1, me.held / 0.28)) * how.turn * (target ? 1 - 0.16 * how.help : 1);
   me.spin += (want - me.spin) * (1 - Math.exp(-DT * 28));
+  // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
   if (!held && Math.abs(me.spin) < 0.01) me.spin = 0;
   if (input.back && !me.whirl) me.whirl = Math.PI;
   const whirl = Math.min(me.whirl, Math.PI * DT / 0.16); me.whirl -= whirl;
@@ -1262,19 +1269,22 @@ function step(r, input) {
   const len = Math.max(1, Math.hypot(input.ahead, input.side)), c = Math.cos(me.yaw), s = Math.sin(me.yaw);
   const vx = (c * input.ahead - s * input.side) / len * SPEED, vz = (s * input.ahead + c * input.side) / len * SPEED, k = 1 - Math.exp(-DT * 20);
   me.vx += (vx - me.vx) * k; me.vz += (vz - me.vz) * k;
+  // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
   if (Math.hypot(me.vx, me.vz) > 0.02) walk(level, r.doors, me, me.vx * DT, me.vz * DT, DT); else { me.vx = me.vz = 0; walk(level, r.doors, me, 0, 0, DT); }
 
-  if (input.pick) swap(r, input.pick - 1, out);
+  swap(r, input.pick - 1, out);
   if (input.next) swap(r, me.arms[(me.arms.indexOf(me.arm) + 1) % me.arms.length], out);
   if (input.use) use(r, out);
   me.cool -= DT;
+  // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
   if (input.fire || (how.auto && target && (!ARMS[me.arm].reach || Math.hypot(target.x - me.x, target.z - me.z) < 2.4))) fire(r, out); else me.dry = false;
+  // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
   if (me.cool < 0) me.cool = 0;
   take(r, out);
-  r.opening.forEach((moving, i) => { if (moving && r.doors[i] < 1) r.doors[i] = Math.min(1, r.doors[i] + DT / 0.45); });
+  r.opening.forEach((moving, i) => { if (moving) r.doors[i] = Math.min(1, r.doors[i] + DT / 0.45); });
   look(r, out);
 
-  if (r.noise) { const heard = flood(level, r.doors, footing(level, r.doors, me.x, me.z), true); for (const f of r.foes) if (f.mode === 'idle' && heard[cellOf(level, f.x, f.z)] <= HEARS) notice(f, out, 0.7 + (f.id % 5) * 0.15); }
+  if (r.noise) { const heard = flood(level, r.doors, footing(level, r.doors, me.x, me.z), true); for (const f of r.foes) if (heard[cellOf(level, f.x, f.z)] <= HEARS) notice(f, out, 0.7 + (f.id % 5) * 0.15); }
   for (const f of r.foes) stepFoe(r, f, DT, out);
   stepShots(r, DT, out); makeRoom(r, DT);
   if (!r.over && level.exit[cellOf(level, me.x, me.z)]) { r.over = 'won'; out.push({ type: 'won', x: me.x, y: me.y, z: me.z }); }
@@ -1284,6 +1294,7 @@ function step(r, input) {
 // What a player would want to know, for the text that is read out: foes in sight, doors and goods near, by direction.
 function around(r) {
   const { me, level } = r, from = { x: me.x, y: me.y + EYE, z: me.z }, zone = level.zone[cellOf(level, me.x, me.z)];
+  // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
   const side = o => { const a = turnTo(me.yaw, Math.atan2(o.z - me.z, o.x - me.x)); return Math.abs(a) < 0.79 ? 'ahead' : Math.abs(a) > 2.36 ? 'behind' : a > 0 ? 'right' : 'left'; }, seen = o => clear(level, r.doors, from, { x: o.x, y: o.y + 1, z: o.z });
   const spot = (what, o) => ({ what, side: side(o), far: Math.round(Math.hypot(o.x - me.x, o.z - me.z)) }), near = (a, b) => a.far - b.far;
   return {
