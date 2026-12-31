@@ -5,8 +5,10 @@
 export const CELL = 2, STEP_UP = 0.6, HEAD = 1.7;
 export const HARDER = ['easy', 'normal', 'hard'], FACES = { east: 0, south: Math.PI / 2, west: Math.PI, north: -Math.PI / 2 };
 export const CARDS = ['comb', 'hook', 'knot'], ITEMS = ['tacks', 'rags', 'liniment', 'liniment-large', 'padding'];
+// Stryker disable all: lists of names and limits, which a test could only repeat
 const WALLS = ['brick', 'plank', 'tile', 'plaster', 'iron'], GROUNDS = ['flags', 'boards', 'cobbles', 'iron'], DYES = ['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'magenta', 'accent'];
 const LIMIT = { size: 96, foes: 150, events: 10 };
+// Stryker restore all
 const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
 const word = v => typeof v === 'string' && v.length > 0 && v.length < 400;

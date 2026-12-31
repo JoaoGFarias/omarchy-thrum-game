@@ -48,7 +48,7 @@ const keyFor = action => ACTIONS[action].at(-1).toUpperCase(), keysFor = (...act
 function setKeys() {
   if (!KEYS[comfort.keys]) comfort.keys = 'both';
   for (const [action, keys] of Object.entries(KEYS[comfort.keys])) ACTIONS[action] = ARROW[action] ? [ARROW[action], ...keys] : keys; for (const [button, action] of Object.entries(PAD_FOR)) PAD[button] = ACTIONS[action][0];
-  for (const [id, text] of Object.entries({ 'key-move': `↑ ↓ ← → / ${keysFor('up', 'left', 'down', 'right')}`, 'key-step': keysFor('stepLeft', 'stepRight'), 'key-arms': `1 2 3 / ${keysFor('next')}`, 'key-use': keysFor('use'), 'key-back': keysFor('back'), 'key-chart': keysFor('chart'), 'key-info': keysFor('info') })) $(id).textContent = text;
+  for (const [id, text] of Object.entries({ 'key-move': `↑ ↓ ← → / ${keysFor('up', 'left', 'down', 'right')}`, 'key-step': ACTIONS.stepLeft.map((key, i) => `${key} ${ACTIONS.stepRight[i]}`).join(' / ').toUpperCase(), 'key-arms': `1 2 3 / ${keysFor('next')}`, 'key-use': keysFor('use'), 'key-back': keysFor('back'), 'key-chart': keysFor('chart'), 'key-info': keysFor('info') })) $(id).textContent = text;
   drawHud.tip = null;
 }
 

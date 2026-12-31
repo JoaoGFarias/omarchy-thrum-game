@@ -6,6 +6,7 @@ import { walk, ray, clear, downhill } from './space.js';
 
 // hp, speed in m/s, r and tall in m, warn: how long an attack shows itself first, every: time between attacks, far: from
 // how far it attacks, near: where it stops coming closer, sore: the damage in one go that makes it flinch.
+// Stryker disable all: numbers to tune by playing; the bot, not a unit test, says whether they are good
 export const KINDS = {
   remnant: { hp: 25, speed: 2, r: 0.42, tall: 1.85, warn: 0.5, rest: 0.45, every: 1.7, near: 5, far: 17, sore: 10, does: 'throw', damage: 12, flies: 6 },
   overlooker: { hp: 35, speed: 2, r: 0.4, tall: 2.35, warn: 0.8, rest: 0.6, every: 2.4, near: 9, far: 30, sore: 20, does: 'thread', damage: 16, holds: 0.25 },
@@ -14,6 +15,7 @@ export const KINDS = {
 // By difficulty: how much their hits hurt, how long they warn, how fast shots fly, how many may start an attack in half a second.
 export const SKILL = [{ hurt: 0.5, warn: 1.35, flies: 0.85, starts: 2 }, { hurt: 1, warn: 1, flies: 1.1, starts: 3 }, { hurt: 1.2, warn: 0.8, flies: 1.3, starts: 5 }];
 export const EYE = 1.6, SEES = 26, HEARS = 13, GRUDGE = 6, FLINCH = 0.35, ROOM = 1.7;      // ROOM: how near to you anybody comes, in m, so that one figure never fills the view
+// Stryker restore all
 const TURN = Math.PI * 2;
 export const turnTo = (from, to) => { const d = (to - from) % TURN; return d > Math.PI ? d - TURN : d < -Math.PI ? d + TURN : d; };
 

@@ -3,15 +3,19 @@ import { KINDS, EYE, chest, hurtFoe, turnTo } from './foes.js';
 import { ray, clear } from './space.js';
 
 // uses: what it fires, or nothing. rate: shots a second. push: how hard it shoves, in m/s.
+// Stryker disable all: numbers to tune by playing; the bot, not a unit test, says whether they are good
 export const ARMS = [
   { id: 'hook', damage: 35, rate: 2.2, reach: 2.7, arc: 0.7, push: 3.5, quiet: true },
   { id: 'tack-gun', uses: 'tacks', damage: 12, rate: 4, push: 1 },
   { id: 'rag-gun', uses: 'rags', damage: 9, rate: 1.1, push: 1.5, spread: [[-0.13, 0.02], [-0.09, -0.03], [-0.05, 0.04], [-0.015, -0.01], [0.015, 0.03], [0.05, -0.04], [0.09, 0.01], [0.13, -0.02]] },
 ];
+// Stryker restore all
 export const armOf = id => ARMS.findIndex(a => a.id === id);
+// Stryker disable all: numbers to tune by playing; the bot, not a unit test, says whether they are good
 export const START = { tacks: 50, rags: 0 }, HOLDS = { tacks: 200, rags: 40 }, GIVES = { tacks: 20, rags: 6, liniment: 15, 'liniment-large': 40, padding: 40 };
 // How far beside a foe the aim may be and still count, in radians, by the strength of the help.
 export const HELP = [0, 0.035, 0.075, 0.13], SHOT = 60;
+// Stryker restore all
 
 // The foe nearest to the middle of the view that can be seen and is close enough to it, or null.
 export function onTarget(r, extra = HELP[r.how.help]) {

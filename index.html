@@ -95,7 +95,7 @@
     <tr><td class="key" id="key-chart"></td><td data-say="kChart"></td></tr>
     <tr><td class="key" data-say="mouse"></td><td data-say="kMouse"></td></tr>
     <tr><td class="key">Esc / P</td><td data-say="kPause"></td></tr>
-    <tr><td class="key">M / O</td><td><span data-say="kMute"></span>. <span data-say="kOptions"></span></td></tr>
+    <tr><td class="key">M / O</td><td><span data-say="kMute"></span> / <span data-say="kOptions"></span></td></tr>
     <tr><td class="key" id="key-info"></td><td data-say="kInfoHere"></td></tr>
   </table>
   <p class="dim" data-say="close"></p>
@@ -694,8 +694,10 @@ function _sharpen(dt) { if (FIXED_SEED) return; const share = _pace(dt); if (sha
 const CELL = 2, STEP_UP = 0.6, HEAD = 1.7;
 const HARDER = ['easy', 'normal', 'hard'], FACES = { east: 0, south: Math.PI / 2, west: Math.PI, north: -Math.PI / 2 };
 const CARDS = ['comb', 'hook', 'knot'], ITEMS = ['tacks', 'rags', 'liniment', 'liniment-large', 'padding'];
+// Stryker disable all: lists of names and limits, which a test could only repeat
 const WALLS = ['brick', 'plank', 'tile', 'plaster', 'iron'], GROUNDS = ['flags', 'boards', 'cobbles', 'iron'], DYES = ['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'magenta', 'accent'];
 const LIMIT = { size: 96, foes: 150, events: 10 };
+// Stryker restore all
 const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
 const word = v => typeof v === 'string' && v.length > 0 && v.length < 400;
@@ -910,6 +912,7 @@ function downhill(level, map, c) {
 
 // hp, speed in m/s, r and tall in m, warn: how long an attack shows itself first, every: time between attacks, far: from
 // how far it attacks, near: where it stops coming closer, sore: the damage in one go that makes it flinch.
+// Stryker disable all: numbers to tune by playing; the bot, not a unit test, says whether they are good
 const KINDS = {
   remnant: { hp: 25, speed: 2, r: 0.42, tall: 1.85, warn: 0.5, rest: 0.45, every: 1.7, near: 5, far: 17, sore: 10, does: 'throw', damage: 12, flies: 6 },
   overlooker: { hp: 35, speed: 2, r: 0.4, tall: 2.35, warn: 0.8, rest: 0.6, every: 2.4, near: 9, far: 30, sore: 20, does: 'thread', damage: 16, holds: 0.25 },
@@ -918,6 +921,7 @@ const KINDS = {
 // By difficulty: how much their hits hurt, how long they warn, how fast shots fly, how many may start an attack in half a second.
 const SKILL = [{ hurt: 0.5, warn: 1.35, flies: 0.85, starts: 2 }, { hurt: 1, warn: 1, flies: 1.1, starts: 3 }, { hurt: 1.2, warn: 0.8, flies: 1.3, starts: 5 }];
 const EYE = 1.6, SEES = 26, HEARS = 13, GRUDGE = 6, FLINCH = 0.35, ROOM = 1.7;      // ROOM: how near to you anybody comes, in m, so that one figure never fills the view
+// Stryker restore all
 const TURN = Math.PI * 2;
 const turnTo = (from, to) => { const d = (to - from) % TURN; return d > Math.PI ? d - TURN : d < -Math.PI ? d + TURN : d; };
 
@@ -1046,15 +1050,19 @@ function makeRoom(r, dt) {
 // ---- Weapons: aiming and firing ------------------------------------------------------------------------------------
 
 // uses: what it fires, or nothing. rate: shots a second. push: how hard it shoves, in m/s.
+// Stryker disable all: numbers to tune by playing; the bot, not a unit test, says whether they are good
 const ARMS = [
   { id: 'hook', damage: 35, rate: 2.2, reach: 2.7, arc: 0.7, push: 3.5, quiet: true },
   { id: 'tack-gun', uses: 'tacks', damage: 12, rate: 4, push: 1 },
   { id: 'rag-gun', uses: 'rags', damage: 9, rate: 1.1, push: 1.5, spread: [[-0.13, 0.02], [-0.09, -0.03], [-0.05, 0.04], [-0.015, -0.01], [0.015, 0.03], [0.05, -0.04], [0.09, 0.01], [0.13, -0.02]] },
 ];
+// Stryker restore all
 const armOf = id => ARMS.findIndex(a => a.id === id);
+// Stryker disable all: numbers to tune by playing; the bot, not a unit test, says whether they are good
 const START = { tacks: 50, rags: 0 }, HOLDS = { tacks: 200, rags: 40 }, GIVES = { tacks: 20, rags: 6, liniment: 15, 'liniment-large': 40, padding: 40 };
 // How far beside a foe the aim may be and still count, in radians, by the strength of the help.
 const HELP = [0, 0.035, 0.075, 0.13], SHOT = 60;
+// Stryker restore all
 
 // The foe nearest to the middle of the view that can be seen and is close enough to it, or null.
 function onTarget(r, extra = HELP[r.how.help]) {
@@ -2097,7 +2105,7 @@ const keyFor = action => ACTIONS[action].at(-1).toUpperCase(), keysFor = (...act
 function setKeys() {
   if (!KEYS[comfort.keys]) comfort.keys = 'both';
   for (const [action, keys] of Object.entries(KEYS[comfort.keys])) ACTIONS[action] = ARROW[action] ? [ARROW[action], ...keys] : keys; for (const [button, action] of Object.entries(PAD_FOR)) PAD[button] = ACTIONS[action][0];
-  for (const [id, text] of Object.entries({ 'key-move': `↑ ↓ ← → / ${keysFor('up', 'left', 'down', 'right')}`, 'key-step': keysFor('stepLeft', 'stepRight'), 'key-arms': `1 2 3 / ${keysFor('next')}`, 'key-use': keysFor('use'), 'key-back': keysFor('back'), 'key-chart': keysFor('chart'), 'key-info': keysFor('info') })) $(id).textContent = text;
+  for (const [id, text] of Object.entries({ 'key-move': `↑ ↓ ← → / ${keysFor('up', 'left', 'down', 'right')}`, 'key-step': ACTIONS.stepLeft.map((key, i) => `${key} ${ACTIONS.stepRight[i]}`).join(' / ').toUpperCase(), 'key-arms': `1 2 3 / ${keysFor('next')}`, 'key-use': keysFor('use'), 'key-back': keysFor('back'), 'key-chart': keysFor('chart'), 'key-info': keysFor('info') })) $(id).textContent = text;
   drawHud.tip = null;
 }
 
