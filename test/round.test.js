@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { begin, step, keep, resume, around, doorAhead, IDLE, DT } from '../src/round.js';
 import { KINDS, EYE, chance, turnTo, notice, newFoe, hurtFoe, hurtMe, stepFoe, stepShots, makeRoom, chest } from '../src/foes.js';
-import { ARMS, armOf, onTarget, fire } from '../src/arms.js';
+import { ARMS, START, armOf, onTarget, fire } from '../src/arms.js';
 import { readLevel, cellOf } from '../src/level.js';
 import { bot } from '../testlib/bot.js';
 import { level, ROOM, blank, put } from '../testlib/levels.js';
@@ -37,7 +37,7 @@ test('it can fire by itself when it is on someone', () => { const r = room([[1, 
 test('the hook reaches 2.3 m and a foe’s width, on one height, and shoves what it hits', () => {
   const swing = (dx, dy = 0, up = 0, yaw = 0, x = 9) => { const r = room([[4, 3, '@'], [6, 3, 'p']]), f = r.foes[0]; Object.assign(r.me, { x, y: up, yaw, arm: 0 }); Object.assign(f, { x: x + Math.cos(yaw) * dx, z: r.me.z + Math.sin(yaw) * dx, y: up + dy }); const out = []; fire(r, out); return { r, f, shot: out[0], hit: out.find(e => e.type === 'hit') }; };
   assert.ok(swing(2.7).hit); assert.ok(!swing(2.9).hit); assert.ok(swing(2, 1.2).hit); assert.ok(!swing(2, 1.4).hit); assert.ok(swing(2, 0, 2).hit);
-  const { r, f, shot, hit } = swing(2, 0, 0, Math.PI / 2); assert.deepEqual(shot.ends, [{ ...chest(f), n: null, what: 'foe' }]); near(hit.push[0], 0, 1e-9); near(hit.push[1], 3.5, 1e-9); near(swing(2).hit.push[0], 3.5, 1e-9); assert.deepEqual([r.tally.shots, r.tally.hits, r.tally.good], [1, 1, 1]); assert.deepEqual(r.me.ammo, { tacks: 50, rags: 0 });
+  const { r, f, shot, hit } = swing(2, 0, 0, Math.PI / 2); assert.deepEqual(shot.ends, [{ ...chest(f), n: null, what: 'foe' }]); near(hit.push[0], 0, 1e-9); near(hit.push[1], 3.5, 1e-9); near(swing(2).hit.push[0], 3.5, 1e-9); assert.deepEqual([r.tally.shots, r.tally.hits, r.tally.good], [1, 1, 1]); assert.deepEqual(r.me.ammo, START);
   assert.equal(swing(1.3, 0, 0, 0, 28.2).shot.ends.length, 1); const wall = swing(-5, 0, 0, 0, 28.2).shot.ends; assert.equal(wall.length, 1); assert.deepEqual([wall[0].n[0], wall[0].n[1], wall[0].what], [-1, 0, 'wall']); assert.equal(swing(-5, 0, 0, 0, 27.6).shot.ends.length, 0);
 });
 test('a tack ends where it should, and hits only at the height of the figure', () => {
@@ -123,8 +123,8 @@ test('a secret counts when you step in, and the exit ends the round', () => { co
 
 test('a round begins like this', () => {
   const r = room([[1, 3, '@'], [4, 3, 't'], [5, 3, 'J'], [6, 3, 'r']], {}, { things: { J: { item: 'rags', from: 'hard' } } }), { me, foes, goods, ...rest } = keep(r);
-  assert.deepEqual(rest, { id: 'test/room', how: { skill: 1, help: 2, auto: false, turn: 1 }, t: 0, tick: 0, seed: 5, over: null, by: null, noise: false, starts: [], doors: [], opening: [], shots: [], fired: [], seen: [false, false], found: 0, tally: { shots: 0, good: 0, hits: 0, kills: 0, hurt: 0, goods: 0 } });
-  assert.deepEqual(me, { x: 3, y: 0, z: 7, yaw: 0, r: 0.36, vx: 0, vz: 0, spin: 0, held: 0, hp: 100, pad: 0, cards: [], arms: [0, 1], arm: 1, cool: 0, swap: 0, whirl: 0, dry: false, ammo: { tacks: 50, rags: 0 } }); assert.deepEqual(goods, [{ id: 0, sort: 'item', what: 'tacks', x: 9, y: 0, z: 7, gone: false }]); assert.equal(foes.length, 1);
+  assert.deepEqual(rest, { id: 'test/room', how: { skill: 1, help: 2, auto: false, turn: 1, gear: null }, t: 0, tick: 0, seed: 5, over: null, by: null, noise: false, starts: [], doors: [], opening: [], shots: [], fired: [], seen: [false, false], found: 0, drained: [], tally: { shots: 0, good: 0, hits: 0, kills: 0, hurt: 0, goods: 0 } });
+  assert.deepEqual(me, { x: 3, y: 0, z: 7, yaw: 0, r: 0.36, vx: 0, vz: 0, spin: 0, held: 0, hp: 100, pad: 0, cards: [], arms: [0, 1], arm: 1, cool: 0, swap: 0, whirl: 0, dry: false, ammo: { tacks: 50, rags: 0, bobbins: 0, shuttles: 0, steam: 0 } }); assert.deepEqual(goods, [{ id: 0, sort: 'item', what: 'tacks', x: 9, y: 0, z: 7, gone: false }]); assert.equal(foes.length, 1);
 });
 test('a door on another height is out of reach, and so are things', () => { const r = room([[4, 1, '@']], {}, {}, LONG); r.me.y = 0.9; assert.equal(doorAhead(r), 0); r.me.y = 1.2; assert.equal(doorAhead(r), -1); const g = room([[1, 3, '@'], [1, 4, 't']]); g.goods[0].z = 7.5; g.goods[0].y = 1.2; play(g); assert.equal(g.goods[0].gone, false); g.goods[0].y = 0.9; play(g); assert.equal(g.goods[0].gone, true); });
 test('a tool found twice is carried once, in its place, and changing tools hides no wait and no click', () => {

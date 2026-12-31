@@ -3,19 +3,20 @@
 // same input always give the same round. keep turns a round into plain data, resume takes it back after checking it.
 import { cellOf } from './level.js';
 import { walk, flood, clear, footing, AJAR } from './space.js';
-import { KINDS, EYE, HEARS, newFoe, notice, stepFoe, stepShots, makeRoom, turnTo } from './foes.js';
+import { KINDS, EYE, HEARS, newFoe, notice, hurtMe, stepFoe, stepShots, makeRoom, turnTo } from './foes.js';
 import { ARMS, START, HOLDS, GIVES, armOf, fire, onTarget } from './arms.js';
 
 export const DT = 1 / 60, SPEED = 10, REACH = 2.6;
 export const IDLE = { ahead: 0, side: 0, turn: 0, spin: 0, fire: false, use: false, pick: 0, next: false, back: false };
 
 // how: { skill: 0 to 2, help: 0 to 3, auto: fire by itself when on a target, turn: speed of turning by key }
+// gear: { arms, ammo, pad } brought along from the level before.
 export function begin(level, how, seed) {
-  const { x, y, z, yaw } = level.start, rules = { skill: 1, help: 2, auto: false, turn: 1, ...how }, there = o => o.from <= rules.skill;
+  const { x, y, z, yaw } = level.start, rules = { skill: 1, help: 2, auto: false, turn: 1, gear: null, ...how }, { gear } = rules, there = o => o.from <= rules.skill;
   const r = {
     level, id: level.id, how: rules, t: 0, tick: 0, seed: seed >>> 0, over: null, by: null, noise: false, starts: [],
-    me: { x, y, z, yaw, r: 0.36, vx: 0, vz: 0, spin: 0, held: 0, hp: 100, pad: 0, cards: [], arms: [0, 1], arm: 1, cool: 0, swap: 0, whirl: 0, dry: false, ammo: { ...START } },
-    doors: level.doors.map(() => 0), opening: level.doors.map(() => false), shots: [], fired: level.events.map(() => false), seen: level.zones.map(() => false), found: 0,
+    me: { x, y, z, yaw, r: 0.36, vx: 0, vz: 0, spin: 0, held: 0, hp: 100, pad: gear?.pad ?? 0, cards: [], arms: [...gear?.arms ?? [0, 1]], arm: 1, cool: 0, swap: 0, whirl: 0, dry: false, ammo: Object.fromEntries(Object.entries(START).map(([k, n]) => [k, Math.max(n, gear?.ammo[k] ?? 0)])) },
+    doors: level.doors.map(() => 0), opening: level.doors.map(() => false), shots: [], fired: level.events.map(() => false), seen: level.zones.map(() => false), found: 0, drained: [],
     foes: level.foes.filter(there).map(newFoe), goods: level.goods.filter(there).map((g, i) => ({ id: i, sort: g.sort, what: g.what, x: g.x, y: g.y, z: g.z, gone: false })),
     tally: { shots: 0, good: 0, hits: 0, kills: 0, hurt: 0, goods: 0 },
   };
@@ -47,6 +48,7 @@ function happen(r, cause, what, out) {
     for (const act of event.then) {
       r.level.doors.forEach((door, k) => { if (door.letter === act.open) openDoor(r, k, out); });
       for (const f of r.foes) if (r.level.letter[cellOf(r.level, f.x, f.z)] === act.wake) notice(f, out, 0.6);
+      if (act.drain && !r.drained.includes(act.drain)) { r.drained.push(act.drain); out.push({ type: 'drain', letter: act.drain, x: r.me.x, y: r.me.y, z: r.me.z }); }
       if (act.say) out.push({ type: 'say', text: act.say, x: r.me.x, y: r.me.y, z: r.me.z });
     }
   });
@@ -119,7 +121,7 @@ export function step(r, input) {
   if (input.use) use(r, out);
   me.cool -= DT;
   // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
-  if (input.fire || (how.auto && target && (!ARMS[me.arm].reach || Math.hypot(target.x - me.x, target.z - me.z) < 2.4))) fire(r, out); else me.dry = false;
+  if (input.fire || (how.auto && target && (!ARMS[me.arm].reach || Math.hypot(target.x - me.x, target.z - me.z) < ARMS[me.arm].reach - 0.3))) fire(r, out); else me.dry = false;
   // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
   if (me.cool < 0) me.cool = 0;
   take(r, out);
@@ -129,6 +131,10 @@ export function step(r, input) {
   if (r.noise) { const heard = flood(level, r.doors, footing(level, r.doors, me.x, me.z), true); for (const f of r.foes) if (heard[cellOf(level, f.x, f.z)] <= HEARS) notice(f, out, 0.7 + (f.id % 5) * 0.15); }
   for (const f of r.foes) stepFoe(r, f, DT, out);
   stepShots(r, DT, out); makeRoom(r, DT);
+  // Scalding dye, twice a second, until it is let out. And what the level does when somebody is half beaten, or falls.
+  const letter = level.letter[cellOf(level, me.x, me.z)], { harm } = level.areas[letter];
+  if (harm && !r.drained.includes(letter) && r.tick % 30 === 0) hurtMe(r, harm / 2, me, 'dye', out);
+  for (const e of [...out]) if (e.type === 'kill') { happen(r, 'half', e.kind, out); happen(r, 'dead', e.kind, out); } else if (e.type === 'hit' && r.foes[e.id].hp * 2 < KINDS[e.kind].hp) happen(r, 'half', e.kind, out);
   if (!r.over && level.exit[cellOf(level, me.x, me.z)]) { r.over = 'won'; out.push({ type: 'won', x: me.x, y: me.y, z: me.z }); }
   return out;
 }

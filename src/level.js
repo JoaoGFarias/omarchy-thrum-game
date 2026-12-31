@@ -5,9 +5,9 @@
 export const CELL = 2, STEP_UP = 0.6, HEAD = 1.7;
 export const HARDER = ['easy', 'normal', 'hard'], FACES = { east: 0, south: Math.PI / 2, west: Math.PI, north: -Math.PI / 2 };
 // Stryker disable all: lists of names and limits, which a test could only repeat
-export const CARDS = ['comb', 'hook', 'knot'], ITEMS = ['tacks', 'rags', 'liniment', 'liniment-large', 'padding'];
+export const CARDS = ['comb', 'hook', 'knot'], ITEMS = ['tacks', 'rags', 'bobbins', 'shuttles', 'steam', 'liniment', 'liniment-large', 'padding'];
 const WALLS = ['brick', 'plank', 'tile', 'plaster', 'iron'], GROUNDS = ['flags', 'boards', 'cobbles', 'iron'], DYES = ['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'magenta', 'accent'];
-const MACHINES = ['loom', 'bales', 'bench'], DECOR = ['clock', 'barrel', 'washing', 'cart', 'shaft'];
+const MACHINES = ['loom', 'bales', 'bench', 'furnace'], DECOR = ['clock', 'barrel', 'washing', 'cart', 'shaft'];
 const LIMIT = { size: 96, foes: 150, events: 10 };
 // Stryker restore all
 const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]];
@@ -17,7 +17,7 @@ const number = (low, high) => v => typeof v === 'number' && v >= low && v <= hig
 const among = list => v => list.includes(v), yes = v => v === true;
 const texts = v => !!v && word(v.en) && Object.values(v).every(word);
 // What each entry may say. A name that isn't here is refused, so a mistyped one never passes unseen.
-const AREA = { floor: number(-20, 20), ceiling: number(-20, 40), light: number(0, 1), wall: among(WALLS), ground: among(GROUNDS), dye: among(DYES), sky: yes, beams: yes, machine: among(MACHINES), window: yes, secret: yes, name: texts };
+const AREA = { floor: number(-20, 20), ceiling: number(-20, 40), light: number(0, 1), wall: among(WALLS), ground: among(GROUNDS), dye: among(DYES), sky: yes, beams: yes, machine: among(MACHINES), window: yes, secret: yes, harm: number(1, 60), name: texts };
 const DOOR = { door: among(['plain', 'shut', ...CARDS]), floor: number(-20, 20), height: number(2, 8), secret: yes };
 const EXIT = { exit: yes, floor: number(-20, 20), ceiling: number(-20, 40), light: number(0, 1), wall: among(WALLS), ground: among(GROUNDS), dye: among(DYES) };
 const thingRules = kinds => ({
@@ -74,8 +74,8 @@ export function faults(data, kinds) {
 
   if (events.length > LIMIT.events) bad('count', 'events');
   const used = new Set(plan.join('')), given = new Set(marks.flatMap(row => [...row]).map(mark => things[mark]?.card));
-  const when = { enter: v => used.has(v) && !areas[v]?.door, take: v => given.has(v), open: v => used.has(v) && !!areas[v]?.door };
-  const then = { open: v => used.has(v) && !!areas[v]?.door, wake: v => used.has(v), say: texts };
+  const when = { enter: v => used.has(v) && !areas[v]?.door, take: v => given.has(v), open: v => used.has(v) && !!areas[v]?.door, half: v => kinds.foes.includes(v), dead: v => kinds.foes.includes(v) };
+  const then = { open: v => used.has(v) && !!areas[v]?.door, wake: v => used.has(v), drain: v => used.has(v) && !!areas[v]?.harm, say: texts };
   events.forEach((event, i) => {
     const [cause, ...more] = Object.entries(event?.when ?? {});
     if (!cause || more.length || !when[cause[0]]?.(cause[1])) bad('value', `events.${i}.when`);

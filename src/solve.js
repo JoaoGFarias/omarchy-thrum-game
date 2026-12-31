@@ -3,7 +3,7 @@
 // happened. Doors never shut again and cards are never lost, so the number of states stays small.
 import { STEP_UP, HEAD } from './level.js';
 import { KINDS } from './foes.js';
-import { ARMS, GIVES, START, armOf } from './arms.js';
+import { ARMS, GIVES, START } from './arms.js';
 
 export const SUPPLY = [2.5, 2, 1.6];                     // the damage a level must hand out for each point of health in it, by difficulty
 
@@ -12,16 +12,17 @@ export const SUPPLY = [2.5, 2, 1.6];                     // the damage a level m
 export function explore(level, { without = null, secrets = true } = {}) {
   const { w, events } = level, cards = level.goods.filter(g => g.sort === 'card' && g.what !== without), bit = i => 1 << i, event = i => 1 << (cards.length + i);
   const cardAt = new Map(cards.map((g, i) => [g.cell, i])), opens = new Map();      // door letter: the bits that open it
-  events.forEach((e, i) => { for (const act of e.then) opens.set(act.open, (opens.get(act.open) ?? 0) | event(i)); });
+  events.forEach((e, i) => { for (const act of e.then) for (const letter of [act.open, act.drain]) opens.set(letter, (opens.get(letter) ?? 0) | event(i)); });
+  const homes = new Map(level.foes.map(f => [f.cell, f.kind]));            // who stands there can be beaten there
   const passes = (c, bits) => {
-    const door = level.doors[level.door[c]]; if (!door) return true;
+    const door = level.doors[level.door[c]], letter = level.letter[c]; if (level.areas[letter].harm) return !!(bits & (opens.get(letter) ?? 0)); if (!door) return true;
     if (door.secret && !secrets) return false;
     return door.kind === 'plain' || !!(bits & (opens.get(door.letter) ?? 0)) || cards.some((g, i) => g.what === door.kind && bits & bit(i));
   };
   // What happens by itself on reaching a cell.
   const settle = (c, bits) => {
     const letter = level.letter[c], took = cardAt.has(c) ? cards[cardAt.get(c)].what : null; if (took) bits |= bit(cardAt.get(c));
-    for (let before = -1; before !== bits;) { before = bits; events.forEach((e, i) => { if (e.when.enter === letter || e.when.take === took || e.when.open && (e.when.open === letter || events.some((other, k) => bits & event(k) && other.then.some(act => act.open === e.when.open)))) bits |= event(i); }); }
+    for (let before = -1; before !== bits;) { before = bits; events.forEach((e, i) => { if (e.when.enter === letter || e.when.take === took || homes.has(c) && [e.when.half, e.when.dead].includes(homes.get(c)) || e.when.open && (e.when.open === letter || events.some((other, k) => bits & event(k) && other.then.some(act => act.open === e.when.open)))) bits |= event(i); }); }
     return bits;
   };
   const first = settle(level.start.cell, 0), key = (c, bits) => `${c} ${bits}`, states = new Map([[key(level.start.cell, first), 0]]), list = [[level.start.cell, first]], from = [[]];
@@ -70,7 +71,7 @@ function far(list, from, ends) {
 // any stage. What the player starts with counts; the hook doesn't.
 function supply(level, { list }, skill) {
   const at = new Map(); for (const [c, bits] of list) { const n = bits.toString(2).split('1').length - 1; at.set(c, Math.min(at.get(c) ?? n, n)); }
-  const damage = what => what === 'tacks' ? GIVES.tacks * ARMS[1].damage : what === 'rags' || what === 'rag-gun' ? GIVES.rags * ARMS[2].damage * ARMS[armOf('rag-gun')].spread.length : 0;
+  const damage = what => { const arm = ARMS.find(a => a.uses && (a.uses === what || a.id === what)); return arm ? GIVES[arm.uses] * arm.damage * (arm.spread?.length ?? 1) : 0; };
   let given = START.tacks * ARMS[1].damage, met = 0, least = Infinity; const stages = [];
   for (let stage = 0; stage <= Math.max(...at.values()); stage++) {
     for (const g of level.goods) if (g.from <= skill && at.get(g.cell) === stage) given += damage(g.what);

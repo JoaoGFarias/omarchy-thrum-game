@@ -5,12 +5,17 @@ import { cellOf } from './level.js';
 import { walk, ray, clear, downhill } from './space.js';
 
 // hp, speed in m/s, r and tall in m, warn: how long an attack shows itself first, every: time between attacks, far: from
-// how far it attacks, near: where it stops coming closer, sore: the damage in one go that makes it flinch.
+// how far it attacks, hits: from how far a leap or a roll meets you, if that is another distance, sees: from how far it wakes, also: every other attack,  near: where it stops coming closer, sore: the damage in one go that makes it flinch.
 // Stryker disable all: numbers to tune by playing; the bot, not a unit test, says whether they are good
 export const KINDS = {
   remnant: { hp: 25, speed: 2, r: 0.42, tall: 1.85, warn: 0.5, rest: 0.45, every: 1.7, near: 5, far: 17, sore: 10, does: 'throw', damage: 12, flies: 6 },
   overlooker: { hp: 35, speed: 2, r: 0.4, tall: 2.35, warn: 0.8, rest: 0.6, every: 2.4, near: 9, far: 30, sore: 20, does: 'thread', damage: 16, holds: 0.25 },
   shearman: { hp: 60, speed: 6, r: 0.5, tall: 1.7, warn: 0.3, rest: 0.5, every: 0.7, near: 1.8, far: 2.4, sore: 34, does: 'slash', damage: 18, leap: 9 },
+  lint: { hp: 8, speed: 5, r: 0.3, tall: 0.6, warn: 0.35, rest: 0.45, every: 0.9, near: 1.8, far: 2.2, sore: 99, does: 'slash', damage: 6, leap: 7, burns: { far: 2.6, near: 1.9, damage: 26 } },
+  dummy: { hp: 80, speed: 7, r: 0.42, tall: 1.85, warn: 0.4, rest: 0.6, every: 1, near: 1.8, far: 2.4, sore: 40, does: 'slash', damage: 20, leap: 9, sees: 6 },
+  bolt: { hp: 140, speed: 2, r: 0.6, tall: 1.25, warn: 0.75, rest: 1.2, every: 2.4, near: 5, far: 18, sore: 70, does: 'roll', damage: 24, leap: 13, lasts: 1.5, hits: 1.95, holds: 0.3 },
+  carder: { hp: 180, speed: 2.5, r: 0.5, tall: 2.1, warn: 0.6, rest: 0.6, every: 2, near: 7, far: 20, sore: 60, does: 'throw', damage: 9, flies: 8, fan: [-0.24, -0.12, 0, 0.12, 0.24] },
+  foreman: { hp: 1100, speed: 3, r: 0.7, tall: 2.9, warn: 0.8, rest: 0.5, every: 1.3, near: 8, far: 32, sore: 170, does: 'thread', also: 'throw', damage: 20, flies: 7, fan: [-0.45, -0.3, -0.15, 0, 0.15, 0.3, 0.45], holds: 0.25 },
 };
 // By difficulty: how much their hits hurt, how long they warn, how fast shots fly, how many may start an attack in half a second.
 export const SKILL = [{ hurt: 0.5, warn: 1.35, flies: 0.85, starts: 2 }, { hurt: 1, warn: 1, flies: 1.1, starts: 3 }, { hurt: 1.2, warn: 0.8, flies: 1.3, starts: 5 }];
@@ -23,7 +28,8 @@ export const turnTo = (from, to) => { const d = (to - from) % TURN; return d > M
 // The one source of chance in a round.
 export function chance(r) { r.seed = (r.seed + 0x6d2b79f5) >>> 0; let t = Math.imul(r.seed ^ (r.seed >>> 15), r.seed | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
 
-export const newFoe = (spot, id) => ({ id, kind: spot.kind, x: spot.x, y: spot.y, z: spot.z, r: KINDS[spot.kind].r, yaw: spot.yaw, hp: KINDS[spot.kind].hp, mode: 'idle', left: 0, cool: 0, sore: 0, sees: false, vx: 0, vz: 0, drift: 1, foe: -1, grudge: 0, aim: null, torn: false });
+export const newFoe = (spot, id) => ({ id, kind: spot.kind, x: spot.x, y: spot.y, z: spot.z, r: KINDS[spot.kind].r, yaw: spot.yaw, hp: KINDS[spot.kind].hp, mode: 'idle', left: 0, cool: 0, sore: 0, sees: false, vx: 0, vz: 0, drift: 1, foe: -1, grudge: 0, aim: null, torn: false, odd: false });
+const doing = f => f.odd && KINDS[f.kind].also || KINDS[f.kind].does, body = f => ['slash', 'roll'].includes(doing(f));
 export const chest = f => ({ x: f.x, y: f.y + (f.kind ? KINDS[f.kind].tall * 0.68 : EYE - 0.25), z: f.z });
 const eyes = f => ({ x: f.x, y: f.y + (f.kind ? KINDS[f.kind].tall * 0.9 : EYE), z: f.z });
 const told = (out, type, f, more) => out.push({ type, id: f.id, kind: f.kind, x: f.x, y: f.y, z: f.z, ...more });
@@ -33,12 +39,19 @@ export function notice(f, out, delay) { if (f.mode !== 'idle') return; f.mode = 
 // Damage to a foe. by: the foe that did it, or null for the player. push: a shove, as [x, z] in m/s.
 export function hurtFoe(r, f, damage, by, push, out) {
   f.hp -= damage; f.sore += damage; f.vx += push[0]; f.vz += push[1];
-  if (f.hp <= 0) { f.torn = f.hp <= -20; f.mode = 'dead'; f.left = 0; f.yaw = push[0] || push[1] ? Math.atan2(-push[1], -push[0]) : f.yaw; if (!by) r.tally.kills++; told(out, 'kill', f, { torn: f.torn, push, mine: !by }); return; }
+  if (f.hp <= 0) { f.torn = f.hp <= -20; f.mode = 'dead'; f.left = 0; f.yaw = push[0] || push[1] ? Math.atan2(-push[1], -push[0]) : f.yaw; if (!by) r.tally.kills++; told(out, 'kill', f, { torn: f.torn, push, mine: !by }); if (KINDS[f.kind].burns) burst_(r, f, by, out); return; }
   notice(f, out, 0.4);
   if (by) { f.foe = by.id; f.grudge = GRUDGE; f.sees = true; }
   const flinch = f.sore >= KINDS[f.kind].sore && f.mode !== 'hurt';
   if (flinch) { f.sore = 0; f.mode = 'hurt'; f.left = FLINCH; f.cool = Math.max(f.cool, FLINCH + 0.45); }
   told(out, 'hit', f, { damage, flinch, push });
+}
+
+// Lint goes up in a flash, and lights the lint next to it.
+function burst_(r, f, by, out) {
+  const { far, near, damage } = KINDS[f.kind].burns, from = eyes(f); told(out, 'flare', f, { far });
+  for (const o of r.foes) if (o.mode !== 'dead' && Math.hypot(o.x - f.x, o.z - f.z) < far + o.r && Math.abs(o.y - f.y) < 1.5 && clear(r.level, r.doors, from, eyes(o))) { const way = Math.atan2(o.z - f.z, o.x - f.x); hurtFoe(r, o, damage, by, [Math.cos(way) * 3, Math.sin(way) * 3], out); }
+  if (Math.hypot(r.me.x - f.x, r.me.z - f.z) < near && Math.abs(r.me.y - f.y) < 1.5) hurtMe(r, KINDS[f.kind].damage, f, f.kind, out);
 }
 
 // Damage to the player: padding takes a third of it while it lasts.
@@ -65,13 +78,13 @@ export function stepFoe(r, f, dt, out) {
   // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
   if ((r.tick + f.id) % 6 === 0) f.sees = d < SEES + 8 && clear(r.level, r.doors, eyes(f), eyes(goal));
   // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
-  if (f.mode === 'idle') { if (f.sees && d < SEES && (d < 3 || Math.abs(turnTo(f.yaw, way)) < 1.75)) notice(f, out, 0.45 + chance(r) * 0.6); return; }
+  if (f.mode === 'idle') { if (f.sees && d < (kind.sees ?? SEES) && (d < 3 || Math.abs(turnTo(f.yaw, way)) < 1.75)) notice(f, out, 0.45 + chance(r) * 0.6); return; }
   // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
   if (f.mode === 'hurt' || f.mode === 'rest') { if (f.left <= 0) f.mode = 'hunt'; return; }
   if (f.mode === 'leap') {
-    go(r, f, f.yaw, kind.leap, dt);
+    if (go(r, f, f.yaw, kind.leap, dt) && kind.lasts) f.left = 0;       // what rolls stops at a wall
     // Stryker disable next-line EqualityOperator,ArrayDeclaration: neither the very edge nor what is in aim matters, only that it struck
-    if (!f.aim && d < kind.far && Math.abs(turnTo(f.yaw, way)) < 0.9 && Math.abs(goal.y - f.y) < 1.2) { f.aim = [0]; land(r, f, goal, kind.damage, out); }
+    if (!f.aim && d < (kind.hits ?? kind.far) && Math.abs(turnTo(f.yaw, way)) < 0.9 && Math.abs(goal.y - f.y) < 1.2) { f.aim = [0]; land(r, f, goal, kind.damage, out); if (kind.lasts) f.left = 0; }
     // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
     if (f.left <= 0) { f.mode = 'rest'; f.left = kind.rest; f.aim = null; }
     return;
@@ -80,7 +93,7 @@ export function stepFoe(r, f, dt, out) {
 
   // Hunting: attack if it can, or else move.
   // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
-  if (f.sees && f.cool <= 0 && d < kind.far && Math.abs(turnTo(f.yaw, way)) < 0.5 && Math.abs(goal.y - f.y) < (kind.does === 'slash' ? 1.2 : 99) && r.starts.length < skill.starts) {
+  if (f.sees && f.cool <= 0 && d < kind.far && Math.abs(turnTo(f.yaw, way)) < 0.5 && Math.abs(goal.y - f.y) < (body(f) ? 1.2 : 99) && r.starts.length < skill.starts) {
     r.starts.push(r.t); f.mode = 'warn'; f.left = f.whole = kind.warn * (goal === r.me ? skill.warn : 1); f.aim = null; told(out, 'warn', f, { lasts: f.left }); return;
   }
   // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
@@ -104,11 +117,11 @@ export function stepFoe(r, f, dt, out) {
 
 // An attack that has been announced. It ends in a shot, a pulled thread or a leap.
 function warn(r, f, goal, way, dt, out) {
-  const kind = KINDS[f.kind], from = eyes(f);
+  const kind = KINDS[f.kind], from = eyes(f), does = doing(f);
   // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
-  if (kind.does !== 'thread' || f.left > kind.holds) head(f, way, dt, 12);
+  if (!kind.holds || f.left > kind.holds) head(f, way, dt, 12);
   // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
-  if (kind.does === 'thread' && (f.left > kind.holds || !f.aim)) {       // the thread follows its victim, and then holds still for a moment
+  if (does === 'thread' && (f.left > kind.holds || !f.aim)) {       // the thread follows its victim, and then holds still for a moment
     const c = chest(goal);
     // Stryker disable next-line ArithmeticOperator: a line ends at the same wall whatever length it is measured in
     const far = Math.hypot(c.x - from.x, c.y - from.y, c.z - from.z);
@@ -118,8 +131,9 @@ function warn(r, f, goal, way, dt, out) {
   // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
   if (f.left > 0) return;
   f.mode = 'rest'; f.left = kind.rest; f.cool = kind.every * (0.8 + chance(r) * 0.5);
-  if (kind.does === 'slash') { f.mode = 'leap'; f.left = 0.2; f.aim = null; told(out, 'leap', f); return; }
-  if (kind.does === 'thread') {
+  if (body(f)) { f.mode = 'leap'; f.left = kind.lasts ?? 0.2; f.aim = null; told(out, 'leap', f); return; }
+  f.odd = !f.odd;
+  if (does === 'thread') {
     const [x, y, z] = f.aim, len = Math.hypot(x - from.x, y - from.y, z - from.z), u = [(x - from.x) / len, (y - from.y) / len, (z - from.z) / len], c = chest(goal);
     const along = (c.x - from.x) * u[0] + (c.y - from.y) * u[1] + (c.z - from.z) * u[2], miss = Math.hypot(from.x + u[0] * along - c.x, (from.y + u[1] * along - c.y) * 0.6, from.z + u[2] * along - c.z);
     f.aim = null; told(out, 'thread', f, { from: [from.x, from.y, from.z], to: [x, y, z] });
@@ -128,7 +142,8 @@ function warn(r, f, goal, way, dt, out) {
     return;
   }
   const c = chest(goal), a = chest(f), far = Math.hypot(c.x - a.x, c.y - a.y, c.z - a.z), v = kind.flies * SKILL[r.how.skill].flies;
-  r.shots.push({ x: a.x, y: a.y, z: a.z, vx: (c.x - a.x) / far * v, vy: (c.y - a.y) / far * v, vz: (c.z - a.z) / far * v, by: f.id, age: 0 });
+  const vx = (c.x - a.x) / far * v, vy = (c.y - a.y) / far * v, vz = (c.z - a.z) / far * v;
+  for (const side of kind.fan ?? [0]) r.shots.push({ x: a.x, y: a.y, z: a.z, vx: vx * Math.cos(side) - vz * Math.sin(side), vy, vz: vx * Math.sin(side) + vz * Math.cos(side), by: f.id, age: 0 });
   told(out, 'throw', f);
 }
 function land(r, f, goal, damage, out) {
