@@ -67,25 +67,25 @@ function settle(level, doors, body) {
     [-1, 1],
     [-1, -1],
   ]) {
-    const c = (cz + b) * w + cx + a;
+    const cell = (cz + b) * w + cx + a;
     const x = (cx + a) * CELL;
     const z = (cz + b) * CELL;
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (level.solid[c] || level.floor[c] - body.y > STEP_UP || level.ceil[c] - Math.max(body.y, level.floor[c]) < HEAD) {
+    if (level.solid[cell] || level.floor[cell] - body.y > STEP_UP || level.ceil[cell] - Math.max(body.y, level.floor[cell]) < HEAD) {
       box(x, z, x + CELL, z + CELL);
       continue;
     }
     // Stryker restore EqualityOperator
-    if (shut(level, doors, c)) {
+    if (shut(level, doors, cell)) {
       const m = CELL / 2;
-      if (level.doors[level.door[c]].along === 'x') box(x + m - PANEL, z, x + m + PANEL, z + CELL);
+      if (level.doors[level.door[cell]].along === 'x') box(x + m - PANEL, z, x + m + PANEL, z + CELL);
       else box(x, z + m - PANEL, x + CELL, z + m + PANEL);
     }
-    if (level.post[c]) push(x + CELL / 2, z + CELL / 2, body.r + POST);
+    if (level.post[cell]) push(x + CELL / 2, z + CELL / 2, body.r + POST);
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (level.cut[c] && !a && !b) {
-      const deep = body.r - inCut(level, c, body.x, body.z);
-      const n = SLANT[level.cut[c]];
+    if (level.cut[cell] && !a && !b) {
+      const deep = body.r - inCut(level, cell, body.x, body.z);
+      const n = SLANT[level.cut[cell]];
       if (deep > 0) {
         body.x += n[0] * deep;
         body.z += n[1] * deep;
@@ -100,8 +100,8 @@ function settle(level, doors, body) {
 // Follows a line from o in direction d (of length 1) until it meets something, at most far metres. Says how far it
 // went, what stopped it ('wall', 'floor', 'ceiling', 'door', 'post' or null) and which way that surface looks.
 export function ray(level, doors, ox, oy, oz, dx, dy, dz, far) {
-  let c = cellOf(level, ox, oz);
-  let t = 0;
+  let cell = cellOf(level, ox, oz);
+  let gone = 0;
   let nx = 0;
   let nz = 0;
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
@@ -109,17 +109,17 @@ export function ray(level, doors, ox, oy, oz, dx, dy, dz, far) {
   const sz = Math.sign(dz);
   const edge = (o, d, s) => (s === 0 ? Infinity : ((Math.floor(o / CELL) + (s > 0 ? 1 : 0)) * CELL - o) / d);
   // Stryker restore EqualityOperator
-  let tx = edge(ox, dx, sx);
-  let tz = edge(oz, dz, sz);
+  let nextX = edge(ox, dx, sx);
+  let nextZ = edge(oz, dz, sz);
   const stepX = sx ? CELL / Math.abs(dx) : 0;
   const stepZ = sz ? CELL / Math.abs(dz) : 0;
   const end = (at, what, a, b, d) => ({ t: at, what, nx: a, ny: b, nz: d, x: ox + dx * at, y: oy + dy * at, z: oz + dz * at });
   for (;;) {
-    const y = oy + dy * t;
+    const y = oy + dy * gone;
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (level.solid[c] || y < level.floor[c] || y > level.ceil[c]) return end(t, 'wall', nx, 0, nz);
+    if (level.solid[cell] || y < level.floor[cell] || y > level.ceil[cell]) return end(gone, 'wall', nx, 0, nz);
     // Stryker restore EqualityOperator
-    const out = Math.min(tx, tz, far);
+    const out = Math.min(nextX, nextZ, far);
     let best = out;
     let what = null;
     let a = 0;
@@ -127,7 +127,7 @@ export function ray(level, doors, ox, oy, oz, dx, dy, dz, far) {
     let d = 0;
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
     const meet = (at, name, p, q, r) => {
-      if (at >= t && at < best) {
+      if (at >= gone && at < best) {
         best = at;
         what = name;
         a = p;
@@ -137,23 +137,23 @@ export function ray(level, doors, ox, oy, oz, dx, dy, dz, far) {
     };
     // Stryker restore EqualityOperator
     // Stryker disable EqualityOperator: a level line meets either of them nowhere
-    if (dy < 0) meet((level.floor[c] - oy) / dy, 'floor', 0, 1, 0);
-    else meet((level.ceil[c] - oy) / dy, 'ceiling', 0, -1, 0);
+    if (dy < 0) meet((level.floor[cell] - oy) / dy, 'floor', 0, 1, 0);
+    else meet((level.ceil[cell] - oy) / dy, 'ceiling', 0, -1, 0);
     // Stryker restore EqualityOperator
-    const mx = ((c % level.w) + 0.5) * CELL;
-    const mz = (Math.floor(c / level.w) + 0.5) * CELL;
-    if (shut(level, doors, c)) {
-      if (level.doors[level.door[c]].along === 'x') meet((mx - ox) / dx, 'door', -sx, 0, 0);
+    const mx = ((cell % level.w) + 0.5) * CELL;
+    const mz = (Math.floor(cell / level.w) + 0.5) * CELL;
+    if (shut(level, doors, cell)) {
+      if (level.doors[level.door[cell]].along === 'x') meet((mx - ox) / dx, 'door', -sx, 0, 0);
       else meet((mz - oz) / dz, 'door', 0, 0, -sz);
     }
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (level.cut[c]) {
-      const n = SLANT[level.cut[c]];
+    if (level.cut[cell]) {
+      const n = SLANT[level.cut[cell]];
       const fall = dx * n[0] + dz * n[1];
-      if (fall < 0) meet(Math.max(t, -((ox - mx) * n[0] + (oz - mz) * n[1]) / fall), 'wall', n[0], 0, n[1]);
+      if (fall < 0) meet(Math.max(gone, -((ox - mx) * n[0] + (oz - mz) * n[1]) / fall), 'wall', n[0], 0, n[1]);
     }
     // Stryker restore EqualityOperator
-    if (level.post[c]) {
+    if (level.post[cell]) {
       const flat = dx * dx + dz * dz;
       const px = ox - mx;
       const pz = oz - mz;
@@ -164,16 +164,16 @@ export function ray(level, doors, ox, oy, oz, dx, dy, dz, far) {
     }
     if (what) return end(best, what, a, b, d);
     if (out >= far) return end(far, null, 0, 0, 0);
-    t = out;
+    gone = out;
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (tx < tz) {
-      c += sx;
-      tx += stepX;
+    if (nextX < nextZ) {
+      cell += sx;
+      nextX += stepX;
       nx = -sx;
       nz = 0;
     } else {
-      c += sz * level.w;
-      tz += stepZ;
+      cell += sz * level.w;
+      nextZ += stepZ;
       nx = 0;
       nz = -sz;
     }

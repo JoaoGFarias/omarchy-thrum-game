@@ -18,7 +18,7 @@ export function begin(level, how, seed) {
   const rules = { skill: 1, help: 2, auto: false, turn: 1, gear: null, ...how };
   const { gear } = rules;
   const there = o => o.from <= rules.skill;
-  const r = {
+  const round = {
     level,
     id: level.id,
     how: rules,
@@ -61,83 +61,83 @@ export function begin(level, how, seed) {
     goods: level.goods.filter(there).map((g, i) => ({ id: i, sort: g.sort, what: g.what, x: g.x, y: g.y, z: g.z, gone: false })),
     tally: { shots: 0, good: 0, hits: 0, kills: 0, hurt: 0, goods: 0 },
   };
-  mapped(r);
-  return r;
+  mapped(round);
+  return round;
 }
 
 // What isn't kept, because it follows from the rest: the map to the player.
 const MAPS = new WeakMap();
-function mapped(r) {
+function mapped(round) {
   // Doors never shut again, so how many are open says which.
   // Stryker disable EqualityOperator: counting the shut ones would do as well
-  const { level, me } = r;
-  const open = r.doors.filter(d => d >= AJAR).length;
-  const stand = footing(level, r.doors, me.x, me.z);
-  const kept = MAPS.get(r) ?? { map: new Uint16Array(level.n) };
+  const { level, me } = round;
+  const open = round.doors.filter(d => d >= AJAR).length;
+  const stand = footing(level, round.doors, me.x, me.z);
+  const kept = MAPS.get(round) ?? { map: new Uint16Array(level.n) };
   // Stryker restore EqualityOperator
   // Stryker disable ConditionalExpression,CallExpression,ObjectLiteral: without it the same map is worked out again and again
   if (kept.here !== stand || kept.open !== open) {
-    flood(level, r.doors, stand, false, kept.map);
+    flood(level, round.doors, stand, false, kept.map);
     Object.assign(kept, { here: stand, open });
-    MAPS.set(r, kept);
+    MAPS.set(round, kept);
   }
   // Stryker restore ConditionalExpression,CallExpression,ObjectLiteral
-  r.map = kept.map;
+  round.map = kept.map;
 }
 
-function look(r, out) {
-  mapped(r);
-  const { level, me } = r;
+function look(round, out) {
+  mapped(round);
+  const { level, me } = round;
   const here = cellOf(level, me.x, me.z);
   const zone = level.zone[here];
-  if (!r.seen[zone]) {
-    r.seen[zone] = true;
+  if (!round.seen[zone]) {
+    round.seen[zone] = true;
     if (level.zones[zone].secret) {
-      r.found++;
+      round.found++;
       out.push({ type: 'secret', x: me.x, y: me.y, z: me.z });
     }
   }
-  happen(r, 'enter', level.letter[here], out);
+  happen(round, 'enter', level.letter[here], out);
 }
 
-function happen(r, cause, what, out) {
-  r.level.events.forEach((event, i) => {
-    if (r.fired[i] || event.when[cause] !== what) return;
-    r.fired[i] = true;
+function happen(round, cause, what, out) {
+  round.level.events.forEach((event, i) => {
+    if (round.fired[i] || event.when[cause] !== what) return;
+    round.fired[i] = true;
     for (const act of event.then) {
-      r.level.doors.forEach((door, k) => {
-        if (door.letter === act.open) openDoor(r, k, out);
+      round.level.doors.forEach((door, k) => {
+        if (door.letter === act.open) openDoor(round, k, out);
       });
-      for (const f of r.foes) if (r.level.letter[cellOf(r.level, f.x, f.z)] === act.wake) notice(f, out, 0.6);
-      if (act.drain && !r.drained.includes(act.drain)) {
-        r.drained.push(act.drain);
-        out.push({ type: 'drain', letter: act.drain, x: r.me.x, y: r.me.y, z: r.me.z });
+      for (const f of round.foes) if (round.level.letter[cellOf(round.level, f.x, f.z)] === act.wake) notice(f, out, 0.6);
+      if (act.drain && !round.drained.includes(act.drain)) {
+        round.drained.push(act.drain);
+        out.push({ type: 'drain', letter: act.drain, x: round.me.x, y: round.me.y, z: round.me.z });
       }
-      if (act.say) out.push({ type: 'say', text: act.say, x: r.me.x, y: r.me.y, z: r.me.z });
+      if (act.say) out.push({ type: 'say', text: act.say, x: round.me.x, y: round.me.y, z: round.me.z });
     }
   });
 }
 
-const middle = (r, door) => {
-  const { cells } = r.level.doors[door];
-  const sum = cells.reduce(([x, z], c) => [x + (c % r.level.w) + 0.5, z + Math.floor(c / r.level.w) + 0.5], [0, 0]);
-  return { x: (sum[0] / cells.length) * 2, z: (sum[1] / cells.length) * 2, y: r.level.floor[cells[0]] };
+const middle = (round, door) => {
+  const { cells } = round.level.doors[door];
+  const sum = cells.reduce(([x, z], c) => [x + (c % round.level.w) + 0.5, z + Math.floor(c / round.level.w) + 0.5], [0, 0]);
+  return { x: (sum[0] / cells.length) * 2, z: (sum[1] / cells.length) * 2, y: round.level.floor[cells[0]] };
 };
 
-function openDoor(r, k, out) {
-  if (r.opening[k]) return;
-  r.opening[k] = true;
-  out.push({ type: 'door', door: k, kind: r.level.doors[k].kind, secret: r.level.doors[k].secret, ...middle(r, k) });
-  happen(r, 'open', r.level.doors[k].letter, out);
+function openDoor(round, k, out) {
+  if (round.opening[k]) return;
+  round.opening[k] = true;
+  out.push({ type: 'door', door: k, kind: round.level.doors[k].kind, secret: round.level.doors[k].secret, ...middle(round, k) });
+  happen(round, 'open', round.level.doors[k].letter, out);
 }
 
 // The door in front of the player, near enough to be used and not yet opening: its number, or -1.
-export function doorAhead(r) {
-  const { me, level } = r;
+export function doorAhead(round) {
+  const { me, level } = round;
   let best = -1;
   let near = REACH;
   level.doors.forEach((door, k) => {
-    if (r.opening[k]) return;
+    if (round.opening[k]) return;
     for (const c of door.cells) {
       const x = ((c % level.w) + 0.5) * 2;
       const z = (Math.floor(c / level.w) + 0.5) * 2;
@@ -153,29 +153,29 @@ export function doorAhead(r) {
   return best;
 }
 
-function use(r, out) {
-  const k = doorAhead(r);
+function use(round, out) {
+  const k = doorAhead(round);
   if (k < 0) return;
-  const { kind } = r.level.doors[k];
-  if (kind === 'plain' || r.me.cards.includes(kind)) openDoor(r, k, out);
-  else out.push({ type: 'locked', door: k, kind, ...middle(r, k) });
+  const { kind } = round.level.doors[k];
+  if (kind === 'plain' || round.me.cards.includes(kind)) openDoor(round, k, out);
+  else out.push({ type: 'locked', door: k, kind, ...middle(round, k) });
 }
 
-function take(r, out) {
-  const { me } = r;
-  for (const g of r.goods) {
+function take(round, out) {
+  const { me } = round;
+  for (const good of round.goods) {
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (g.gone || Math.hypot(g.x - me.x, g.z - me.z) > 1.1 || Math.abs(g.y - me.y) > 1) continue;
+    if (good.gone || Math.hypot(good.x - me.x, good.z - me.z) > 1.1 || Math.abs(good.y - me.y) > 1) continue;
     // Stryker restore EqualityOperator
-    const { what } = g;
-    if (g.sort === 'card') me.cards.push(what);
-    else if (g.sort === 'weapon') {
+    const { what } = good;
+    if (good.sort === 'card') me.cards.push(what);
+    else if (good.sort === 'weapon') {
       const n = armOf(what);
       const { uses } = ARMS[n];
       if (!me.arms.includes(n)) {
         me.arms.push(n);
         me.arms.sort();
-        swap(r, n, out);
+        swap(round, n, out);
       }
       me.ammo[uses] = Math.min(HOLDS[uses], me.ammo[uses] + GIVES[uses]);
     } else if (what in HOLDS) {
@@ -186,15 +186,15 @@ function take(r, out) {
       if (me[part] >= 100) continue;
       me[part] = Math.min(100, me[part] + GIVES[what]);
     }
-    g.gone = true;
-    r.tally.goods++;
-    out.push({ type: 'take', sort: g.sort, what, x: g.x, y: g.y, z: g.z });
-    happen(r, 'take', what, out);
+    good.gone = true;
+    round.tally.goods++;
+    out.push({ type: 'take', sort: good.sort, what, x: good.x, y: good.y, z: good.z });
+    happen(round, 'take', what, out);
   }
 }
 
-function swap(r, n, out) {
-  const { me } = r;
+function swap(round, n, out) {
+  const { me } = round;
   if (n === me.arm || !me.arms.includes(n)) return;
   me.arm = n;
   me.cool = Math.max(me.cool, 0.22);
@@ -202,19 +202,19 @@ function swap(r, n, out) {
   out.push({ type: 'swap', arm: ARMS[n].id, x: me.x, y: me.y, z: me.z });
 }
 
-export function step(r, input) {
+export function step(round, input) {
   const out = [];
-  const { me, level, how } = r;
-  if (r.over) return out;
-  r.t += DT;
-  r.tick++;
-  r.noise = false;
+  const { me, level, how } = round;
+  if (round.over) return out;
+  round.t += DT;
+  round.tick++;
+  round.noise = false;
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  r.starts = r.starts.filter(t => r.t - t < 0.5);
+  round.starts = round.starts.filter(t => round.t - t < 0.5);
 
   // Stryker restore EqualityOperator
   // Turning by key starts slowly, for aiming, and speeds up; it slows down over a foe as well.
-  const target = onTarget(r);
+  const target = onTarget(round);
   const held = input.turn !== 0;
   me.held = held ? me.held + DT : 0;
   const want = input.turn * (1.7 + 2.3 * Math.min(1, me.held / 0.28)) * how.turn * (target ? 1 - 0.16 * how.help : 1);
@@ -237,60 +237,60 @@ export function step(r, input) {
   me.vx += (vx - me.vx) * k;
   me.vz += (vz - me.vz) * k;
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  if (Math.hypot(me.vx, me.vz) > 0.02) walk(level, r.doors, me, me.vx * DT, me.vz * DT, DT);
+  if (Math.hypot(me.vx, me.vz) > 0.02) walk(level, round.doors, me, me.vx * DT, me.vz * DT, DT);
   else {
     me.vx = me.vz = 0;
-    walk(level, r.doors, me, 0, 0, DT);
+    walk(level, round.doors, me, 0, 0, DT);
   }
 
   // Stryker restore EqualityOperator
-  swap(r, input.pick - 1, out);
-  if (input.next) swap(r, me.arms[(me.arms.indexOf(me.arm) + 1) % me.arms.length], out);
-  if (input.use) use(r, out);
+  swap(round, input.pick - 1, out);
+  if (input.next) swap(round, me.arms[(me.arms.indexOf(me.arm) + 1) % me.arms.length], out);
+  if (input.use) use(round, out);
   me.cool -= DT;
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
   if (
     input.fire ||
     (how.auto && target && (!ARMS[me.arm].reach || Math.hypot(target.x - me.x, target.z - me.z) < ARMS[me.arm].reach - 0.3))
   )
-    fire(r, out);
+    fire(round, out);
   else me.dry = false;
   // Stryker restore EqualityOperator
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
   if (me.cool < 0) me.cool = 0;
   // Stryker restore EqualityOperator
-  take(r, out);
-  r.opening.forEach((moving, i) => {
-    if (moving) r.doors[i] = Math.min(1, r.doors[i] + DT / 0.45);
+  take(round, out);
+  round.opening.forEach((moving, i) => {
+    if (moving) round.doors[i] = Math.min(1, round.doors[i] + DT / 0.45);
   });
-  look(r, out);
+  look(round, out);
 
-  if (r.noise) {
-    const heard = flood(level, r.doors, footing(level, r.doors, me.x, me.z), true);
-    for (const f of r.foes) if (heard[cellOf(level, f.x, f.z)] <= HEARS) notice(f, out, 0.7 + (f.id % 5) * 0.15);
+  if (round.noise) {
+    const heard = flood(level, round.doors, footing(level, round.doors, me.x, me.z), true);
+    for (const f of round.foes) if (heard[cellOf(level, f.x, f.z)] <= HEARS) notice(f, out, 0.7 + (f.id % 5) * 0.15);
   }
-  for (const f of r.foes) stepFoe(r, f, DT, out);
-  stepShots(r, DT, out);
-  makeRoom(r, DT);
+  for (const f of round.foes) stepFoe(round, f, DT, out);
+  stepShots(round, DT, out);
+  makeRoom(round, DT);
   // Scalding dye, twice a second, until it is let out. And what the level does when somebody is half beaten, or falls.
   const letter = level.letter[cellOf(level, me.x, me.z)];
   const { harm } = level.areas[letter];
-  if (harm && !r.drained.includes(letter) && r.tick % 30 === 0) hurtMe(r, harm / 2, me, 'dye', out);
+  if (harm && !round.drained.includes(letter) && round.tick % 30 === 0) hurtMe(round, harm / 2, me, 'dye', out);
   for (const e of [...out])
     if (e.type === 'kill') {
-      happen(r, 'half', e.kind, out);
-      happen(r, 'dead', e.kind, out);
-    } else if (e.type === 'hit' && r.foes[e.id].hp * 2 < KINDS[e.kind].hp) happen(r, 'half', e.kind, out);
-  if (!r.over && level.exit[cellOf(level, me.x, me.z)]) {
-    r.over = 'won';
+      happen(round, 'half', e.kind, out);
+      happen(round, 'dead', e.kind, out);
+    } else if (e.type === 'hit' && round.foes[e.id].hp * 2 < KINDS[e.kind].hp) happen(round, 'half', e.kind, out);
+  if (!round.over && level.exit[cellOf(level, me.x, me.z)]) {
+    round.over = 'won';
     out.push({ type: 'won', x: me.x, y: me.y, z: me.z });
   }
   return out;
 }
 
 // What a player would want to know, for the text that is read out: foes in sight, doors and goods near, by direction.
-export function around(r) {
-  const { me, level } = r;
+export function around(round) {
+  const { me, level } = round;
   const from = { x: me.x, y: me.y + EYE, z: me.z };
   const zone = level.zone[cellOf(level, me.x, me.z)];
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
@@ -298,7 +298,7 @@ export function around(r) {
     const a = turnTo(me.yaw, Math.atan2(o.z - me.z, o.x - me.x));
     return Math.abs(a) < 0.79 ? 'ahead' : Math.abs(a) > 2.36 ? 'behind' : a > 0 ? 'right' : 'left';
   };
-  const seen = o => clear(level, r.doors, from, { x: o.x, y: o.y + 1, z: o.z });
+  const seen = o => clear(level, round.doors, from, { x: o.x, y: o.y + 1, z: o.z });
   // Stryker restore EqualityOperator
   const spot = (what, o) => ({ what, side: side(o), far: Math.round(Math.hypot(o.x - me.x, o.z - me.z)) });
   const near = (a, b) => a.far - b.far;
@@ -309,17 +309,17 @@ export function around(r) {
     cards: me.cards,
     arm: ARMS[me.arm].id,
     ammo: me.ammo[ARMS[me.arm].uses],
-    foes: r.foes
+    foes: round.foes
       .filter(f => f.mode !== 'dead' && seen(f))
       .map(f => spot(f.kind, f))
       .sort(near),
-    goods: r.goods
+    goods: round.goods
       .filter(g => !g.gone && seen(g))
       .map(g => spot(g.what, g))
       .sort(near),
     // Stryker disable ArithmeticOperator: the four sides are the same ones backwards
     doors: level.doors
-      .map((door, k) => ({ ...spot(door.kind, middle(r, k)), door, open: r.opening[k] }))
+      .map((door, k) => ({ ...spot(door.kind, middle(round, k)), door, open: round.opening[k] }))
       .filter(({ door }) => !door.secret && door.cells.some(c => [1, -1, level.w, -level.w].some(d => level.zone[c + d] === zone)))
       .map(({ what, side: s, far, open }) => ({ what, side: s, far, open }))
       .sort(near),
@@ -327,7 +327,7 @@ export function around(r) {
 }
 
 // Stryker restore ArithmeticOperator
-export const keep = r => JSON.parse(JSON.stringify({ ...r, level: undefined, map: undefined }));
+export const keep = round => JSON.parse(JSON.stringify({ ...round, level: undefined, map: undefined }));
 // Takes a kept round back, or null if anything about it can't be: it may be old, cut off or changed by hand.
 export function resume(level, data) {
   try {

@@ -161,9 +161,9 @@ export const turnTo = (from, to) => {
 
 // Stryker restore EqualityOperator
 // The one source of chance in a round.
-export function chance(r) {
-  r.seed = (r.seed + 0x6d2b79f5) >>> 0;
-  let t = Math.imul(r.seed ^ (r.seed >>> 15), r.seed | 1);
+export function chance(round) {
+  round.seed = (round.seed + 0x6d2b79f5) >>> 0;
+  let t = Math.imul(round.seed ^ (round.seed >>> 15), round.seed | 1);
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
@@ -192,224 +192,226 @@ export const newFoe = (spot, id) => ({
   odd: false,
 });
 
-const doing = f => (f.odd && KINDS[f.kind].also) || KINDS[f.kind].does;
-const body = f => ['slash', 'roll'].includes(doing(f));
-export const chest = f => ({ x: f.x, y: f.y + (f.kind ? KINDS[f.kind].tall * 0.68 : EYE - 0.25), z: f.z });
-const eyes = f => ({ x: f.x, y: f.y + (f.kind ? KINDS[f.kind].tall * 0.9 : EYE), z: f.z });
-const told = (out, type, f, more) => out.push({ type, id: f.id, kind: f.kind, x: f.x, y: f.y, z: f.z, ...more });
+const doing = foe => (foe.odd && KINDS[foe.kind].also) || KINDS[foe.kind].does;
+const body = foe => ['slash', 'roll'].includes(doing(foe));
+export const chest = foe => ({ x: foe.x, y: foe.y + (foe.kind ? KINDS[foe.kind].tall * 0.68 : EYE - 0.25), z: foe.z });
+const eyes = foe => ({ x: foe.x, y: foe.y + (foe.kind ? KINDS[foe.kind].tall * 0.9 : EYE), z: foe.z });
+const told = (out, type, foe, more) => out.push({ type, id: foe.id, kind: foe.kind, x: foe.x, y: foe.y, z: foe.z, ...more });
 
-export function notice(f, out, delay) {
-  if (f.mode !== 'idle') return;
-  f.mode = 'hunt';
-  f.cool = delay;
-  told(out, 'wake', f);
+export function notice(foe, out, delay) {
+  if (foe.mode !== 'idle') return;
+  foe.mode = 'hunt';
+  foe.cool = delay;
+  told(out, 'wake', foe);
 }
 
 // Damage to a foe. by: the foe that did it, or null for the player. push: a shove, as [x, z] in m/s.
-export function hurtFoe(r, f, damage, by, push, out) {
-  f.hp -= damage;
-  f.sore += damage;
-  f.vx += push[0];
-  f.vz += push[1];
-  if (f.hp <= 0) {
-    f.torn = f.hp <= -20;
-    f.mode = 'dead';
-    f.left = 0;
-    f.yaw = push[0] || push[1] ? Math.atan2(-push[1], -push[0]) : f.yaw;
-    if (!by) r.tally.kills++;
-    told(out, 'kill', f, { torn: f.torn, push, mine: !by });
-    if (KINDS[f.kind].burns) burst_(r, f, by, out);
+export function hurtFoe(round, foe, damage, by, push, out) {
+  foe.hp -= damage;
+  foe.sore += damage;
+  foe.vx += push[0];
+  foe.vz += push[1];
+  if (foe.hp <= 0) {
+    foe.torn = foe.hp <= -20;
+    foe.mode = 'dead';
+    foe.left = 0;
+    foe.yaw = push[0] || push[1] ? Math.atan2(-push[1], -push[0]) : foe.yaw;
+    if (!by) round.tally.kills++;
+    told(out, 'kill', foe, { torn: foe.torn, push, mine: !by });
+    if (KINDS[foe.kind].burns) burst_(round, foe, by, out);
     return;
   }
-  notice(f, out, 0.4);
+  notice(foe, out, 0.4);
   if (by) {
-    f.foe = by.id;
-    f.grudge = GRUDGE;
-    f.sees = true;
+    foe.foe = by.id;
+    foe.grudge = GRUDGE;
+    foe.sees = true;
   }
-  const flinch = f.sore >= KINDS[f.kind].sore && f.mode !== 'hurt';
+  const flinch = foe.sore >= KINDS[foe.kind].sore && foe.mode !== 'hurt';
   if (flinch) {
-    f.sore = 0;
-    f.mode = 'hurt';
-    f.left = FLINCH;
-    f.cool = Math.max(f.cool, FLINCH + 0.45);
+    foe.sore = 0;
+    foe.mode = 'hurt';
+    foe.left = FLINCH;
+    foe.cool = Math.max(foe.cool, FLINCH + 0.45);
   }
-  told(out, 'hit', f, { damage, flinch, push });
+  told(out, 'hit', foe, { damage, flinch, push });
 }
 
 // Lint goes up in a flash, and lights the lint next to it.
-function burst_(r, f, by, out) {
-  const { far, near, damage } = KINDS[f.kind].burns;
-  const from = eyes(f);
-  told(out, 'flare', f, { far });
+function burst_(round, foe, by, out) {
+  const { far, near, damage } = KINDS[foe.kind].burns;
+  const from = eyes(foe);
+  told(out, 'flare', foe, { far });
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  for (const o of r.foes)
+  for (const other of round.foes)
     if (
-      o.mode !== 'dead' &&
-      Math.hypot(o.x - f.x, o.z - f.z) < far + o.r &&
-      Math.abs(o.y - f.y) < 1.5 &&
-      clear(r.level, r.doors, from, eyes(o))
+      other.mode !== 'dead' &&
+      Math.hypot(other.x - foe.x, other.z - foe.z) < far + other.r &&
+      Math.abs(other.y - foe.y) < 1.5 &&
+      clear(round.level, round.doors, from, eyes(other))
     ) {
-      const way = Math.atan2(o.z - f.z, o.x - f.x);
-      hurtFoe(r, o, damage, by, [Math.cos(way) * 3, Math.sin(way) * 3], out);
+      const way = Math.atan2(other.z - foe.z, other.x - foe.x);
+      hurtFoe(round, other, damage, by, [Math.cos(way) * 3, Math.sin(way) * 3], out);
     }
   // Stryker restore EqualityOperator
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  if (Math.hypot(r.me.x - f.x, r.me.z - f.z) < near && Math.abs(r.me.y - f.y) < 1.5) hurtMe(r, KINDS[f.kind].damage, f, f.kind, out);
+  if (Math.hypot(round.me.x - foe.x, round.me.z - foe.z) < near && Math.abs(round.me.y - foe.y) < 1.5)
+    hurtMe(round, KINDS[foe.kind].damage, foe, foe.kind, out);
 }
 
 // Stryker restore EqualityOperator
 // Damage to the player: padding takes a third of it while it lasts.
-export function hurtMe(r, damage, from, by, out) {
-  if (r.over) return;
-  const { me } = r;
-  const all = Math.round(damage * SKILL[r.how.skill].hurt);
+export function hurtMe(round, damage, from, by, out) {
+  if (round.over) return;
+  const { me } = round;
+  const all = Math.round(damage * SKILL[round.how.skill].hurt);
   const kept = Math.min(me.pad, Math.round(all / 3));
   me.pad -= kept;
   me.hp = Math.max(0, me.hp - all + kept);
-  r.tally.hurt += all - kept;
+  round.tally.hurt += all - kept;
   out.push({ type: 'hurt', x: from.x, y: from.y, z: from.z, damage: all - kept, by });
   if (me.hp === 0) {
-    r.over = 'lost';
-    r.by = by;
+    round.over = 'lost';
+    round.by = by;
     out.push({ type: 'lost', by, x: me.x, y: me.y, z: me.z });
   }
 }
 
-const goalOf = (r, f) => (f.grudge > 0 ? r.foes[f.foe] : r.me);
-function head(f, want, dt, rate = 9) {
-  const d = turnTo(f.yaw, want);
-  f.yaw += Math.max(-rate * dt, Math.min(rate * dt, d));
+const goalOf = (round, foe) => (foe.grudge > 0 ? round.foes[foe.foe] : round.me);
+function head(foe, want, dt, rate = 9) {
+  const d = turnTo(foe.yaw, want);
+  foe.yaw += Math.max(-rate * dt, Math.min(rate * dt, d));
   return Math.abs(d);
 }
 
-function go(r, f, way, speed, dt) {
-  return walk(r.level, r.doors, f, Math.cos(way) * speed * dt, Math.sin(way) * speed * dt, dt);
+function go(round, foe, way, speed, dt) {
+  return walk(round.level, round.doors, foe, Math.cos(way) * speed * dt, Math.sin(way) * speed * dt, dt);
 }
 
-export function stepFoe(r, f, dt, out) {
-  const kind = KINDS[f.kind];
-  const skill = SKILL[r.how.skill];
+export function stepFoe(round, foe, dt, out) {
+  const kind = KINDS[foe.kind];
+  const skill = SKILL[round.how.skill];
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  if (f.vx || f.vz) {
-    walk(r.level, r.doors, f, f.vx * dt, f.vz * dt, dt);
+  if (foe.vx || foe.vz) {
+    walk(round.level, round.doors, foe, foe.vx * dt, foe.vz * dt, dt);
     const slow = Math.exp(-9 * dt);
-    f.vx *= slow;
-    f.vz *= slow;
-    if (Math.hypot(f.vx, f.vz) < 0.05) f.vx = f.vz = 0;
+    foe.vx *= slow;
+    foe.vz *= slow;
+    if (Math.hypot(foe.vx, foe.vz) < 0.05) foe.vx = foe.vz = 0;
   }
   // Stryker restore EqualityOperator
-  if (f.mode === 'dead') return;
-  f.cool -= dt;
-  f.left -= dt;
-  f.sore = Math.max(0, f.sore - 8 * dt);
-  if (f.grudge > 0) {
-    f.grudge -= dt;
-    if (r.foes[f.foe].mode === 'dead') f.grudge = 0;
+  if (foe.mode === 'dead') return;
+  foe.cool -= dt;
+  foe.left -= dt;
+  foe.sore = Math.max(0, foe.sore - 8 * dt);
+  if (foe.grudge > 0) {
+    foe.grudge -= dt;
+    if (round.foes[foe.foe].mode === 'dead') foe.grudge = 0;
   }
-  const goal = goalOf(r, f);
-  const dx = goal.x - f.x;
-  const dz = goal.z - f.z;
-  const d = Math.hypot(dx, dz);
+  const goal = goalOf(round, foe);
+  const dx = goal.x - foe.x;
+  const dz = goal.z - foe.z;
+  const distance = Math.hypot(dx, dz);
   const way = Math.atan2(dz, dx);
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  if ((r.tick + f.id) % 6 === 0) f.sees = d < SEES + 8 && clear(r.level, r.doors, eyes(f), eyes(goal));
+  if ((round.tick + foe.id) % 6 === 0) foe.sees = distance < SEES + 8 && clear(round.level, round.doors, eyes(foe), eyes(goal));
   // Stryker restore EqualityOperator
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  if (f.mode === 'idle') {
-    if (f.sees && d < (kind.sees ?? SEES) && (d < 3 || Math.abs(turnTo(f.yaw, way)) < 1.75)) notice(f, out, 0.45 + chance(r) * 0.6);
+  if (foe.mode === 'idle') {
+    if (foe.sees && distance < (kind.sees ?? SEES) && (distance < 3 || Math.abs(turnTo(foe.yaw, way)) < 1.75))
+      notice(foe, out, 0.45 + chance(round) * 0.6);
     return;
   }
   // Stryker restore EqualityOperator
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  if (f.mode === 'hurt' || f.mode === 'rest') {
-    if (f.left <= 0) f.mode = 'hunt';
+  if (foe.mode === 'hurt' || foe.mode === 'rest') {
+    if (foe.left <= 0) foe.mode = 'hunt';
     return;
   }
   // Stryker restore EqualityOperator
-  if (f.mode === 'leap') {
-    if (go(r, f, f.yaw, kind.leap, dt) && kind.lasts) f.left = 0; // what rolls stops at a wall
+  if (foe.mode === 'leap') {
+    if (go(round, foe, foe.yaw, kind.leap, dt) && kind.lasts) foe.left = 0; // what rolls stops at a wall
     // Stryker disable EqualityOperator,ArrayDeclaration: neither the very edge nor what is in aim matters, only that it struck
-    if (!f.aim && d < (kind.hits ?? kind.far) && Math.abs(turnTo(f.yaw, way)) < 0.9 && Math.abs(goal.y - f.y) < 1.2) {
-      f.aim = [0];
-      land(r, f, goal, kind.damage, out);
-      if (kind.lasts) f.left = 0;
+    if (!foe.aim && distance < (kind.hits ?? kind.far) && Math.abs(turnTo(foe.yaw, way)) < 0.9 && Math.abs(goal.y - foe.y) < 1.2) {
+      foe.aim = [0];
+      land(round, foe, goal, kind.damage, out);
+      if (kind.lasts) foe.left = 0;
     }
     // Stryker restore EqualityOperator,ArrayDeclaration
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (f.left <= 0) {
-      f.mode = 'rest';
-      f.left = kind.rest;
-      f.aim = null;
+    if (foe.left <= 0) {
+      foe.mode = 'rest';
+      foe.left = kind.rest;
+      foe.aim = null;
     }
     // Stryker restore EqualityOperator
     return;
   }
-  if (f.mode === 'warn') {
-    warn(r, f, goal, way, dt, out);
+  if (foe.mode === 'warn') {
+    warn(round, foe, goal, way, dt, out);
     return;
   }
 
   // Hunting: attack if it can, or else move.
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
   if (
-    f.sees &&
-    f.cool <= 0 &&
-    d < kind.far &&
-    Math.abs(turnTo(f.yaw, way)) < 0.5 &&
-    Math.abs(goal.y - f.y) < (body(f) ? 1.2 : 99) &&
-    r.starts.length < skill.starts
+    foe.sees &&
+    foe.cool <= 0 &&
+    distance < kind.far &&
+    Math.abs(turnTo(foe.yaw, way)) < 0.5 &&
+    Math.abs(goal.y - foe.y) < (body(foe) ? 1.2 : 99) &&
+    round.starts.length < skill.starts
   ) {
     // Stryker restore EqualityOperator
-    r.starts.push(r.t);
-    f.mode = 'warn';
-    f.left = f.whole = kind.warn * (goal === r.me ? skill.warn : 1);
-    f.aim = null;
-    told(out, 'warn', f, { lasts: f.left });
+    round.starts.push(round.t);
+    foe.mode = 'warn';
+    foe.left = foe.whole = kind.warn * (goal === round.me ? skill.warn : 1);
+    foe.aim = null;
+    told(out, 'warn', foe, { lasts: foe.left });
     return;
   }
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  if (f.sees && d < kind.near) {
+  if (foe.sees && distance < kind.near) {
     // near enough: sidle, and step back from someone right in front of it
     // Stryker restore EqualityOperator
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (chance(r) < dt * 0.8) f.drift = -f.drift;
+    if (chance(round) < dt * 0.8) foe.drift = -foe.drift;
     // Stryker restore EqualityOperator
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (go(r, f, way + (d < 3 ? Math.PI : f.drift * 1.6), kind.speed * 0.6, dt)) f.drift = -f.drift;
+    if (go(round, foe, way + (distance < 3 ? Math.PI : foe.drift * 1.6), kind.speed * 0.6, dt)) foe.drift = -foe.drift;
     // Stryker restore EqualityOperator
-    head(f, way, dt);
+    head(foe, way, dt);
     return;
   }
   let to = way;
-  const cells = r.map[cellOf(r.level, f.x, f.z)];
+  const cells = round.map[cellOf(round.level, foe.x, foe.z)];
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  if (f.sees && d < 12 && Math.abs(goal.y - f.y) < 0.7 && (goal !== r.me || cells < d)) {
-    if (kind.does === 'slash' && d > 3.5) to += Math.sin(r.t * 4 + f.id * 2) * 0.6;
+  if (foe.sees && distance < 12 && Math.abs(goal.y - foe.y) < 0.7 && (goal !== round.me || cells < distance)) {
+    if (kind.does === 'slash' && distance > 3.5) to += Math.sin(round.t * 4 + foe.id * 2) * 0.6;
   } else {
     // Stryker restore EqualityOperator
-    const here = cellOf(r.level, f.x, f.z);
-    const next = downhill(r.level, r.map, here);
+    const here = cellOf(round.level, foe.x, foe.z);
+    const next = downhill(round.level, round.map, here);
     if (next === here) {
-      head(f, way, dt);
+      head(foe, way, dt);
       return;
     } // no way there: it waits, and still attacks what it sees
-    to = Math.atan2((Math.floor(next / r.level.w) + 0.5) * 2 - f.z, ((next % r.level.w) + 0.5) * 2 - f.x);
+    to = Math.atan2((Math.floor(next / round.level.w) + 0.5) * 2 - foe.z, ((next % round.level.w) + 0.5) * 2 - foe.x);
   }
-  head(f, to, dt);
-  go(r, f, to, kind.speed, dt);
+  head(foe, to, dt);
+  go(round, foe, to, kind.speed, dt);
 }
 
 // An attack that has been announced. It ends in a shot, a pulled thread or a leap.
-function warn(r, f, goal, way, dt, out) {
-  const kind = KINDS[f.kind];
-  const from = eyes(f);
-  const does = doing(f);
+function warn(round, foe, goal, way, dt, out) {
+  const kind = KINDS[foe.kind];
+  const from = eyes(foe);
+  const does = doing(foe);
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  if (!kind.holds || f.left > kind.holds) head(f, way, dt, 12);
+  if (!kind.holds || foe.left > kind.holds) head(foe, way, dt, 12);
   // Stryker restore EqualityOperator
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  if (does === 'thread' && (f.left > kind.holds || !f.aim)) {
+  if (does === 'thread' && (foe.left > kind.holds || !foe.aim)) {
     // the thread follows its victim, and then holds still for a moment
     // Stryker restore EqualityOperator
     const c = chest(goal);
@@ -417,89 +419,93 @@ function warn(r, f, goal, way, dt, out) {
     const far = Math.hypot(c.x - from.x, c.y - from.y, c.z - from.z);
     // Stryker restore ArithmeticOperator
     const d = [(c.x - from.x) / far, (c.y - from.y) / far, (c.z - from.z) / far];
-    const end = ray(r.level, r.doors, from.x, from.y, from.z, ...d, 40);
-    f.aim = [end.x, end.y, end.z];
+    const end = ray(round.level, round.doors, from.x, from.y, from.z, ...d, 40);
+    foe.aim = [end.x, end.y, end.z];
   }
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  if (f.left > 0) return;
+  if (foe.left > 0) return;
   // Stryker restore EqualityOperator
-  f.mode = 'rest';
-  f.left = kind.rest;
-  f.cool = kind.every * (0.8 + chance(r) * 0.5);
-  if (body(f)) {
-    f.mode = 'leap';
-    f.left = kind.lasts ?? 0.2;
-    f.aim = null;
-    told(out, 'leap', f);
+  foe.mode = 'rest';
+  foe.left = kind.rest;
+  foe.cool = kind.every * (0.8 + chance(round) * 0.5);
+  if (body(foe)) {
+    foe.mode = 'leap';
+    foe.left = kind.lasts ?? 0.2;
+    foe.aim = null;
+    told(out, 'leap', foe);
     return;
   }
-  f.odd = !f.odd;
+  foe.odd = !foe.odd;
   if (does === 'thread') {
-    const [x, y, z] = f.aim;
+    const [x, y, z] = foe.aim;
     const len = Math.hypot(x - from.x, y - from.y, z - from.z);
     const u = [(x - from.x) / len, (y - from.y) / len, (z - from.z) / len];
     const c = chest(goal);
     const along = (c.x - from.x) * u[0] + (c.y - from.y) * u[1] + (c.z - from.z) * u[2];
     const miss = Math.hypot(from.x + u[0] * along - c.x, (from.y + u[1] * along - c.y) * 0.6, from.z + u[2] * along - c.z);
-    f.aim = null;
-    told(out, 'thread', f, { from: [from.x, from.y, from.z], to: [x, y, z] });
+    foe.aim = null;
+    told(out, 'thread', foe, { from: [from.x, from.y, from.z], to: [x, y, z] });
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (along > 0 && along < len + 0.5 && miss < 0.55) land(r, f, goal, kind.damage, out);
+    if (along > 0 && along < len + 0.5 && miss < 0.55) land(round, foe, goal, kind.damage, out);
     // Stryker restore EqualityOperator
     return;
   }
   const c = chest(goal);
-  const a = chest(f);
+  const a = chest(foe);
   const far = Math.hypot(c.x - a.x, c.y - a.y, c.z - a.z);
-  const v = kind.flies * SKILL[r.how.skill].flies;
+  const v = kind.flies * SKILL[round.how.skill].flies;
   const vx = ((c.x - a.x) / far) * v;
   const vy = ((c.y - a.y) / far) * v;
   const vz = ((c.z - a.z) / far) * v;
   for (const side of kind.fan ?? [0])
-    r.shots.push({
+    round.shots.push({
       x: a.x,
       y: a.y,
       z: a.z,
       vx: vx * Math.cos(side) - vz * Math.sin(side),
       vy,
       vz: vx * Math.sin(side) + vz * Math.cos(side),
-      by: f.id,
+      by: foe.id,
       age: 0,
     });
-  told(out, 'throw', f);
+  told(out, 'throw', foe);
 }
 
-function land(r, f, goal, damage, out) {
-  if (goal === r.me) hurtMe(r, damage, f, f.kind, out);
-  else hurtFoe(r, goal, damage, f, [Math.cos(f.yaw) * 2, Math.sin(f.yaw) * 2], out);
+function land(round, foe, goal, damage, out) {
+  if (goal === round.me) hurtMe(round, damage, foe, foe.kind, out);
+  else hurtFoe(round, goal, damage, foe, [Math.cos(foe.yaw) * 2, Math.sin(foe.yaw) * 2], out);
 }
 
 // Shots fly straight, hit the first thing in the way, and hurt any kind but their own.
-export function stepShots(r, dt, out) {
-  r.shots = r.shots.filter(s => {
-    const v = Math.hypot(s.vx, s.vy, s.vz);
-    const hit = ray(r.level, r.doors, s.x, s.y, s.z, s.vx / v, s.vy / v, s.vz / v, v * dt);
-    const by = r.foes[s.by];
-    s.x = hit.x;
-    s.y = hit.y;
-    s.z = hit.z;
-    s.age += dt;
+export function stepShots(round, dt, out) {
+  round.shots = round.shots.filter(shot => {
+    const speed = Math.hypot(shot.vx, shot.vy, shot.vz);
+    const hit = ray(round.level, round.doors, shot.x, shot.y, shot.z, shot.vx / speed, shot.vy / speed, shot.vz / speed, speed * dt);
+    const by = round.foes[shot.by];
+    shot.x = hit.x;
+    shot.y = hit.y;
+    shot.z = hit.z;
+    shot.age += dt;
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (Math.hypot(r.me.x - s.x, r.me.z - s.z) < r.me.r + 0.12 && s.y > r.me.y && s.y < r.me.y + EYE + 0.2) {
-      hurtMe(r, KINDS[by.kind].damage, { x: s.x - s.vx, y: s.y, z: s.z - s.vz }, by.kind, out);
+    if (
+      Math.hypot(round.me.x - shot.x, round.me.z - shot.z) < round.me.r + 0.12 &&
+      shot.y > round.me.y &&
+      shot.y < round.me.y + EYE + 0.2
+    ) {
+      hurtMe(round, KINDS[by.kind].damage, { x: shot.x - shot.vx, y: shot.y, z: shot.z - shot.vz }, by.kind, out);
       return false;
     }
     // Stryker restore EqualityOperator
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    for (const f of r.foes)
+    for (const foe of round.foes)
       if (
-        f.mode !== 'dead' &&
-        f.kind !== by.kind &&
-        Math.hypot(f.x - s.x, f.z - s.z) < f.r + 0.12 &&
-        s.y > f.y &&
-        s.y < f.y + KINDS[f.kind].tall
+        foe.mode !== 'dead' &&
+        foe.kind !== by.kind &&
+        Math.hypot(foe.x - shot.x, foe.z - shot.z) < foe.r + 0.12 &&
+        shot.y > foe.y &&
+        shot.y < foe.y + KINDS[foe.kind].tall
       ) {
-        hurtFoe(r, f, KINDS[by.kind].damage, by, [s.vx / v, s.vz / v], out);
+        hurtFoe(round, foe, KINDS[by.kind].damage, by, [shot.vx / speed, shot.vz / speed], out);
         return false;
       }
     // Stryker restore EqualityOperator
@@ -508,26 +514,26 @@ export function stepShots(r, dt, out) {
       return false;
     }
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    return s.age < 8;
+    return shot.age < 8;
   });
 }
 
 // Stryker restore EqualityOperator
 // Foes that are up and about make room for each other and for the player.
-export function makeRoom(r, dt) {
-  const up = r.foes.filter(f => f.mode !== 'dead' && f.mode !== 'idle');
-  up.forEach((f, i) => {
-    for (const o of [r.me, ...up.slice(i + 1)]) {
-      const dx = f.x - o.x;
-      const dz = f.z - o.z;
+export function makeRoom(round, dt) {
+  const up = round.foes.filter(foe => foe.mode !== 'dead' && foe.mode !== 'idle');
+  up.forEach((foe, i) => {
+    for (const o of [round.me, ...up.slice(i + 1)]) {
+      const dx = foe.x - o.x;
+      const dz = foe.z - o.z;
       const d = Math.hypot(dx, dz);
-      const room = o === r.me ? ROOM : f.r + o.r;
+      const room = o === round.me ? ROOM : foe.r + o.r;
       // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-      if (d >= room || Math.abs(f.y - o.y) > 1.5) continue;
+      if (d >= room || Math.abs(foe.y - o.y) > 1.5) continue;
       // Stryker restore EqualityOperator
-      const k = (room - d) / d / (o === r.me ? 1 : 2);
-      walk(r.level, r.doors, f, dx * k, dz * k, dt);
-      if (o !== r.me) walk(r.level, r.doors, o, -dx * k, -dz * k, dt);
+      const k = (room - d) / d / (o === round.me ? 1 : 2);
+      walk(round.level, round.doors, foe, dx * k, dz * k, dt);
+      if (o !== round.me) walk(round.level, round.doors, o, -dx * k, -dz * k, dt);
     }
   });
 }

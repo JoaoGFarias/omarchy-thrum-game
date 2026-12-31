@@ -557,16 +557,16 @@ function mark(sort, at, seconds, word) {
 
 const _muzzle = V3();
 const _aimAt = V3();
-function react(e) {
-  const mood = moods[e.id];
-  const f = round.foes[e.id];
+function react(event) {
+  const mood = moods[event.id];
+  const foe = round.foes[event.id];
   const { me } = round;
-  if (e.type === 'shot') {
+  if (event.type === 'shot') {
     hands.kick = 1;
-    hands.swing = e.arm === 'hook' ? 1 : 0;
-    hear(`shot ${e.arm}`);
-    if (e.arm === 'hook') {
-      for (const end of e.ends)
+    hands.swing = event.arm === 'hook' ? 1 : 0;
+    hear(`shot ${event.arm}`);
+    if (event.arm === 'hook') {
+      for (const end of event.ends)
         if (end.what === 'foe') hear('strike');
         else {
           hear('clang');
@@ -574,7 +574,7 @@ function react(e) {
         }
       return;
     }
-    if (e.arm === 'steam-lance') {
+    if (event.arm === 'steam-lance') {
       camera.localToWorld(_muzzle.set(0.12, -0.12, -0.8));
       const c = Math.cos(me.yaw);
       const s = Math.sin(me.yaw);
@@ -589,10 +589,10 @@ function react(e) {
       });
       return;
     }
-    if (e.arm === 'shuttle') {
+    if (event.arm === 'shuttle') {
       camera.localToWorld(_muzzle.set(0.13, -0.12, -0.6));
-      const end = e.ends.at(-1);
-      const hit = e.ends.length > 1;
+      const end = event.ends.at(-1);
+      const hit = event.ends.length > 1;
       trail(_muzzle, _aimAt.set(end.x, end.y, end.z), 0.045, hit ? 0.3 : 0.14);
       if (!hit && end.n) {
         hear('clang', end);
@@ -607,7 +607,7 @@ function react(e) {
       }
       return;
     }
-    const rag = e.arm === 'rag-gun';
+    const rag = event.arm === 'rag-gun';
     camera.localToWorld(_muzzle.set(rag ? 0.13 : 0.15, -0.13, rag ? -0.75 : -0.72));
     hands.flash.visible = true;
     hands.flash.userData.left = rag ? 0.075 : 0.045;
@@ -621,7 +621,7 @@ function react(e) {
       rag ? 13 : 8,
       rag ? 0.12 : 0.07,
     );
-    for (const end of e.ends) {
+    for (const end of event.ends) {
       trail(_muzzle, _aimAt.set(end.x, end.y, end.z), rag ? 0.02 : 0.011, rag ? 0.09 : 0.06);
       if (!end.n || !end.what) continue;
       const d = [end.x - me.x, end.y - me.y - EYE, end.z - me.z];
@@ -656,137 +656,138 @@ function react(e) {
         heavy: 1,
         spread: 2.4,
       });
-  } else if (e.type === 'hit' || e.type === 'kill') {
-    const high = f.y + KINDS[f.kind].tall * 0.66;
-    const push = e.push;
-    const power = e.type === 'kill' ? 40 : e.damage;
+  } else if (event.type === 'hit' || event.type === 'kill') {
+    const high = foe.y + KINDS[foe.kind].tall * 0.66;
+    const push = event.push;
+    const power = event.type === 'kill' ? 40 : event.damage;
     mood.flash = 1;
-    hear('hit', f);
-    if (e.type === 'hit' || e.mine) {
-      hud.hit = e.type === 'kill' ? 1.6 : 1;
+    hear('hit', foe);
+    if (event.type === 'hit' || event.mine) {
+      hud.hit = event.type === 'kill' ? 1.6 : 1;
       hear('tick');
     }
-    spray(f.x, high, f.z, [push[0] * 0.9, 1.6, push[1] * 0.9], Math.round(power * (gory() ? 0.8 : 0.5)), {
+    spray(foe.x, high, foe.z, [push[0] * 0.9, 1.6, push[1] * 0.9], Math.round(power * (gory() ? 0.8 : 0.5)), {
       spread: 3.2,
       size: power > 30 ? 0.07 : 0.05,
     });
-    splash(f.x, high, f.z, push[0] || Math.cos(me.yaw), push[1] || Math.sin(me.yaw), 0.35 + power * 0.022);
-    if (power > 30) splash(f.x, high, f.z, push[0] || Math.cos(me.yaw), push[1] || Math.sin(me.yaw), 1.2);
-    if (e.type === 'hit') {
-      mood.jolt = Math.max(mood.jolt, e.flinch ? 1 : 0.35);
+    splash(foe.x, high, foe.z, push[0] || Math.cos(me.yaw), push[1] || Math.sin(me.yaw), 0.35 + power * 0.022);
+    if (power > 30) splash(foe.x, high, foe.z, push[0] || Math.cos(me.yaw), push[1] || Math.sin(me.yaw), 1.2);
+    if (event.type === 'hit') {
+      mood.jolt = Math.max(mood.jolt, event.flinch ? 1 : 0.35);
       return;
     }
-    hear(`kill ${f.kind}`, f);
-    mark('fall', e, 0.5, 'heardKill');
+    hear(`kill ${foe.kind}`, foe);
+    mark('fall', event, 0.5, 'heardKill');
     mood.act = 0;
-    if (e.torn) {
-      hear('torn', f);
-      spray(f.x, high, f.z, [push[0], 4, push[1]], 70, { size: 0.09, spread: 7, life: 1.2 });
-      tear(f, jointsOf(f.kind, f, mood, f.x, f.y, f.z, f.yaw), push);
-      if (gory()) for (let i = 0; i < 5; i++) stain(f.x + loose() * 2.2, f.y, f.z + loose() * 2.2, V3(0, 1, 0), 0.7 + Math.random() * 1.2);
+    if (event.torn) {
+      hear('torn', foe);
+      spray(foe.x, high, foe.z, [push[0], 4, push[1]], 70, { size: 0.09, spread: 7, life: 1.2 });
+      tear(foe, jointsOf(foe.kind, foe, mood, foe.x, foe.y, foe.z, foe.yaw), push);
+      if (gory())
+        for (let i = 0; i < 5; i++) stain(foe.x + loose() * 2.2, foe.y, foe.z + loose() * 2.2, V3(0, 1, 0), 0.7 + Math.random() * 1.2);
     }
     if (gory()) mood.pool = 0.55;
-  } else if (e.type === 'wake') {
-    hear(`wake ${e.kind}`, e);
-    mark('wake', e, 0.9, 'heardWake');
-  } else if (e.type === 'warn') {
-    hear(`warn ${e.kind}`, e);
-    mark('warn', e, e.lasts, 'heardWarn');
-  } else if (e.type === 'throw') {
+  } else if (event.type === 'wake') {
+    hear(`wake ${event.kind}`, event);
+    mark('wake', event, 0.9, 'heardWake');
+  } else if (event.type === 'warn') {
+    hear(`warn ${event.kind}`, event);
+    mark('warn', event, event.lasts, 'heardWarn');
+  } else if (event.type === 'throw') {
     mood.act = 1;
-    hear('throw', e);
-    mark('throw', e, 0.6, 'heardThrow');
-  } else if (e.type === 'leap') {
+    hear('throw', event);
+    mark('throw', event, 0.6, 'heardThrow');
+  } else if (event.type === 'leap') {
     mood.act = 1;
-    hear('leap', e);
-    mark('warn', e, e.kind === 'bolt' ? 1 : 0.3, e.kind === 'shearman' ? 'heardLeap' : 'heardWarn');
-    if (e.kind === 'bolt') hear('roll', e);
-  } else if (e.type === 'flare') {
-    hear('flare', e);
-    mark('fall', e, 0.5);
-    const high = e.y + 0.4;
-    flare(e.x, high, e.z, tone(DIP.orange, DIP.yellow, 0.4), DARK ? 7 : 1.6, 11, 0.22);
-    spray(e.x, high, e.z, [0, 2.4, 0], 26, { color: DIP.orange, size: 0.13, life: 0.5, heavy: -1, spread: 7, wet: false });
-    spray(e.x, high, e.z, [0, 1.5, 0], 12, { color: DIP.yellow, size: 0.07, life: 0.4, heavy: 0, spread: 9, wet: false });
-  } else if (e.type === 'drain') {
+    hear('leap', event);
+    mark('warn', event, event.kind === 'bolt' ? 1 : 0.3, event.kind === 'shearman' ? 'heardLeap' : 'heardWarn');
+    if (event.kind === 'bolt') hear('roll', event);
+  } else if (event.type === 'flare') {
+    hear('flare', event);
+    mark('fall', event, 0.5);
+    const high = event.y + 0.4;
+    flare(event.x, high, event.z, tone(DIP.orange, DIP.yellow, 0.4), DARK ? 7 : 1.6, 11, 0.22);
+    spray(event.x, high, event.z, [0, 2.4, 0], 26, { color: DIP.orange, size: 0.13, life: 0.5, heavy: -1, spread: 7, wet: false });
+    spray(event.x, high, event.z, [0, 1.5, 0], 12, { color: DIP.yellow, size: 0.07, life: 0.4, heavy: 0, spread: 9, wet: false });
+  } else if (event.type === 'drain') {
     hear('drain');
-    const p = mill.pools.find(o => o.letter === e.letter);
+    const p = mill.pools.find(o => o.letter === event.letter);
     const c = p?.cells[p.cells.length >> 1];
     if (p) tell(say('drained', { side: sideOf({ x: ((c % level.w) + 0.5) * 2, z: (Math.floor(c / level.w) + 0.5) * 2 }) }));
-  } else if (e.type === 'thread') {
+  } else if (event.type === 'thread') {
     mood.act = 1;
-    hear('thread', e);
-    mark('throw', e, 0.4, 'heardThread');
-    trail(V3(...e.from), V3(...e.to), 0.035, 0.18);
-    spray(...e.to, [0, 1, 0], 6, { color: PALETTE.red, size: 0.03, life: 0.3 });
-  } else if (e.type === 'stick') {
-    hear('stick', e);
+    hear('thread', event);
+    mark('throw', event, 0.4, 'heardThread');
+    trail(V3(...event.from), V3(...event.to), 0.035, 0.18);
+    spray(...event.to, [0, 1, 0], 6, { color: PALETTE.red, size: 0.03, life: 0.3 });
+  } else if (event.type === 'stick') {
+    hear('stick', event);
     spray(
-      e.x,
-      e.y,
-      e.z,
-      e.n.map(v => v * 2),
+      event.x,
+      event.y,
+      event.z,
+      event.n.map(v => v * 2),
       5,
       { color: DIP.orange, size: 0.03, life: 0.3, spread: 1.5 },
     );
-  } else if (e.type === 'hurt') {
+  } else if (event.type === 'hurt') {
     hear('hurt');
     hud.hurt = 1;
-    hud.from = { x: e.x, z: e.z };
+    hud.from = { x: event.x, z: event.z };
     hud.arrow = 1;
     if (gory())
       spray(me.x + Math.cos(me.yaw) * 0.5, me.y + EYE - 0.35, me.z + Math.sin(me.yaw) * 0.5, [0, 1, 0], 10, { size: 0.03, spread: 2 });
-  } else if (e.type === 'lost') hear('lost');
-  else if (e.type === 'door') {
-    hear('door', e);
-    mark('door', e, 1, e.secret ? null : 'heardDoor');
-  } else if (e.type === 'locked') {
-    hear('locked', e);
-    const text = e.kind === 'shut' ? say('stuck') : say('needs', { what: cardName(e.kind) });
+  } else if (event.type === 'lost') hear('lost');
+  else if (event.type === 'door') {
+    hear('door', event);
+    mark('door', event, 1, event.secret ? null : 'heardDoor');
+  } else if (event.type === 'locked') {
+    hear('locked', event);
+    const text = event.kind === 'shut' ? say('stuck') : say('needs', { what: cardName(event.kind) });
     herald(text, 2.6);
     urge(text);
-  } else if (e.type === 'take') {
-    hear(e.sort === 'item' ? 'item' : e.sort);
+  } else if (event.type === 'take') {
+    hear(event.sort === 'item' ? 'item' : event.sort);
     const o = mill.goods.find(g => round.goods[g.id].gone && g.holder.visible);
     for (const g of mill.goods) if (round.goods[g.id].gone) g.holder.visible = false;
     if (o)
-      spray(e.x, e.y + 0.5, e.z, [0, 2, 0], 8, {
-        color: e.sort === 'card' ? DIP[CARD_HUE[e.what]] : DIP.yellow,
+      spray(event.x, event.y + 0.5, event.z, [0, 2, 0], 8, {
+        color: event.sort === 'card' ? DIP[CARD_HUE[event.what]] : DIP.yellow,
         size: 0.04,
         heavy: 3,
         life: 0.5,
         spread: 1.4,
       });
     const text =
-      e.sort === 'card'
-        ? cardName(e.what)
-        : e.sort === 'weapon'
-          ? say('gotTool', { what: say(e.what), n: armOf(e.what) + 1 })
-          : say('gotAmount', { what: say(e.what), n: GIVES[e.what] });
-    herald(text, e.sort === 'item' ? 1.2 : 2.6);
+      event.sort === 'card'
+        ? cardName(event.what)
+        : event.sort === 'weapon'
+          ? say('gotTool', { what: say(event.what), n: armOf(event.what) + 1 })
+          : say('gotAmount', { what: say(event.what), n: GIVES[event.what] });
+    herald(text, event.sort === 'item' ? 1.2 : 2.6);
     tell(text);
     hud.gain = 1;
-    if (e.sort === 'card') {
+    if (event.sort === 'card') {
       drawCards();
       if (!FIXED_SEED) {
         kept = keep(round);
         saved.set('state', kept);
       }
     }
-  } else if (e.type === 'empty') {
+  } else if (event.type === 'empty') {
     hear('empty');
-    const text = say('noAmmo', { what: say(e.what) });
+    const text = say('noAmmo', { what: say(event.what) });
     herald(text);
     urge(text);
-  } else if (e.type === 'swap') {
+  } else if (event.type === 'swap') {
     hear('swap');
     hands.change = 1;
-  } else if (e.type === 'secret') {
+  } else if (event.type === 'secret') {
     hear('secret');
     herald(say('mend'), 2.6);
     tell(say('mend'));
-  } else if (e.type === 'say') says(local(e.text));
-  else if (e.type === 'won') hear('won');
+  } else if (event.type === 'say') says(local(event.text));
+  else if (event.type === 'won') hear('won');
 }
 
 // The room in words, for the key that reads it out.
@@ -862,7 +863,7 @@ function draw(dt, share = 0) {
 
 const resting = () => false;
 function drawMill(dt) {
-  const t = shared_.uTime.value;
+  const time = shared_.uTime.value;
   mill.doors.forEach((d, i) => {
     const open = round.doors[i];
     d.leaf.position.y = open * open * (3 - 2 * open) * (d.high - 0.06);
@@ -870,7 +871,7 @@ function drawMill(dt) {
   for (const p of mill.pools) {
     const out_ = round.drained.includes(p.letter);
     p.low = damp_(p.low ?? 0, out_ ? 1 : 0, 2.2, dt);
-    p.pool.position.y = -0.3 * p.low + (calm() ? 0 : Math.sin(t * 1.3) * 0.02);
+    p.pool.position.y = -0.3 * p.low + (calm() ? 0 : Math.sin(time * 1.3) * 0.02);
     p.pool.visible = p.low < 0.97;
     if (!out_ && dt && Math.random() < dt * Math.min(14, p.cells.length * 0.35)) {
       const c = p.cells[Math.floor(Math.random() * p.cells.length)];
@@ -886,20 +887,20 @@ function drawMill(dt) {
   }
   if (dt && !calm()) {
     for (const m of mill.moving) {
-      const b = (t / (LOOMBEAT * 7) + m.at) * Math.PI * 2;
+      const b = (time / (LOOMBEAT * 7) + m.at) * Math.PI * 2;
       m.frames[0].position.y = m.y + Math.sin(b) * 0.13;
       m.frames[1].position.y = m.y - Math.sin(b) * 0.13;
       m.beater.position.z = m.z + Math.max(0, Math.sin(b * 2)) * 0.32;
     }
     for (const s of mill.shafts)
-      if (s.spin) s.spin.rotation.x = t * 5;
-      else s.sway.rotation.set(Math.sin(t * 1.1 + s.at) * 0.16, Math.sin(t * 0.7 + s.at * 2) * 0.12, 0);
+      if (s.spin) s.spin.rotation.x = time * 5;
+      else s.sway.rotation.set(Math.sin(time * 1.1 + s.at) * 0.16, Math.sin(time * 0.7 + s.at * 2) * 0.12, 0);
   }
   for (const g of mill.goods) {
     if (g.holder.visible !== !round.goods[g.id].gone) g.holder.visible = !round.goods[g.id].gone;
     if (g.turns && !calm()) {
       g.holder.rotation.y += dt * 1.4;
-      g.holder.position.y = round.goods[g.id].y + Math.sin(t * 2) * 0.06;
+      g.holder.position.y = round.goods[g.id].y + Math.sin(time * 2) * 0.06;
     }
   }
 }
@@ -910,68 +911,78 @@ function drawCrowd(dt, k) {
   for (const c of Object.values(crowd)) c.n = 0;
   let blobs = 0;
   let threads = 0;
-  round.foes.forEach((f, i) => {
-    const a = moods[i];
-    const b = before.foes[i];
-    const c = crowd[f.kind];
-    const n = c.n++;
-    const x = mix_(b.x, f.x, k);
-    const z = mix_(b.z, f.z, k);
-    const y = mix_(b.y, f.y, k);
-    const yaw = b.yaw + turnTo(b.yaw, f.yaw) * k;
-    const dead = f.mode === 'dead';
-    const speed = Math.hypot(f.x - b.x, f.z - b.z) / DT;
-    a.age += dt;
-    a.pace = damp_(a.pace, dead ? 0 : Math.min(1, speed / (KINDS[f.kind].speed * 0.7)), 10, dt);
-    a.stride += dt * Math.min(speed, 7) * (f.kind === 'shearman' ? 2.1 : 3.1);
-    a.act = Math.max(0, a.act - dt * 3.4);
-    a.jolt = damp_(a.jolt, 0, 8, dt);
-    a.flash = Math.max(0, a.flash - dt * 9);
-    a.warn = f.mode === 'warn' ? damp_(a.warn, 1, 22, dt) : damp_(a.warn, 0, 16, dt);
-    if (dead && a.down < 1) a.down = Math.min(1, a.down + dt * 2.1);
-    if (a.pool && (a.pool -= dt) <= 0) {
-      a.pool = 0;
+  round.foes.forEach((foe, i) => {
+    const mood = moods[i];
+    const was = before.foes[i];
+    const kind_ = crowd[foe.kind];
+    const n = kind_.n++;
+    const x = mix_(was.x, foe.x, k);
+    const z = mix_(was.z, foe.z, k);
+    const y = mix_(was.y, foe.y, k);
+    const yaw = was.yaw + turnTo(was.yaw, foe.yaw) * k;
+    const dead = foe.mode === 'dead';
+    const speed = Math.hypot(foe.x - was.x, foe.z - was.z) / DT;
+    mood.age += dt;
+    mood.pace = damp_(mood.pace, dead ? 0 : Math.min(1, speed / (KINDS[foe.kind].speed * 0.7)), 10, dt);
+    mood.stride += dt * Math.min(speed, 7) * (foe.kind === 'shearman' ? 2.1 : 3.1);
+    mood.act = Math.max(0, mood.act - dt * 3.4);
+    mood.jolt = damp_(mood.jolt, 0, 8, dt);
+    mood.flash = Math.max(0, mood.flash - dt * 9);
+    mood.warn = foe.mode === 'warn' ? damp_(mood.warn, 1, 22, dt) : damp_(mood.warn, 0, 16, dt);
+    if (dead && mood.down < 1) mood.down = Math.min(1, mood.down + dt * 2.1);
+    if (mood.pool && (mood.pool -= dt) <= 0) {
+      mood.pool = 0;
       stain(
-        f.x - Math.cos(f.yaw) * 0.7,
-        level.floor[cellOf(level, f.x, f.z)],
-        f.z - Math.sin(f.yaw) * 0.7,
+        foe.x - Math.cos(foe.yaw) * 0.7,
+        level.floor[cellOf(level, foe.x, foe.z)],
+        foe.z - Math.sin(foe.yaw) * 0.7,
         V3(0, 1, 0),
         2.1 + Math.random() * 0.6,
         { slow: 2.5 },
       );
     }
-    if (!a.lit || (--a.look < 0 && !dead)) {
-      lightAt(level, round.doors, f.x, f.y + 1.2, f.z, null, _bright);
-      a.lit = { color: _bright.color.clone(), way: _bright.way.clone() };
-      a.look = 9;
-      a.shown ??= a.lit.color.clone();
+    if (!mood.lit || (--mood.look < 0 && !dead)) {
+      lightAt(level, round.doors, foe.x, foe.y + 1.2, foe.z, null, _bright);
+      mood.lit = { color: _bright.color.clone(), way: _bright.way.clone() };
+      mood.look = 9;
+      mood.shown ??= mood.lit.color.clone();
     }
-    a.shown.lerp(a.lit.color, 0.15);
-    const joints = fx.wrecks.get(f.id)?.map((p, j) => _m[j].compose(p.at, p.turn, _one)) ?? jointsOf(f.kind, f, a, x, y, z, yaw);
-    for (let j = 0; j < 11; j++) c.meshes[j].setMatrixAt(n, joints[j]);
-    const worn = 0.72 + dice(f.id, 9) * 0.4;
-    const warm = (dice(f.id, 10) - 0.5) * 0.16;
-    c.lit.setXYZ(n, Math.max(a.shown.r, 0.16) * (worn + warm), Math.max(a.shown.g, 0.16) * worn, Math.max(a.shown.b, 0.16) * (worn - warm));
-    c.way.setXYZ(n, a.lit.way.x, a.lit.way.y, a.lit.way.z);
-    c.state.setXYZ(
+    mood.shown.lerp(mood.lit.color, 0.15);
+    const joints =
+      fx.wrecks.get(foe.id)?.map((p, j) => placed_[j].compose(p.at, p.turn, _one)) ?? jointsOf(foe.kind, foe, mood, x, y, z, yaw);
+    for (let j = 0; j < 11; j++) kind_.meshes[j].setMatrixAt(n, joints[j]);
+    const worn = 0.72 + dice(foe.id, 9) * 0.4;
+    const warm = (dice(foe.id, 10) - 0.5) * 0.16;
+    kind_.lit.setXYZ(
       n,
-      a.flash * (calm() ? 0.5 : 1),
-      f.mode === 'warn' ? 0.35 + 0.65 * (1 - f.left / f.whole) : dead ? -0.12 : 0.1,
-      f.kind === 'remnant' ? f.id % 3 : 0,
+      Math.max(mood.shown.r, 0.16) * (worn + warm),
+      Math.max(mood.shown.g, 0.16) * worn,
+      Math.max(mood.shown.b, 0.16) * (worn - warm),
     );
-    if (blobs < 80 && !fx.wrecks.has(f.id)) {
-      const size = ({ shearman: 2, lint: 0.8, bolt: 2.3, foreman: 2.6 }[f.kind] ?? 1.5) * (1 + a.down * 0.5);
-      _o.position.set(x - Math.cos(yaw) * a.down * 0.8, level.floor[cellOf(level, x, z)] + 0.02, z - Math.sin(yaw) * a.down * 0.8);
-      _o.rotation.set(0, -yaw, 0);
-      _o.scale.set(size * (1 + a.down * 0.6), 1, size);
-      _o.updateMatrix();
-      fx.blobs.setMatrixAt(blobs++, _o.matrix);
+    kind_.way.setXYZ(n, mood.lit.way.x, mood.lit.way.y, mood.lit.way.z);
+    kind_.state.setXYZ(
+      n,
+      mood.flash * (calm() ? 0.5 : 1),
+      foe.mode === 'warn' ? 0.35 + 0.65 * (1 - foe.left / foe.whole) : dead ? -0.12 : 0.1,
+      foe.kind === 'remnant' ? foe.id % 3 : 0,
+    );
+    if (blobs < 80 && !fx.wrecks.has(foe.id)) {
+      const size = ({ shearman: 2, lint: 0.8, bolt: 2.3, foreman: 2.6 }[foe.kind] ?? 1.5) * (1 + mood.down * 0.5);
+      holder_.position.set(
+        x - Math.cos(yaw) * mood.down * 0.8,
+        level.floor[cellOf(level, x, z)] + 0.02,
+        z - Math.sin(yaw) * mood.down * 0.8,
+      );
+      holder_.rotation.set(0, -yaw, 0);
+      holder_.scale.set(size * (1 + mood.down * 0.6), 1, size);
+      holder_.updateMatrix();
+      fx.blobs.setMatrixAt(blobs++, holder_.matrix);
     }
-    if (f.mode === 'warn' && f.aim && threads < 8) {
+    if (foe.mode === 'warn' && foe.aim && threads < 8) {
       const t = fx.threads[threads++];
-      const last = f.left < 0.25;
-      _way.set(x, y + KINDS[f.kind].tall * 0.9, z);
-      stretch(t, _way, _aimAt.set(...f.aim), last ? 0.022 : 0.008);
+      const last = foe.left < 0.25;
+      _way.set(x, y + KINDS[foe.kind].tall * 0.9, z);
+      stretch(t, _way, _aimAt.set(...foe.aim), last ? 0.022 : 0.008);
       t.material.opacity = last ? 1 : 0.65;
     }
   });
@@ -990,52 +1001,52 @@ function drawCrowd(dt, k) {
 function drawHands(dt, moving) {
   const { me } = round;
   const id = ARMS[me.arm].id;
-  const h = hands;
+  const held = hands;
   const show_ = state === 'playing' || state === 'paused';
-  h.root.visible = show_;
+  held.root.visible = show_;
   if (!show_) return;
-  if (h.now !== id) {
-    if (h.now === null) {
-      h.now = id;
-      h.change = 0.6;
-    } else if (h.change < 0.55) h.now = id;
+  if (held.now !== id) {
+    if (held.now === null) {
+      held.now = id;
+      held.change = 0.6;
+    } else if (held.change < 0.55) held.now = id;
   }
-  for (const [name, m] of Object.entries(h.tools)) m.visible = name === h.now;
-  const rag = h.now === 'rag-gun';
-  const tack = ['tack-gun', 'bobbin-gun', 'shuttle', 'steam-lance'].includes(h.now);
-  h.change = Math.max(0, h.change - dt * 4.5);
-  h.kick = damp_(h.kick, 0, rag ? 6.5 : 17, moving);
-  h.swing = Math.max(0, h.swing - moving * 3.4);
+  for (const [name, m] of Object.entries(held.tools)) m.visible = name === held.now;
+  const rag = held.now === 'rag-gun';
+  const tack = ['tack-gun', 'bobbin-gun', 'shuttle', 'steam-lance'].includes(held.now);
+  held.change = Math.max(0, held.change - dt * 4.5);
+  held.kick = damp_(held.kick, 0, rag ? 6.5 : 17, moving);
+  held.swing = Math.max(0, held.swing - moving * 3.4);
   lightAt(level, round.doors, me.x, me.y + 1.3, me.z, null, _bright);
-  h.own.iLit.lerp(_bright.color.multiplyScalar(1.15), 0.12);
-  h.own.iLit.r = Math.max(h.own.iLit.r, 0.3);
-  h.own.iLit.g = Math.max(h.own.iLit.g, 0.3);
-  h.own.iLit.b = Math.max(h.own.iLit.b, 0.3);
-  h.own.iWay.set(-0.2, 0.55, 0.25).applyAxisAngle(V3(0, 1, 0), -view.yaw - Math.PI / 2);
+  held.own.iLit.lerp(_bright.color.multiplyScalar(1.15), 0.12);
+  held.own.iLit.r = Math.max(held.own.iLit.r, 0.3);
+  held.own.iLit.g = Math.max(held.own.iLit.g, 0.3);
+  held.own.iLit.b = Math.max(held.own.iLit.b, 0.3);
+  held.own.iWay.set(-0.2, 0.55, 0.25).applyAxisAngle(V3(0, 1, 0), -view.yaw - Math.PI / 2);
   // Little movement: a slow lag behind the turn, a slight dip with the step. None in calm mode.
   const still = calm();
   const speed = Math.hypot(me.vx, me.vz) / SPEED;
-  h.lag = damp_(h.lag ?? 0, still ? 0 : clamp(me.spin * 0.011, -0.05, 0.05), 12, dt);
-  h.step = (h.step ?? 0) + moving * speed * 11;
+  held.lag = damp_(held.lag ?? 0, still ? 0 : clamp(me.spin * 0.011, -0.05, 0.05), 12, dt);
+  held.step = (held.step ?? 0) + moving * speed * 11;
   const sway = still ? 0 : speed * 0.007;
-  const s = h.swing;
+  const s = held.swing;
   const arc = Math.sin(Math.min(1, (1 - s) * 1.7) * Math.PI) * (s > 0 ? 1 : 0);
-  const dip = h.change > 0.55 ? (1 - h.change) / 0.45 : h.change / 0.55;
+  const dip = held.change > 0.55 ? (1 - held.change) / 0.45 : held.change / 0.55;
   const load = rag && me.cool > 0.12 && me.cool < 0.58 ? Math.sin(((me.cool - 0.12) / 0.46) * Math.PI) : 0;
-  h.root.position.set(
-    (rag ? 0.11 : tack ? 0.13 : 0.17) + Math.sin(h.step) * sway - h.lag - arc * 0.2,
-    -0.155 - Math.abs(Math.cos(h.step)) * sway - dip * 0.24 - load * 0.055 + h.kick * (rag ? 0.02 : 0.008) + arc * 0.06,
-    -0.36 + h.kick * (rag ? 0.15 : tack ? 0.055 : 0) - arc * 0.2,
+  held.root.position.set(
+    (rag ? 0.11 : tack ? 0.13 : 0.17) + Math.sin(held.step) * sway - held.lag - arc * 0.2,
+    -0.155 - Math.abs(Math.cos(held.step)) * sway - dip * 0.24 - load * 0.055 + held.kick * (rag ? 0.02 : 0.008) + arc * 0.06,
+    -0.36 + held.kick * (rag ? 0.15 : tack ? 0.055 : 0) - arc * 0.2,
   );
-  h.root.rotation.set(
-    (still ? 0.4 : 1) * h.kick * (rag ? 0.42 : tack ? 0.12 : 0) - arc * 0.95 + load * 0.28 + dip * -0.5,
-    (rag ? 0.05 : 0.07) - h.lag * 1.5 + arc * 0.75,
+  held.root.rotation.set(
+    (still ? 0.4 : 1) * held.kick * (rag ? 0.42 : tack ? 0.12 : 0) - arc * 0.95 + load * 0.28 + dip * -0.5,
+    (rag ? 0.05 : 0.07) - held.lag * 1.5 + arc * 0.75,
     load * 0.3 + arc * 0.5,
   );
-  h.flash.userData.left = (h.flash.userData.left ?? 0) - dt;
-  h.flash.visible = h.flash.userData.left > 0 && !['hook', 'shuttle', 'steam-lance'].includes(h.now);
-  h.flash.position.set(0, rag ? 0.05 : 0.06, rag ? -0.43 : -0.36);
-  h.flash.scale.setScalar(rag ? 0.42 : 0.2);
+  held.flash.userData.left = (held.flash.userData.left ?? 0) - dt;
+  held.flash.visible = held.flash.userData.left > 0 && !['hook', 'shuttle', 'steam-lance'].includes(held.now);
+  held.flash.position.set(0, rag ? 0.05 : 0.06, rag ? -0.43 : -0.36);
+  held.flash.scale.setScalar(rag ? 0.42 : 0.2);
 }
 
 function drawCards() {
@@ -1187,13 +1198,13 @@ function drawHud(dt) {
 
 // The shape says what it was: a filled wedge for an attack about to come, an open eye for one that woke, strokes for
 // something flying, a gate for a door, a cross for one that fell.
-function drawMark(x, m, px, py, a, s, k) {
-  if (k <= 0) return;
-  const ink = { warn: PALETTE.red, wake: DIP.yellow, throw: DIP.orange, door: PALETTE.blue, fall: PALETTE.foreground }[m.sort];
+function drawMark(x, mark, px, py, angle, size, strength) {
+  if (strength <= 0) return;
+  const ink = { warn: PALETTE.red, wake: DIP.yellow, throw: DIP.orange, door: PALETTE.blue, fall: PALETTE.foreground }[mark.sort];
   x.save();
   x.translate(px, py);
-  x.rotate(a);
-  x.globalAlpha = k;
+  x.rotate(angle);
+  x.globalAlpha = strength;
   for (const [style, wide] of [
     [DARK ? '#000000' : '#ffffff', 7],
     [ink, 3],
@@ -1202,35 +1213,35 @@ function drawMark(x, m, px, py, a, s, k) {
     x.lineWidth = wide;
     x.lineJoin = 'round';
     x.beginPath();
-    if (m.sort === 'warn') {
-      x.moveTo(0, -s);
-      x.lineTo(s * 0.85, s * 0.6);
-      x.lineTo(-s * 0.85, s * 0.6);
+    if (mark.sort === 'warn') {
+      x.moveTo(0, -size);
+      x.lineTo(size * 0.85, size * 0.6);
+      x.lineTo(-size * 0.85, size * 0.6);
       x.closePath();
       x.fill();
       x.stroke();
-    } else if (m.sort === 'wake') {
-      x.ellipse(0, 0, s * 0.95, s * 0.5, 0, 0, 7);
+    } else if (mark.sort === 'wake') {
+      x.ellipse(0, 0, size * 0.95, size * 0.5, 0, 0, 7);
       x.stroke();
       x.beginPath();
-      x.arc(0, 0, s * 0.2, 0, 7);
+      x.arc(0, 0, size * 0.2, 0, 7);
       x.fill();
-    } else if (m.sort === 'throw') {
+    } else if (mark.sort === 'throw') {
       for (const i of [-0.5, 0, 0.5]) {
-        x.moveTo(i * s, -s * 0.6);
-        x.lineTo(i * s, s * (i ? 0.3 : 0.7));
+        x.moveTo(i * size, -size * 0.6);
+        x.lineTo(i * size, size * (i ? 0.3 : 0.7));
       }
       x.stroke();
-    } else if (m.sort === 'door') {
-      x.rect(-s * 0.55, -s * 0.7, s * 1.1, s * 1.4);
-      x.moveTo(0, -s * 0.7);
-      x.lineTo(0, s * 0.7);
+    } else if (mark.sort === 'door') {
+      x.rect(-size * 0.55, -size * 0.7, size * 1.1, size * 1.4);
+      x.moveTo(0, -size * 0.7);
+      x.lineTo(0, size * 0.7);
       x.stroke();
     } else {
-      x.moveTo(-s * 0.4, -s * 0.4);
-      x.lineTo(s * 0.4, s * 0.4);
-      x.moveTo(s * 0.4, -s * 0.4);
-      x.lineTo(-s * 0.4, s * 0.4);
+      x.moveTo(-size * 0.4, -size * 0.4);
+      x.lineTo(size * 0.4, size * 0.4);
+      x.moveTo(size * 0.4, -size * 0.4);
+      x.lineTo(-size * 0.4, size * 0.4);
       x.stroke();
     }
   }
@@ -1259,19 +1270,19 @@ function drawChart(x, w, h) {
   };
   const ink = readable(PALETTE.foreground, NIGHT, 7);
   x.lineWidth = 2;
-  for (let c = 0; c < level.n; c++) {
-    const cx = ox + (c % level.w) * size;
-    const cy = oy + Math.floor(c / level.w) * size;
-    if (level.solid[c]) {
+  for (let cell = 0; cell < level.n; cell++) {
+    const cx = ox + (cell % level.w) * size;
+    const cy = oy + Math.floor(cell / level.w) * size;
+    if (level.solid[cell]) {
       x.fillStyle = tone(PALETTE.foreground, NIGHT, 0.86);
       x.beginPath();
       x.arc(cx + size / 2, cy + size / 2, size * 0.1, 0, 7);
       x.fill();
       continue;
     }
-    if (!seen(c)) continue;
-    const a = level.areas[level.letter[c]];
-    const door = level.door[c];
+    if (!seen(cell)) continue;
+    const a = level.areas[level.letter[cell]];
+    const door = level.door[cell];
     x.fillStyle = tone(DIP[a.dye] ?? PALETTE.foreground, NIGHT, a.machine ? 0.45 : 0.72);
     x.fillRect(cx, cy, size + 0.5, size + 0.5);
     x.strokeStyle = ink;
@@ -1281,7 +1292,7 @@ function drawChart(x, w, h) {
       [level.w, 0, 1, 1, 1],
       [-level.w, 0, 0, 1, 0],
     ])
-      if (level.solid[c + d]) {
+      if (level.solid[cell + d]) {
         x.beginPath();
         x.moveTo(cx + x0 * size, cy + y0 * size);
         x.lineTo(cx + x1 * size, cy + y1 * size);
@@ -1295,7 +1306,7 @@ function drawChart(x, w, h) {
       else x.fillRect(cx, cy + size * 0.35, size, size * 0.3);
       if (card && !round.opening[door]) x.strokeRect(cx + 1, cy + 1, size - 2, size - 2);
     }
-    if (level.exit[c]) {
+    if (level.exit[cell]) {
       x.fillStyle = PALETTE.green;
       x.fillRect(cx + 3, cy + 3, size - 6, size - 6);
     }

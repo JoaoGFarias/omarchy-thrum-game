@@ -102,7 +102,7 @@ function surface(size, deep, paint) {
 
 const lit_ = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 function makeSurfaces() {
-  const c = Object.fromEntries(Object.entries(HUES).map(([k, v]) => [k, rgb(v)]));
+  const hues = Object.fromEntries(Object.entries(HUES).map(([k, v]) => [k, rgb(v)]));
   const shade = DARK ? 1 : 0.55; // how far dirt and joints darken: less in a light theme
   const dark = (v, k) => 1 - (1 - v) * k;
   return {
@@ -118,9 +118,9 @@ function makeSurfaces() {
       const face = smooth(0.006, 0.022, edge);
       const id = dice(((i % 8) + 8) % 8, row + 50);
       const rough = cloud(u, v, 24, 7);
-      const hue = lit_(c.brick, dark(0.72 + id * 0.42 + (rough - 0.5) * 0.35, shade + 0.2));
+      const hue = lit_(hues.brick, dark(0.72 + id * 0.42 + (rough - 0.5) * 0.35, shade + 0.2));
       const burnt = id > 0.86 ? 0.62 : 1;
-      const joint = lit_(c.mortar, 0.5 + rough * 0.3);
+      const joint = lit_(hues.mortar, 0.5 + rough * 0.3);
       const old = dark(0.8 + cloud(u, v, 4, 11) * 0.4, shade + 0.25);
       return [
         face * (0.7 + id * 0.3) + rough * 0.18,
@@ -140,7 +140,7 @@ function makeSurfaces() {
       const gap = smooth(0.02, 0.08, edge);
       const nail = Math.hypot((f - 0.5) * 0.25, ((v * 4 + id * 0) % 2) - 1.9) < 0.012 ? 0.3 : 1;
       const k = dark((0.62 + id * 0.3 + run * 0.35) * knot, shade + 0.15) * mix_(0.35, 1, gap) * nail;
-      return [gap * 0.8 + run * 0.25, ...lit_(c.plank, k), 0, 0.2];
+      return [gap * 0.8 + run * 0.25, ...lit_(hues.plank, k), 0, 0.2];
     }),
     tile: surface(512, 2.4, (u, v) => {
       const row = Math.floor(v * 20);
@@ -155,13 +155,13 @@ function makeSurfaces() {
       const crack = id > 0.93 ? smooth(0.0, 0.01, Math.abs(fx - 0.2 + (fy - 0.1) * 0.8 + (cloud(u, v, 32, 2) - 0.5) * 0.06)) : 1;
       const dirt = dark(0.72 + cloud(u, v, 5, 4) * 0.5, shade + 0.25);
       const k = mix_(0.42, (0.86 + id * 0.14) * mix_(0.5, 1, crack), face) * dirt;
-      return [dome * 0.9 + crack * 0.05, ...lit_(c.tile, k), 0, 0.85 * face];
+      return [dome * 0.9 + crack * 0.05, ...lit_(hues.tile, k), 0, 0.85 * face];
     }),
     plaster: surface(256, 2, (u, v) => {
       const q = cloud(u, v, 6, 8);
       const w = cloud(u, v, 24, 9);
       const chip = smooth(0.62, 0.66, q);
-      return [w * 0.25 + (1 - chip) * 0.5, ...lit_(c.plaster, dark(mix_(0.8 + w * 0.25, 0.5 + w * 0.2, chip), shade + 0.2)), 0, 0.08];
+      return [w * 0.25 + (1 - chip) * 0.5, ...lit_(hues.plaster, dark(mix_(0.8 + w * 0.25, 0.5 + w * 0.2, chip), shade + 0.2)), 0, 0.08];
     }),
     flags: surface(512, 2.4, (u, v) => {
       const row = Math.floor(v * 4);
@@ -176,7 +176,7 @@ function makeSurfaces() {
       const q = cloud(u, v, 16, 33);
       return [
         face * (0.75 + id * 0.15) + q * 0.3,
-        ...lit_(c.flags, mix_(0.3, dark(0.62 + id * 0.24 + q * 0.3, shade + 0.2), face)),
+        ...lit_(hues.flags, mix_(0.3, dark(0.62 + id * 0.24 + q * 0.3, shade + 0.2), face)),
         0,
         0.3 * face * (0.5 + q),
       ];
@@ -197,7 +197,7 @@ function makeSurfaces() {
       const wear = dark(0.75 + cloud(u, v, 5, 17) * 0.45, shade + 0.2);
       return [
         gap * 0.8 + run * 0.2,
-        ...lit_(c.plank, dark(0.52 + own * 0.28 + run * 0.3, shade + 0.15) * mix_(0.3, 1, gap) * wear),
+        ...lit_(hues.plank, dark(0.52 + own * 0.28 + run * 0.3, shade + 0.15) * mix_(0.3, 1, gap) * wear),
         0,
         0.28,
       ];
@@ -219,7 +219,7 @@ function makeSurfaces() {
       const dome = smooth(0, 0.05, edge);
       const q = cloud(u, v, 32, 43);
       const wet = smooth(0.5, 0.62, cloud(u, v, 3, 44));
-      const hue = [0, 1, 2].map(k => mix_(c.cobbles[k], c.flags[k], id));
+      const hue = [0, 1, 2].map(k => mix_(hues.cobbles[k], hues.flags[k], id));
       const top = dark((0.56 + id * 0.3 + q * 0.3) * mix_(1, 0.72, wet), shade + 0.2);
       return [dome * (0.42 + id * 0.14) + q * 0.2, ...lit_(hue, mix_(0.3, top, face)), 0, mix_(0.22, 0.9, wet) * mix_(1, 0.5, face)];
     }),
@@ -231,9 +231,9 @@ function makeSurfaces() {
       const k = 0.7 + w * 0.4;
       return [
         w * 0.4,
-        mix_(c.iron[0] * k, r[0] * k, rust * 0.7),
-        mix_(c.iron[1] * k, r[1] * k, rust * 0.7),
-        mix_(c.iron[2] * k, r[2] * k, rust * 0.7),
+        mix_(hues.iron[0] * k, r[0] * k, rust * 0.7),
+        mix_(hues.iron[1] * k, r[1] * k, rust * 0.7),
+        mix_(hues.iron[2] * k, r[2] * k, rust * 0.7),
         0,
         0.6 * (1 - rust),
       ];

@@ -41,28 +41,28 @@ export const SHOT = 60;
 // Stryker restore all
 
 // The foe nearest to the middle of the view that can be seen and is close enough to it, or null.
-export function onTarget(r, extra = HELP[r.how.help]) {
-  const { me } = r;
+export function onTarget(round, extra = HELP[round.how.help]) {
+  const { me } = round;
   const from = { x: me.x, y: me.y + EYE, z: me.z };
   let best = null;
   let least = Infinity;
-  for (const f of r.foes) {
-    if (f.mode === 'dead') continue;
-    const d = Math.hypot(f.x - me.x, f.z - me.z);
-    const off = Math.abs(turnTo(me.yaw, Math.atan2(f.z - me.z, f.x - me.x)));
-    const room = Math.atan2(f.r, d) + extra;
+  for (const foe of round.foes) {
+    if (foe.mode === 'dead') continue;
+    const d = Math.hypot(foe.x - me.x, foe.z - me.z);
+    const off = Math.abs(turnTo(me.yaw, Math.atan2(foe.z - me.z, foe.x - me.x)));
+    const room = Math.atan2(foe.r, d) + extra;
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (d > SHOT || off > room || off >= least || !clear(r.level, r.doors, from, chest(f))) continue;
+    if (d > SHOT || off > room || off >= least || !clear(round.level, round.doors, from, chest(foe))) continue;
     // Stryker restore EqualityOperator
-    best = f;
+    best = foe;
     least = off;
   }
   return best;
 }
 
 // Fires the weapon in hand, if it is ready and has something to fire.
-export function fire(r, out) {
-  const { me } = r;
+export function fire(round, out) {
+  const { me } = round;
   const arm = ARMS[me.arm];
   if (me.cool > 0) return;
   if (arm.uses && !me.ammo[arm.uses]) {
@@ -73,14 +73,14 @@ export function fire(r, out) {
   me.cool += 1 / arm.rate;
   me.dry = false;
   if (arm.uses) me.ammo[arm.uses]--;
-  if (!arm.quiet) r.noise = true;
-  r.tally.shots++;
-  const before = r.tally.hits;
+  if (!arm.quiet) round.noise = true;
+  round.tally.shots++;
+  const before = round.tally.hits;
   const shot = { type: 'shot', arm: arm.id, x: me.x, y: me.y, z: me.z, ends: [] };
   out.push(shot);
-  if (arm.reach) swing(r, arm, shot, out);
+  if (arm.reach) swing(round, arm, shot, out);
   else {
-    const target = onTarget(r);
+    const target = onTarget(round);
     const at = target && chest(target);
     const from = { x: me.x, y: me.y + EYE, z: me.z };
     const yaw = target ? Math.atan2(at.z - from.z, at.x - from.x) : me.yaw;
@@ -88,69 +88,69 @@ export function fire(r, out) {
     const struck = new Map();
     for (const [side, up] of arm.spread ?? [[0, 0]]) {
       const d = [Math.cos(yaw + side) * Math.cos(rise + up), Math.sin(rise + up), Math.sin(yaw + side) * Math.cos(rise + up)];
-      const wall = ray(r.level, r.doors, from.x, from.y, from.z, ...d, SHOT);
-      const met = foesOn(r, from, d, wall.t);
-      const end = (t, f) =>
+      const wall = ray(round.level, round.doors, from.x, from.y, from.z, ...d, SHOT);
+      const met = foesOn(round, from, d, wall.t);
+      const end = (t, foe) =>
         shot.ends.push({
           x: from.x + d[0] * t,
           y: from.y + d[1] * t,
           z: from.z + d[2] * t,
-          n: f ? null : [wall.nx, wall.ny, wall.nz],
-          what: f ? 'foe' : wall.what,
+          n: foe ? null : [wall.nx, wall.ny, wall.nz],
+          what: foe ? 'foe' : wall.what,
         });
-      for (const [f, t] of arm.through ? met : met.slice(0, 1)) {
-        end(t, f);
-        struck.set(f, (struck.get(f) ?? 0) + 1);
+      for (const [foe, t] of arm.through ? met : met.slice(0, 1)) {
+        end(t, foe);
+        struck.set(foe, (struck.get(foe) ?? 0) + 1);
       }
       if (arm.through || !met.length) end(wall.t, null);
     }
     if (arm.through && struck.size) me.ammo[arm.uses]++;
-    for (const [f, n] of struck) {
-      r.tally.hits++;
-      hurtFoe(r, f, arm.damage * n, null, [Math.cos(yaw) * arm.push * n, Math.sin(yaw) * arm.push * n], out);
+    for (const [foe, n] of struck) {
+      round.tally.hits++;
+      hurtFoe(round, foe, arm.damage * n, null, [Math.cos(yaw) * arm.push * n, Math.sin(yaw) * arm.push * n], out);
     }
   }
-  if (r.tally.hits > before) r.tally.good++;
+  if (round.tally.hits > before) round.tally.good++;
 }
 
-function swing(r, arm, shot, out) {
+function swing(round, arm, shot, out) {
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  const { me } = r;
-  const near = r.foes.filter(
-    f =>
-      f.mode !== 'dead' &&
-      Math.hypot(f.x - me.x, f.z - me.z) - f.r < arm.reach - 0.4 &&
-      Math.abs(f.y - me.y) < 1.3 &&
-      Math.abs(turnTo(me.yaw, Math.atan2(f.z - me.z, f.x - me.x))) < arm.arc &&
-      clear(r.level, r.doors, { x: me.x, y: me.y + 1.2, z: me.z }, chest(f)),
+  const { me } = round;
+  const near = round.foes.filter(
+    foe =>
+      foe.mode !== 'dead' &&
+      Math.hypot(foe.x - me.x, foe.z - me.z) - foe.r < arm.reach - 0.4 &&
+      Math.abs(foe.y - me.y) < 1.3 &&
+      Math.abs(turnTo(me.yaw, Math.atan2(foe.z - me.z, foe.x - me.x))) < arm.arc &&
+      clear(round.level, round.doors, { x: me.x, y: me.y + 1.2, z: me.z }, chest(foe)),
   );
   // Stryker restore EqualityOperator
-  for (const f of near) {
-    r.tally.hits++;
-    const c = chest(f);
+  for (const foe of near) {
+    round.tally.hits++;
+    const c = chest(foe);
     shot.ends.push({ ...c, n: null, what: 'foe' });
-    hurtFoe(r, f, arm.damage, null, [Math.cos(me.yaw) * arm.push, Math.sin(me.yaw) * arm.push], out);
+    hurtFoe(round, foe, arm.damage, null, [Math.cos(me.yaw) * arm.push, Math.sin(me.yaw) * arm.push], out);
   }
   if (near.length) return;
-  const wall = ray(r.level, r.doors, me.x, me.y + 1.3, me.z, Math.cos(me.yaw), 0, Math.sin(me.yaw), arm.reach - 0.6);
+  const wall = ray(round.level, round.doors, me.x, me.y + 1.3, me.z, Math.cos(me.yaw), 0, Math.sin(me.yaw), arm.reach - 0.6);
   if (wall.what) shot.ends.push({ x: wall.x, y: wall.y, z: wall.z, n: [wall.nx, wall.ny, wall.nz], what: wall.what });
 }
 
 // The foes a line meets before far, as upright cylinders, and how far away, the nearest first. A line that goes by has no such
 // point: the root of a negative number, which is less and more than nothing.
-function foesOn(r, o, d, far) {
+function foesOn(round, o, d, far) {
   const met = [];
   const flat = d[0] ** 2 + d[2] ** 2;
-  for (const f of r.foes) {
-    if (f.mode === 'dead') continue;
-    const px = o.x - f.x;
-    const pz = o.z - f.z;
+  for (const foe of round.foes) {
+    if (foe.mode === 'dead') continue;
+    const px = o.x - foe.x;
+    const pz = o.z - foe.z;
     const half = px * d[0] + pz * d[2];
-    const root = half * half - flat * (px * px + pz * pz - f.r * f.r);
+    const root = half * half - flat * (px * px + pz * pz - foe.r * foe.r);
     const at = Math.max(0, (-half - Math.sqrt(root)) / flat);
     const y = o.y + d[1] * at;
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (half < 0 && at < far && y > f.y - 0.1 && y < f.y + KINDS[f.kind].tall + 0.1) met.push([f, at]);
+    if (half < 0 && at < far && y > foe.y - 0.1 && y < foe.y + KINDS[foe.kind].tall + 0.1) met.push([foe, at]);
   }
   // Stryker restore EqualityOperator
   return met.sort((a, b) => a[1] - b[1]);

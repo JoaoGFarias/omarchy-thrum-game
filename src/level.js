@@ -85,8 +85,8 @@ export function faults(data, kinds) {
   if (!texts(data.name)) bad('value', 'name');
   if (![plan, marks].every(g => Array.isArray(g) && g.length > 2 && g.length <= LIMIT.size && g.every(row => typeof row === 'string')))
     return [...out, { why: 'grid', what: 'size' }];
-  const w = plan[0].length;
-  if (w < 3 || w > LIMIT.size || marks.length !== plan.length || [...plan, ...marks].some(row => row.length !== w))
+  const wide = plan[0].length;
+  if (wide < 3 || wide > LIMIT.size || marks.length !== plan.length || [...plan, ...marks].some(row => row.length !== wide))
     return [...out, { why: 'grid', what: 'rows' }];
   if (![areas, things].every(o => o && typeof o === 'object') || !Array.isArray(events)) return [...out, { why: 'missing', what: 'lists' }];
 
@@ -111,14 +111,14 @@ export function faults(data, kinds) {
   let ways = false;
   // Stryker restore EqualityOperator
   for (let z = 0; z < plan.length; z++)
-    for (let x = 0; x < w; x++) {
+    for (let x = 0; x < wide; x++) {
       const letter = plan[z][x];
       const mark = marks[z][x];
       const thing = things[mark];
       if (letter !== '#') {
         if (!areas[letter]) bad('letter', letter, x, z);
         else if (areas[letter].exit) ways = true;
-        if (x === 0 || z === 0 || x === w - 1 || z === plan.length - 1) bad('edge', letter, x, z);
+        if (x === 0 || z === 0 || x === wide - 1 || z === plan.length - 1) bad('edge', letter, x, z);
       }
       if (mark === '.') continue;
       if (!thing) {
@@ -213,12 +213,12 @@ export function readLevel(data) {
     level.exit[c] = area.exit ? 1 : 0;
   }
   // Neighbouring cells with the same letter belong together: a room, or a door two cells wide.
-  for (let c = 0; c < n; c++) {
-    if (level.solid[c] || level.zone[c] >= 0) continue;
+  for (let cell = 0; cell < n; cell++) {
+    if (level.solid[cell] || level.zone[cell] >= 0) continue;
     const id = level.zones.length;
-    const cells = [c];
-    const letter = level.letter[c];
-    level.zone[c] = id;
+    const cells = [cell];
+    const letter = level.letter[cell];
+    level.zone[cell] = id;
     for (const at of cells)
       for (const [a, b] of SIDES) {
         // Stryker disable ArithmeticOperator: the four sides are the same ones backwards
@@ -239,20 +239,20 @@ export function readLevel(data) {
         cells,
         kind: area.door,
         secret: !!area.secret,
-        along: level.letter[c - 1] !== '#' && level.letter[cells.at(-1) + 1] !== '#' ? 'x' : 'z',
+        along: level.letter[cell - 1] !== '#' && level.letter[cells.at(-1) + 1] !== '#' ? 'x' : 'z',
       });
     }
   }
   marks
     .join('')
     .split('')
-    .forEach((mark, c) => {
+    .forEach((mark, cell) => {
       const thing = things[mark];
       if (!thing) return;
-      const x = ((c % w) + 0.5) * CELL;
-      const z = (Math.floor(c / w) + 0.5) * CELL;
-      const y = level.floor[c];
-      const at = { x, y, z, cell: c };
+      const x = ((cell % w) + 0.5) * CELL;
+      const z = (Math.floor(cell / w) + 0.5) * CELL;
+      const y = level.floor[cell];
+      const at = { x, y, z, cell: cell };
       if (thing.start) level.start = { ...at, yaw: FACES[thing.start] };
       else if (thing.enemy)
         level.foes.push({ ...at, kind: thing.enemy, from: HARDER.indexOf(thing.from ?? 'easy'), yaw: FACES[thing.face ?? 'south'] });
@@ -264,13 +264,13 @@ export function readLevel(data) {
           from: HARDER.indexOf(thing.from ?? 'easy'),
         });
       else if (thing.lamp) level.lamps.push({ ...at, y: y + (thing.height ?? 2.6), color: thing.lamp, power: thing.power ?? 1 });
-      else if (thing.post) level.post[c] = 1;
+      else if (thing.post) level.post[cell] = 1;
       else if (thing.cut)
-        level.cut[c] =
+        level.cut[cell] =
           1 +
           SIDES.findIndex(([a, b], i) => {
             const [p, q] = SIDES[(i + 1) % 4];
-            return level.solid[c + a + b * w] && level.solid[c + p + q * w];
+            return level.solid[cell + a + b * w] && level.solid[cell + p + q * w];
           });
       else level.decor.push({ ...at, kind: thing.decor, yaw: FACES[thing.face ?? 'south'] });
     });

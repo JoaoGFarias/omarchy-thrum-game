@@ -2618,8 +2618,8 @@ function faults(data, kinds) {
   if (!texts(data.name)) bad('value', 'name');
   if (![plan, marks].every(g => Array.isArray(g) && g.length > 2 && g.length <= LIMIT.size && g.every(row => typeof row === 'string')))
     return [...out, { why: 'grid', what: 'size' }];
-  const w = plan[0].length;
-  if (w < 3 || w > LIMIT.size || marks.length !== plan.length || [...plan, ...marks].some(row => row.length !== w))
+  const wide = plan[0].length;
+  if (wide < 3 || wide > LIMIT.size || marks.length !== plan.length || [...plan, ...marks].some(row => row.length !== wide))
     return [...out, { why: 'grid', what: 'rows' }];
   if (![areas, things].every(o => o && typeof o === 'object') || !Array.isArray(events)) return [...out, { why: 'missing', what: 'lists' }];
 
@@ -2644,14 +2644,14 @@ function faults(data, kinds) {
   let ways = false;
   // Stryker restore EqualityOperator
   for (let z = 0; z < plan.length; z++)
-    for (let x = 0; x < w; x++) {
+    for (let x = 0; x < wide; x++) {
       const letter = plan[z][x];
       const mark = marks[z][x];
       const thing = things[mark];
       if (letter !== '#') {
         if (!areas[letter]) bad('letter', letter, x, z);
         else if (areas[letter].exit) ways = true;
-        if (x === 0 || z === 0 || x === w - 1 || z === plan.length - 1) bad('edge', letter, x, z);
+        if (x === 0 || z === 0 || x === wide - 1 || z === plan.length - 1) bad('edge', letter, x, z);
       }
       if (mark === '.') continue;
       if (!thing) {
@@ -2746,12 +2746,12 @@ function readLevel(data) {
     level.exit[c] = area.exit ? 1 : 0;
   }
   // Neighbouring cells with the same letter belong together: a room, or a door two cells wide.
-  for (let c = 0; c < n; c++) {
-    if (level.solid[c] || level.zone[c] >= 0) continue;
+  for (let cell = 0; cell < n; cell++) {
+    if (level.solid[cell] || level.zone[cell] >= 0) continue;
     const id = level.zones.length;
-    const cells = [c];
-    const letter = level.letter[c];
-    level.zone[c] = id;
+    const cells = [cell];
+    const letter = level.letter[cell];
+    level.zone[cell] = id;
     for (const at of cells)
       for (const [a, b] of SIDES) {
         // Stryker disable ArithmeticOperator: the four sides are the same ones backwards
@@ -2772,20 +2772,20 @@ function readLevel(data) {
         cells,
         kind: area.door,
         secret: !!area.secret,
-        along: level.letter[c - 1] !== '#' && level.letter[cells.at(-1) + 1] !== '#' ? 'x' : 'z',
+        along: level.letter[cell - 1] !== '#' && level.letter[cells.at(-1) + 1] !== '#' ? 'x' : 'z',
       });
     }
   }
   marks
     .join('')
     .split('')
-    .forEach((mark, c) => {
+    .forEach((mark, cell) => {
       const thing = things[mark];
       if (!thing) return;
-      const x = ((c % w) + 0.5) * CELL;
-      const z = (Math.floor(c / w) + 0.5) * CELL;
-      const y = level.floor[c];
-      const at = { x, y, z, cell: c };
+      const x = ((cell % w) + 0.5) * CELL;
+      const z = (Math.floor(cell / w) + 0.5) * CELL;
+      const y = level.floor[cell];
+      const at = { x, y, z, cell: cell };
       if (thing.start) level.start = { ...at, yaw: FACES[thing.start] };
       else if (thing.enemy)
         level.foes.push({ ...at, kind: thing.enemy, from: HARDER.indexOf(thing.from ?? 'easy'), yaw: FACES[thing.face ?? 'south'] });
@@ -2797,13 +2797,13 @@ function readLevel(data) {
           from: HARDER.indexOf(thing.from ?? 'easy'),
         });
       else if (thing.lamp) level.lamps.push({ ...at, y: y + (thing.height ?? 2.6), color: thing.lamp, power: thing.power ?? 1 });
-      else if (thing.post) level.post[c] = 1;
+      else if (thing.post) level.post[cell] = 1;
       else if (thing.cut)
-        level.cut[c] =
+        level.cut[cell] =
           1 +
           SIDES.findIndex(([a, b], i) => {
             const [p, q] = SIDES[(i + 1) % 4];
-            return level.solid[c + a + b * w] && level.solid[c + p + q * w];
+            return level.solid[cell + a + b * w] && level.solid[cell + p + q * w];
           });
       else level.decor.push({ ...at, kind: thing.decor, yaw: FACES[thing.face ?? 'south'] });
     });
@@ -2879,25 +2879,25 @@ function settle(level, doors, body) {
     [-1, 1],
     [-1, -1],
   ]) {
-    const c = (cz + b) * w + cx + a;
+    const cell = (cz + b) * w + cx + a;
     const x = (cx + a) * CELL;
     const z = (cz + b) * CELL;
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (level.solid[c] || level.floor[c] - body.y > STEP_UP || level.ceil[c] - Math.max(body.y, level.floor[c]) < HEAD) {
+    if (level.solid[cell] || level.floor[cell] - body.y > STEP_UP || level.ceil[cell] - Math.max(body.y, level.floor[cell]) < HEAD) {
       box(x, z, x + CELL, z + CELL);
       continue;
     }
     // Stryker restore EqualityOperator
-    if (shut(level, doors, c)) {
+    if (shut(level, doors, cell)) {
       const m = CELL / 2;
-      if (level.doors[level.door[c]].along === 'x') box(x + m - PANEL, z, x + m + PANEL, z + CELL);
+      if (level.doors[level.door[cell]].along === 'x') box(x + m - PANEL, z, x + m + PANEL, z + CELL);
       else box(x, z + m - PANEL, x + CELL, z + m + PANEL);
     }
-    if (level.post[c]) push(x + CELL / 2, z + CELL / 2, body.r + POST);
+    if (level.post[cell]) push(x + CELL / 2, z + CELL / 2, body.r + POST);
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (level.cut[c] && !a && !b) {
-      const deep = body.r - inCut(level, c, body.x, body.z);
-      const n = SLANT[level.cut[c]];
+    if (level.cut[cell] && !a && !b) {
+      const deep = body.r - inCut(level, cell, body.x, body.z);
+      const n = SLANT[level.cut[cell]];
       if (deep > 0) {
         body.x += n[0] * deep;
         body.z += n[1] * deep;
@@ -2912,8 +2912,8 @@ function settle(level, doors, body) {
 // Follows a line from o in direction d (of length 1) until it meets something, at most far metres. Says how far it
 // went, what stopped it ('wall', 'floor', 'ceiling', 'door', 'post' or null) and which way that surface looks.
 function ray(level, doors, ox, oy, oz, dx, dy, dz, far) {
-  let c = cellOf(level, ox, oz);
-  let t = 0;
+  let cell = cellOf(level, ox, oz);
+  let gone = 0;
   let nx = 0;
   let nz = 0;
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
@@ -2921,17 +2921,17 @@ function ray(level, doors, ox, oy, oz, dx, dy, dz, far) {
   const sz = Math.sign(dz);
   const edge = (o, d, s) => (s === 0 ? Infinity : ((Math.floor(o / CELL) + (s > 0 ? 1 : 0)) * CELL - o) / d);
   // Stryker restore EqualityOperator
-  let tx = edge(ox, dx, sx);
-  let tz = edge(oz, dz, sz);
+  let nextX = edge(ox, dx, sx);
+  let nextZ = edge(oz, dz, sz);
   const stepX = sx ? CELL / Math.abs(dx) : 0;
   const stepZ = sz ? CELL / Math.abs(dz) : 0;
   const end = (at, what, a, b, d) => ({ t: at, what, nx: a, ny: b, nz: d, x: ox + dx * at, y: oy + dy * at, z: oz + dz * at });
   for (;;) {
-    const y = oy + dy * t;
+    const y = oy + dy * gone;
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (level.solid[c] || y < level.floor[c] || y > level.ceil[c]) return end(t, 'wall', nx, 0, nz);
+    if (level.solid[cell] || y < level.floor[cell] || y > level.ceil[cell]) return end(gone, 'wall', nx, 0, nz);
     // Stryker restore EqualityOperator
-    const out = Math.min(tx, tz, far);
+    const out = Math.min(nextX, nextZ, far);
     let best = out;
     let what = null;
     let a = 0;
@@ -2939,7 +2939,7 @@ function ray(level, doors, ox, oy, oz, dx, dy, dz, far) {
     let d = 0;
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
     const meet = (at, name, p, q, r) => {
-      if (at >= t && at < best) {
+      if (at >= gone && at < best) {
         best = at;
         what = name;
         a = p;
@@ -2949,23 +2949,23 @@ function ray(level, doors, ox, oy, oz, dx, dy, dz, far) {
     };
     // Stryker restore EqualityOperator
     // Stryker disable EqualityOperator: a level line meets either of them nowhere
-    if (dy < 0) meet((level.floor[c] - oy) / dy, 'floor', 0, 1, 0);
-    else meet((level.ceil[c] - oy) / dy, 'ceiling', 0, -1, 0);
+    if (dy < 0) meet((level.floor[cell] - oy) / dy, 'floor', 0, 1, 0);
+    else meet((level.ceil[cell] - oy) / dy, 'ceiling', 0, -1, 0);
     // Stryker restore EqualityOperator
-    const mx = ((c % level.w) + 0.5) * CELL;
-    const mz = (Math.floor(c / level.w) + 0.5) * CELL;
-    if (shut(level, doors, c)) {
-      if (level.doors[level.door[c]].along === 'x') meet((mx - ox) / dx, 'door', -sx, 0, 0);
+    const mx = ((cell % level.w) + 0.5) * CELL;
+    const mz = (Math.floor(cell / level.w) + 0.5) * CELL;
+    if (shut(level, doors, cell)) {
+      if (level.doors[level.door[cell]].along === 'x') meet((mx - ox) / dx, 'door', -sx, 0, 0);
       else meet((mz - oz) / dz, 'door', 0, 0, -sz);
     }
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (level.cut[c]) {
-      const n = SLANT[level.cut[c]];
+    if (level.cut[cell]) {
+      const n = SLANT[level.cut[cell]];
       const fall = dx * n[0] + dz * n[1];
-      if (fall < 0) meet(Math.max(t, -((ox - mx) * n[0] + (oz - mz) * n[1]) / fall), 'wall', n[0], 0, n[1]);
+      if (fall < 0) meet(Math.max(gone, -((ox - mx) * n[0] + (oz - mz) * n[1]) / fall), 'wall', n[0], 0, n[1]);
     }
     // Stryker restore EqualityOperator
-    if (level.post[c]) {
+    if (level.post[cell]) {
       const flat = dx * dx + dz * dz;
       const px = ox - mx;
       const pz = oz - mz;
@@ -2976,16 +2976,16 @@ function ray(level, doors, ox, oy, oz, dx, dy, dz, far) {
     }
     if (what) return end(best, what, a, b, d);
     if (out >= far) return end(far, null, 0, 0, 0);
-    t = out;
+    gone = out;
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (tx < tz) {
-      c += sx;
-      tx += stepX;
+    if (nextX < nextZ) {
+      cell += sx;
+      nextX += stepX;
       nx = -sx;
       nz = 0;
     } else {
-      c += sz * level.w;
-      tz += stepZ;
+      cell += sz * level.w;
+      nextZ += stepZ;
       nx = 0;
       nz = -sz;
     }
@@ -3212,9 +3212,9 @@ const turnTo = (from, to) => {
 
 // Stryker restore EqualityOperator
 // The one source of chance in a round.
-function chance(r) {
-  r.seed = (r.seed + 0x6d2b79f5) >>> 0;
-  let t = Math.imul(r.seed ^ (r.seed >>> 15), r.seed | 1);
+function chance(round) {
+  round.seed = (round.seed + 0x6d2b79f5) >>> 0;
+  let t = Math.imul(round.seed ^ (round.seed >>> 15), round.seed | 1);
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
@@ -3243,224 +3243,226 @@ const newFoe = (spot, id) => ({
   odd: false,
 });
 
-const doing = f => (f.odd && KINDS[f.kind].also) || KINDS[f.kind].does;
-const body = f => ['slash', 'roll'].includes(doing(f));
-const chest = f => ({ x: f.x, y: f.y + (f.kind ? KINDS[f.kind].tall * 0.68 : EYE - 0.25), z: f.z });
-const eyes = f => ({ x: f.x, y: f.y + (f.kind ? KINDS[f.kind].tall * 0.9 : EYE), z: f.z });
-const told = (out, type, f, more) => out.push({ type, id: f.id, kind: f.kind, x: f.x, y: f.y, z: f.z, ...more });
+const doing = foe => (foe.odd && KINDS[foe.kind].also) || KINDS[foe.kind].does;
+const body = foe => ['slash', 'roll'].includes(doing(foe));
+const chest = foe => ({ x: foe.x, y: foe.y + (foe.kind ? KINDS[foe.kind].tall * 0.68 : EYE - 0.25), z: foe.z });
+const eyes = foe => ({ x: foe.x, y: foe.y + (foe.kind ? KINDS[foe.kind].tall * 0.9 : EYE), z: foe.z });
+const told = (out, type, foe, more) => out.push({ type, id: foe.id, kind: foe.kind, x: foe.x, y: foe.y, z: foe.z, ...more });
 
-function notice(f, out, delay) {
-  if (f.mode !== 'idle') return;
-  f.mode = 'hunt';
-  f.cool = delay;
-  told(out, 'wake', f);
+function notice(foe, out, delay) {
+  if (foe.mode !== 'idle') return;
+  foe.mode = 'hunt';
+  foe.cool = delay;
+  told(out, 'wake', foe);
 }
 
 // Damage to a foe. by: the foe that did it, or null for the player. push: a shove, as [x, z] in m/s.
-function hurtFoe(r, f, damage, by, push, out) {
-  f.hp -= damage;
-  f.sore += damage;
-  f.vx += push[0];
-  f.vz += push[1];
-  if (f.hp <= 0) {
-    f.torn = f.hp <= -20;
-    f.mode = 'dead';
-    f.left = 0;
-    f.yaw = push[0] || push[1] ? Math.atan2(-push[1], -push[0]) : f.yaw;
-    if (!by) r.tally.kills++;
-    told(out, 'kill', f, { torn: f.torn, push, mine: !by });
-    if (KINDS[f.kind].burns) burst_(r, f, by, out);
+function hurtFoe(round, foe, damage, by, push, out) {
+  foe.hp -= damage;
+  foe.sore += damage;
+  foe.vx += push[0];
+  foe.vz += push[1];
+  if (foe.hp <= 0) {
+    foe.torn = foe.hp <= -20;
+    foe.mode = 'dead';
+    foe.left = 0;
+    foe.yaw = push[0] || push[1] ? Math.atan2(-push[1], -push[0]) : foe.yaw;
+    if (!by) round.tally.kills++;
+    told(out, 'kill', foe, { torn: foe.torn, push, mine: !by });
+    if (KINDS[foe.kind].burns) burst_(round, foe, by, out);
     return;
   }
-  notice(f, out, 0.4);
+  notice(foe, out, 0.4);
   if (by) {
-    f.foe = by.id;
-    f.grudge = GRUDGE;
-    f.sees = true;
+    foe.foe = by.id;
+    foe.grudge = GRUDGE;
+    foe.sees = true;
   }
-  const flinch = f.sore >= KINDS[f.kind].sore && f.mode !== 'hurt';
+  const flinch = foe.sore >= KINDS[foe.kind].sore && foe.mode !== 'hurt';
   if (flinch) {
-    f.sore = 0;
-    f.mode = 'hurt';
-    f.left = FLINCH;
-    f.cool = Math.max(f.cool, FLINCH + 0.45);
+    foe.sore = 0;
+    foe.mode = 'hurt';
+    foe.left = FLINCH;
+    foe.cool = Math.max(foe.cool, FLINCH + 0.45);
   }
-  told(out, 'hit', f, { damage, flinch, push });
+  told(out, 'hit', foe, { damage, flinch, push });
 }
 
 // Lint goes up in a flash, and lights the lint next to it.
-function burst_(r, f, by, out) {
-  const { far, near, damage } = KINDS[f.kind].burns;
-  const from = eyes(f);
-  told(out, 'flare', f, { far });
+function burst_(round, foe, by, out) {
+  const { far, near, damage } = KINDS[foe.kind].burns;
+  const from = eyes(foe);
+  told(out, 'flare', foe, { far });
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  for (const o of r.foes)
+  for (const other of round.foes)
     if (
-      o.mode !== 'dead' &&
-      Math.hypot(o.x - f.x, o.z - f.z) < far + o.r &&
-      Math.abs(o.y - f.y) < 1.5 &&
-      clear(r.level, r.doors, from, eyes(o))
+      other.mode !== 'dead' &&
+      Math.hypot(other.x - foe.x, other.z - foe.z) < far + other.r &&
+      Math.abs(other.y - foe.y) < 1.5 &&
+      clear(round.level, round.doors, from, eyes(other))
     ) {
-      const way = Math.atan2(o.z - f.z, o.x - f.x);
-      hurtFoe(r, o, damage, by, [Math.cos(way) * 3, Math.sin(way) * 3], out);
+      const way = Math.atan2(other.z - foe.z, other.x - foe.x);
+      hurtFoe(round, other, damage, by, [Math.cos(way) * 3, Math.sin(way) * 3], out);
     }
   // Stryker restore EqualityOperator
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  if (Math.hypot(r.me.x - f.x, r.me.z - f.z) < near && Math.abs(r.me.y - f.y) < 1.5) hurtMe(r, KINDS[f.kind].damage, f, f.kind, out);
+  if (Math.hypot(round.me.x - foe.x, round.me.z - foe.z) < near && Math.abs(round.me.y - foe.y) < 1.5)
+    hurtMe(round, KINDS[foe.kind].damage, foe, foe.kind, out);
 }
 
 // Stryker restore EqualityOperator
 // Damage to the player: padding takes a third of it while it lasts.
-function hurtMe(r, damage, from, by, out) {
-  if (r.over) return;
-  const { me } = r;
-  const all = Math.round(damage * SKILL[r.how.skill].hurt);
+function hurtMe(round, damage, from, by, out) {
+  if (round.over) return;
+  const { me } = round;
+  const all = Math.round(damage * SKILL[round.how.skill].hurt);
   const kept = Math.min(me.pad, Math.round(all / 3));
   me.pad -= kept;
   me.hp = Math.max(0, me.hp - all + kept);
-  r.tally.hurt += all - kept;
+  round.tally.hurt += all - kept;
   out.push({ type: 'hurt', x: from.x, y: from.y, z: from.z, damage: all - kept, by });
   if (me.hp === 0) {
-    r.over = 'lost';
-    r.by = by;
+    round.over = 'lost';
+    round.by = by;
     out.push({ type: 'lost', by, x: me.x, y: me.y, z: me.z });
   }
 }
 
-const goalOf = (r, f) => (f.grudge > 0 ? r.foes[f.foe] : r.me);
-function head(f, want, dt, rate = 9) {
-  const d = turnTo(f.yaw, want);
-  f.yaw += Math.max(-rate * dt, Math.min(rate * dt, d));
+const goalOf = (round, foe) => (foe.grudge > 0 ? round.foes[foe.foe] : round.me);
+function head(foe, want, dt, rate = 9) {
+  const d = turnTo(foe.yaw, want);
+  foe.yaw += Math.max(-rate * dt, Math.min(rate * dt, d));
   return Math.abs(d);
 }
 
-function go(r, f, way, speed, dt) {
-  return walk(r.level, r.doors, f, Math.cos(way) * speed * dt, Math.sin(way) * speed * dt, dt);
+function go(round, foe, way, speed, dt) {
+  return walk(round.level, round.doors, foe, Math.cos(way) * speed * dt, Math.sin(way) * speed * dt, dt);
 }
 
-function stepFoe(r, f, dt, out) {
-  const kind = KINDS[f.kind];
-  const skill = SKILL[r.how.skill];
+function stepFoe(round, foe, dt, out) {
+  const kind = KINDS[foe.kind];
+  const skill = SKILL[round.how.skill];
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  if (f.vx || f.vz) {
-    walk(r.level, r.doors, f, f.vx * dt, f.vz * dt, dt);
+  if (foe.vx || foe.vz) {
+    walk(round.level, round.doors, foe, foe.vx * dt, foe.vz * dt, dt);
     const slow = Math.exp(-9 * dt);
-    f.vx *= slow;
-    f.vz *= slow;
-    if (Math.hypot(f.vx, f.vz) < 0.05) f.vx = f.vz = 0;
+    foe.vx *= slow;
+    foe.vz *= slow;
+    if (Math.hypot(foe.vx, foe.vz) < 0.05) foe.vx = foe.vz = 0;
   }
   // Stryker restore EqualityOperator
-  if (f.mode === 'dead') return;
-  f.cool -= dt;
-  f.left -= dt;
-  f.sore = Math.max(0, f.sore - 8 * dt);
-  if (f.grudge > 0) {
-    f.grudge -= dt;
-    if (r.foes[f.foe].mode === 'dead') f.grudge = 0;
+  if (foe.mode === 'dead') return;
+  foe.cool -= dt;
+  foe.left -= dt;
+  foe.sore = Math.max(0, foe.sore - 8 * dt);
+  if (foe.grudge > 0) {
+    foe.grudge -= dt;
+    if (round.foes[foe.foe].mode === 'dead') foe.grudge = 0;
   }
-  const goal = goalOf(r, f);
-  const dx = goal.x - f.x;
-  const dz = goal.z - f.z;
-  const d = Math.hypot(dx, dz);
+  const goal = goalOf(round, foe);
+  const dx = goal.x - foe.x;
+  const dz = goal.z - foe.z;
+  const distance = Math.hypot(dx, dz);
   const way = Math.atan2(dz, dx);
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  if ((r.tick + f.id) % 6 === 0) f.sees = d < SEES + 8 && clear(r.level, r.doors, eyes(f), eyes(goal));
+  if ((round.tick + foe.id) % 6 === 0) foe.sees = distance < SEES + 8 && clear(round.level, round.doors, eyes(foe), eyes(goal));
   // Stryker restore EqualityOperator
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  if (f.mode === 'idle') {
-    if (f.sees && d < (kind.sees ?? SEES) && (d < 3 || Math.abs(turnTo(f.yaw, way)) < 1.75)) notice(f, out, 0.45 + chance(r) * 0.6);
+  if (foe.mode === 'idle') {
+    if (foe.sees && distance < (kind.sees ?? SEES) && (distance < 3 || Math.abs(turnTo(foe.yaw, way)) < 1.75))
+      notice(foe, out, 0.45 + chance(round) * 0.6);
     return;
   }
   // Stryker restore EqualityOperator
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  if (f.mode === 'hurt' || f.mode === 'rest') {
-    if (f.left <= 0) f.mode = 'hunt';
+  if (foe.mode === 'hurt' || foe.mode === 'rest') {
+    if (foe.left <= 0) foe.mode = 'hunt';
     return;
   }
   // Stryker restore EqualityOperator
-  if (f.mode === 'leap') {
-    if (go(r, f, f.yaw, kind.leap, dt) && kind.lasts) f.left = 0; // what rolls stops at a wall
+  if (foe.mode === 'leap') {
+    if (go(round, foe, foe.yaw, kind.leap, dt) && kind.lasts) foe.left = 0; // what rolls stops at a wall
     // Stryker disable EqualityOperator,ArrayDeclaration: neither the very edge nor what is in aim matters, only that it struck
-    if (!f.aim && d < (kind.hits ?? kind.far) && Math.abs(turnTo(f.yaw, way)) < 0.9 && Math.abs(goal.y - f.y) < 1.2) {
-      f.aim = [0];
-      land(r, f, goal, kind.damage, out);
-      if (kind.lasts) f.left = 0;
+    if (!foe.aim && distance < (kind.hits ?? kind.far) && Math.abs(turnTo(foe.yaw, way)) < 0.9 && Math.abs(goal.y - foe.y) < 1.2) {
+      foe.aim = [0];
+      land(round, foe, goal, kind.damage, out);
+      if (kind.lasts) foe.left = 0;
     }
     // Stryker restore EqualityOperator,ArrayDeclaration
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (f.left <= 0) {
-      f.mode = 'rest';
-      f.left = kind.rest;
-      f.aim = null;
+    if (foe.left <= 0) {
+      foe.mode = 'rest';
+      foe.left = kind.rest;
+      foe.aim = null;
     }
     // Stryker restore EqualityOperator
     return;
   }
-  if (f.mode === 'warn') {
-    warn(r, f, goal, way, dt, out);
+  if (foe.mode === 'warn') {
+    warn(round, foe, goal, way, dt, out);
     return;
   }
 
   // Hunting: attack if it can, or else move.
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
   if (
-    f.sees &&
-    f.cool <= 0 &&
-    d < kind.far &&
-    Math.abs(turnTo(f.yaw, way)) < 0.5 &&
-    Math.abs(goal.y - f.y) < (body(f) ? 1.2 : 99) &&
-    r.starts.length < skill.starts
+    foe.sees &&
+    foe.cool <= 0 &&
+    distance < kind.far &&
+    Math.abs(turnTo(foe.yaw, way)) < 0.5 &&
+    Math.abs(goal.y - foe.y) < (body(foe) ? 1.2 : 99) &&
+    round.starts.length < skill.starts
   ) {
     // Stryker restore EqualityOperator
-    r.starts.push(r.t);
-    f.mode = 'warn';
-    f.left = f.whole = kind.warn * (goal === r.me ? skill.warn : 1);
-    f.aim = null;
-    told(out, 'warn', f, { lasts: f.left });
+    round.starts.push(round.t);
+    foe.mode = 'warn';
+    foe.left = foe.whole = kind.warn * (goal === round.me ? skill.warn : 1);
+    foe.aim = null;
+    told(out, 'warn', foe, { lasts: foe.left });
     return;
   }
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  if (f.sees && d < kind.near) {
+  if (foe.sees && distance < kind.near) {
     // near enough: sidle, and step back from someone right in front of it
     // Stryker restore EqualityOperator
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (chance(r) < dt * 0.8) f.drift = -f.drift;
+    if (chance(round) < dt * 0.8) foe.drift = -foe.drift;
     // Stryker restore EqualityOperator
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (go(r, f, way + (d < 3 ? Math.PI : f.drift * 1.6), kind.speed * 0.6, dt)) f.drift = -f.drift;
+    if (go(round, foe, way + (distance < 3 ? Math.PI : foe.drift * 1.6), kind.speed * 0.6, dt)) foe.drift = -foe.drift;
     // Stryker restore EqualityOperator
-    head(f, way, dt);
+    head(foe, way, dt);
     return;
   }
   let to = way;
-  const cells = r.map[cellOf(r.level, f.x, f.z)];
+  const cells = round.map[cellOf(round.level, foe.x, foe.z)];
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  if (f.sees && d < 12 && Math.abs(goal.y - f.y) < 0.7 && (goal !== r.me || cells < d)) {
-    if (kind.does === 'slash' && d > 3.5) to += Math.sin(r.t * 4 + f.id * 2) * 0.6;
+  if (foe.sees && distance < 12 && Math.abs(goal.y - foe.y) < 0.7 && (goal !== round.me || cells < distance)) {
+    if (kind.does === 'slash' && distance > 3.5) to += Math.sin(round.t * 4 + foe.id * 2) * 0.6;
   } else {
     // Stryker restore EqualityOperator
-    const here = cellOf(r.level, f.x, f.z);
-    const next = downhill(r.level, r.map, here);
+    const here = cellOf(round.level, foe.x, foe.z);
+    const next = downhill(round.level, round.map, here);
     if (next === here) {
-      head(f, way, dt);
+      head(foe, way, dt);
       return;
     } // no way there: it waits, and still attacks what it sees
-    to = Math.atan2((Math.floor(next / r.level.w) + 0.5) * 2 - f.z, ((next % r.level.w) + 0.5) * 2 - f.x);
+    to = Math.atan2((Math.floor(next / round.level.w) + 0.5) * 2 - foe.z, ((next % round.level.w) + 0.5) * 2 - foe.x);
   }
-  head(f, to, dt);
-  go(r, f, to, kind.speed, dt);
+  head(foe, to, dt);
+  go(round, foe, to, kind.speed, dt);
 }
 
 // An attack that has been announced. It ends in a shot, a pulled thread or a leap.
-function warn(r, f, goal, way, dt, out) {
-  const kind = KINDS[f.kind];
-  const from = eyes(f);
-  const does = doing(f);
+function warn(round, foe, goal, way, dt, out) {
+  const kind = KINDS[foe.kind];
+  const from = eyes(foe);
+  const does = doing(foe);
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  if (!kind.holds || f.left > kind.holds) head(f, way, dt, 12);
+  if (!kind.holds || foe.left > kind.holds) head(foe, way, dt, 12);
   // Stryker restore EqualityOperator
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  if (does === 'thread' && (f.left > kind.holds || !f.aim)) {
+  if (does === 'thread' && (foe.left > kind.holds || !foe.aim)) {
     // the thread follows its victim, and then holds still for a moment
     // Stryker restore EqualityOperator
     const c = chest(goal);
@@ -3468,89 +3470,93 @@ function warn(r, f, goal, way, dt, out) {
     const far = Math.hypot(c.x - from.x, c.y - from.y, c.z - from.z);
     // Stryker restore ArithmeticOperator
     const d = [(c.x - from.x) / far, (c.y - from.y) / far, (c.z - from.z) / far];
-    const end = ray(r.level, r.doors, from.x, from.y, from.z, ...d, 40);
-    f.aim = [end.x, end.y, end.z];
+    const end = ray(round.level, round.doors, from.x, from.y, from.z, ...d, 40);
+    foe.aim = [end.x, end.y, end.z];
   }
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  if (f.left > 0) return;
+  if (foe.left > 0) return;
   // Stryker restore EqualityOperator
-  f.mode = 'rest';
-  f.left = kind.rest;
-  f.cool = kind.every * (0.8 + chance(r) * 0.5);
-  if (body(f)) {
-    f.mode = 'leap';
-    f.left = kind.lasts ?? 0.2;
-    f.aim = null;
-    told(out, 'leap', f);
+  foe.mode = 'rest';
+  foe.left = kind.rest;
+  foe.cool = kind.every * (0.8 + chance(round) * 0.5);
+  if (body(foe)) {
+    foe.mode = 'leap';
+    foe.left = kind.lasts ?? 0.2;
+    foe.aim = null;
+    told(out, 'leap', foe);
     return;
   }
-  f.odd = !f.odd;
+  foe.odd = !foe.odd;
   if (does === 'thread') {
-    const [x, y, z] = f.aim;
+    const [x, y, z] = foe.aim;
     const len = Math.hypot(x - from.x, y - from.y, z - from.z);
     const u = [(x - from.x) / len, (y - from.y) / len, (z - from.z) / len];
     const c = chest(goal);
     const along = (c.x - from.x) * u[0] + (c.y - from.y) * u[1] + (c.z - from.z) * u[2];
     const miss = Math.hypot(from.x + u[0] * along - c.x, (from.y + u[1] * along - c.y) * 0.6, from.z + u[2] * along - c.z);
-    f.aim = null;
-    told(out, 'thread', f, { from: [from.x, from.y, from.z], to: [x, y, z] });
+    foe.aim = null;
+    told(out, 'thread', foe, { from: [from.x, from.y, from.z], to: [x, y, z] });
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (along > 0 && along < len + 0.5 && miss < 0.55) land(r, f, goal, kind.damage, out);
+    if (along > 0 && along < len + 0.5 && miss < 0.55) land(round, foe, goal, kind.damage, out);
     // Stryker restore EqualityOperator
     return;
   }
   const c = chest(goal);
-  const a = chest(f);
+  const a = chest(foe);
   const far = Math.hypot(c.x - a.x, c.y - a.y, c.z - a.z);
-  const v = kind.flies * SKILL[r.how.skill].flies;
+  const v = kind.flies * SKILL[round.how.skill].flies;
   const vx = ((c.x - a.x) / far) * v;
   const vy = ((c.y - a.y) / far) * v;
   const vz = ((c.z - a.z) / far) * v;
   for (const side of kind.fan ?? [0])
-    r.shots.push({
+    round.shots.push({
       x: a.x,
       y: a.y,
       z: a.z,
       vx: vx * Math.cos(side) - vz * Math.sin(side),
       vy,
       vz: vx * Math.sin(side) + vz * Math.cos(side),
-      by: f.id,
+      by: foe.id,
       age: 0,
     });
-  told(out, 'throw', f);
+  told(out, 'throw', foe);
 }
 
-function land(r, f, goal, damage, out) {
-  if (goal === r.me) hurtMe(r, damage, f, f.kind, out);
-  else hurtFoe(r, goal, damage, f, [Math.cos(f.yaw) * 2, Math.sin(f.yaw) * 2], out);
+function land(round, foe, goal, damage, out) {
+  if (goal === round.me) hurtMe(round, damage, foe, foe.kind, out);
+  else hurtFoe(round, goal, damage, foe, [Math.cos(foe.yaw) * 2, Math.sin(foe.yaw) * 2], out);
 }
 
 // Shots fly straight, hit the first thing in the way, and hurt any kind but their own.
-function stepShots(r, dt, out) {
-  r.shots = r.shots.filter(s => {
-    const v = Math.hypot(s.vx, s.vy, s.vz);
-    const hit = ray(r.level, r.doors, s.x, s.y, s.z, s.vx / v, s.vy / v, s.vz / v, v * dt);
-    const by = r.foes[s.by];
-    s.x = hit.x;
-    s.y = hit.y;
-    s.z = hit.z;
-    s.age += dt;
+function stepShots(round, dt, out) {
+  round.shots = round.shots.filter(shot => {
+    const speed = Math.hypot(shot.vx, shot.vy, shot.vz);
+    const hit = ray(round.level, round.doors, shot.x, shot.y, shot.z, shot.vx / speed, shot.vy / speed, shot.vz / speed, speed * dt);
+    const by = round.foes[shot.by];
+    shot.x = hit.x;
+    shot.y = hit.y;
+    shot.z = hit.z;
+    shot.age += dt;
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (Math.hypot(r.me.x - s.x, r.me.z - s.z) < r.me.r + 0.12 && s.y > r.me.y && s.y < r.me.y + EYE + 0.2) {
-      hurtMe(r, KINDS[by.kind].damage, { x: s.x - s.vx, y: s.y, z: s.z - s.vz }, by.kind, out);
+    if (
+      Math.hypot(round.me.x - shot.x, round.me.z - shot.z) < round.me.r + 0.12 &&
+      shot.y > round.me.y &&
+      shot.y < round.me.y + EYE + 0.2
+    ) {
+      hurtMe(round, KINDS[by.kind].damage, { x: shot.x - shot.vx, y: shot.y, z: shot.z - shot.vz }, by.kind, out);
       return false;
     }
     // Stryker restore EqualityOperator
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    for (const f of r.foes)
+    for (const foe of round.foes)
       if (
-        f.mode !== 'dead' &&
-        f.kind !== by.kind &&
-        Math.hypot(f.x - s.x, f.z - s.z) < f.r + 0.12 &&
-        s.y > f.y &&
-        s.y < f.y + KINDS[f.kind].tall
+        foe.mode !== 'dead' &&
+        foe.kind !== by.kind &&
+        Math.hypot(foe.x - shot.x, foe.z - shot.z) < foe.r + 0.12 &&
+        shot.y > foe.y &&
+        shot.y < foe.y + KINDS[foe.kind].tall
       ) {
-        hurtFoe(r, f, KINDS[by.kind].damage, by, [s.vx / v, s.vz / v], out);
+        hurtFoe(round, foe, KINDS[by.kind].damage, by, [shot.vx / speed, shot.vz / speed], out);
         return false;
       }
     // Stryker restore EqualityOperator
@@ -3559,26 +3565,26 @@ function stepShots(r, dt, out) {
       return false;
     }
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    return s.age < 8;
+    return shot.age < 8;
   });
 }
 
 // Stryker restore EqualityOperator
 // Foes that are up and about make room for each other and for the player.
-function makeRoom(r, dt) {
-  const up = r.foes.filter(f => f.mode !== 'dead' && f.mode !== 'idle');
-  up.forEach((f, i) => {
-    for (const o of [r.me, ...up.slice(i + 1)]) {
-      const dx = f.x - o.x;
-      const dz = f.z - o.z;
+function makeRoom(round, dt) {
+  const up = round.foes.filter(foe => foe.mode !== 'dead' && foe.mode !== 'idle');
+  up.forEach((foe, i) => {
+    for (const o of [round.me, ...up.slice(i + 1)]) {
+      const dx = foe.x - o.x;
+      const dz = foe.z - o.z;
       const d = Math.hypot(dx, dz);
-      const room = o === r.me ? ROOM : f.r + o.r;
+      const room = o === round.me ? ROOM : foe.r + o.r;
       // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-      if (d >= room || Math.abs(f.y - o.y) > 1.5) continue;
+      if (d >= room || Math.abs(foe.y - o.y) > 1.5) continue;
       // Stryker restore EqualityOperator
-      const k = (room - d) / d / (o === r.me ? 1 : 2);
-      walk(r.level, r.doors, f, dx * k, dz * k, dt);
-      if (o !== r.me) walk(r.level, r.doors, o, -dx * k, -dz * k, dt);
+      const k = (room - d) / d / (o === round.me ? 1 : 2);
+      walk(round.level, round.doors, foe, dx * k, dz * k, dt);
+      if (o !== round.me) walk(round.level, round.doors, o, -dx * k, -dz * k, dt);
     }
   });
 }
@@ -3623,28 +3629,28 @@ const SHOT = 60;
 // Stryker restore all
 
 // The foe nearest to the middle of the view that can be seen and is close enough to it, or null.
-function onTarget(r, extra = HELP[r.how.help]) {
-  const { me } = r;
+function onTarget(round, extra = HELP[round.how.help]) {
+  const { me } = round;
   const from = { x: me.x, y: me.y + EYE, z: me.z };
   let best = null;
   let least = Infinity;
-  for (const f of r.foes) {
-    if (f.mode === 'dead') continue;
-    const d = Math.hypot(f.x - me.x, f.z - me.z);
-    const off = Math.abs(turnTo(me.yaw, Math.atan2(f.z - me.z, f.x - me.x)));
-    const room = Math.atan2(f.r, d) + extra;
+  for (const foe of round.foes) {
+    if (foe.mode === 'dead') continue;
+    const d = Math.hypot(foe.x - me.x, foe.z - me.z);
+    const off = Math.abs(turnTo(me.yaw, Math.atan2(foe.z - me.z, foe.x - me.x)));
+    const room = Math.atan2(foe.r, d) + extra;
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (d > SHOT || off > room || off >= least || !clear(r.level, r.doors, from, chest(f))) continue;
+    if (d > SHOT || off > room || off >= least || !clear(round.level, round.doors, from, chest(foe))) continue;
     // Stryker restore EqualityOperator
-    best = f;
+    best = foe;
     least = off;
   }
   return best;
 }
 
 // Fires the weapon in hand, if it is ready and has something to fire.
-function fire(r, out) {
-  const { me } = r;
+function fire(round, out) {
+  const { me } = round;
   const arm = ARMS[me.arm];
   if (me.cool > 0) return;
   if (arm.uses && !me.ammo[arm.uses]) {
@@ -3655,14 +3661,14 @@ function fire(r, out) {
   me.cool += 1 / arm.rate;
   me.dry = false;
   if (arm.uses) me.ammo[arm.uses]--;
-  if (!arm.quiet) r.noise = true;
-  r.tally.shots++;
-  const before = r.tally.hits;
+  if (!arm.quiet) round.noise = true;
+  round.tally.shots++;
+  const before = round.tally.hits;
   const shot = { type: 'shot', arm: arm.id, x: me.x, y: me.y, z: me.z, ends: [] };
   out.push(shot);
-  if (arm.reach) swing(r, arm, shot, out);
+  if (arm.reach) swing(round, arm, shot, out);
   else {
-    const target = onTarget(r);
+    const target = onTarget(round);
     const at = target && chest(target);
     const from = { x: me.x, y: me.y + EYE, z: me.z };
     const yaw = target ? Math.atan2(at.z - from.z, at.x - from.x) : me.yaw;
@@ -3670,69 +3676,69 @@ function fire(r, out) {
     const struck = new Map();
     for (const [side, up] of arm.spread ?? [[0, 0]]) {
       const d = [Math.cos(yaw + side) * Math.cos(rise + up), Math.sin(rise + up), Math.sin(yaw + side) * Math.cos(rise + up)];
-      const wall = ray(r.level, r.doors, from.x, from.y, from.z, ...d, SHOT);
-      const met = foesOn(r, from, d, wall.t);
-      const end = (t, f) =>
+      const wall = ray(round.level, round.doors, from.x, from.y, from.z, ...d, SHOT);
+      const met = foesOn(round, from, d, wall.t);
+      const end = (t, foe) =>
         shot.ends.push({
           x: from.x + d[0] * t,
           y: from.y + d[1] * t,
           z: from.z + d[2] * t,
-          n: f ? null : [wall.nx, wall.ny, wall.nz],
-          what: f ? 'foe' : wall.what,
+          n: foe ? null : [wall.nx, wall.ny, wall.nz],
+          what: foe ? 'foe' : wall.what,
         });
-      for (const [f, t] of arm.through ? met : met.slice(0, 1)) {
-        end(t, f);
-        struck.set(f, (struck.get(f) ?? 0) + 1);
+      for (const [foe, t] of arm.through ? met : met.slice(0, 1)) {
+        end(t, foe);
+        struck.set(foe, (struck.get(foe) ?? 0) + 1);
       }
       if (arm.through || !met.length) end(wall.t, null);
     }
     if (arm.through && struck.size) me.ammo[arm.uses]++;
-    for (const [f, n] of struck) {
-      r.tally.hits++;
-      hurtFoe(r, f, arm.damage * n, null, [Math.cos(yaw) * arm.push * n, Math.sin(yaw) * arm.push * n], out);
+    for (const [foe, n] of struck) {
+      round.tally.hits++;
+      hurtFoe(round, foe, arm.damage * n, null, [Math.cos(yaw) * arm.push * n, Math.sin(yaw) * arm.push * n], out);
     }
   }
-  if (r.tally.hits > before) r.tally.good++;
+  if (round.tally.hits > before) round.tally.good++;
 }
 
-function swing(r, arm, shot, out) {
+function swing(round, arm, shot, out) {
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  const { me } = r;
-  const near = r.foes.filter(
-    f =>
-      f.mode !== 'dead' &&
-      Math.hypot(f.x - me.x, f.z - me.z) - f.r < arm.reach - 0.4 &&
-      Math.abs(f.y - me.y) < 1.3 &&
-      Math.abs(turnTo(me.yaw, Math.atan2(f.z - me.z, f.x - me.x))) < arm.arc &&
-      clear(r.level, r.doors, { x: me.x, y: me.y + 1.2, z: me.z }, chest(f)),
+  const { me } = round;
+  const near = round.foes.filter(
+    foe =>
+      foe.mode !== 'dead' &&
+      Math.hypot(foe.x - me.x, foe.z - me.z) - foe.r < arm.reach - 0.4 &&
+      Math.abs(foe.y - me.y) < 1.3 &&
+      Math.abs(turnTo(me.yaw, Math.atan2(foe.z - me.z, foe.x - me.x))) < arm.arc &&
+      clear(round.level, round.doors, { x: me.x, y: me.y + 1.2, z: me.z }, chest(foe)),
   );
   // Stryker restore EqualityOperator
-  for (const f of near) {
-    r.tally.hits++;
-    const c = chest(f);
+  for (const foe of near) {
+    round.tally.hits++;
+    const c = chest(foe);
     shot.ends.push({ ...c, n: null, what: 'foe' });
-    hurtFoe(r, f, arm.damage, null, [Math.cos(me.yaw) * arm.push, Math.sin(me.yaw) * arm.push], out);
+    hurtFoe(round, foe, arm.damage, null, [Math.cos(me.yaw) * arm.push, Math.sin(me.yaw) * arm.push], out);
   }
   if (near.length) return;
-  const wall = ray(r.level, r.doors, me.x, me.y + 1.3, me.z, Math.cos(me.yaw), 0, Math.sin(me.yaw), arm.reach - 0.6);
+  const wall = ray(round.level, round.doors, me.x, me.y + 1.3, me.z, Math.cos(me.yaw), 0, Math.sin(me.yaw), arm.reach - 0.6);
   if (wall.what) shot.ends.push({ x: wall.x, y: wall.y, z: wall.z, n: [wall.nx, wall.ny, wall.nz], what: wall.what });
 }
 
 // The foes a line meets before far, as upright cylinders, and how far away, the nearest first. A line that goes by has no such
 // point: the root of a negative number, which is less and more than nothing.
-function foesOn(r, o, d, far) {
+function foesOn(round, o, d, far) {
   const met = [];
   const flat = d[0] ** 2 + d[2] ** 2;
-  for (const f of r.foes) {
-    if (f.mode === 'dead') continue;
-    const px = o.x - f.x;
-    const pz = o.z - f.z;
+  for (const foe of round.foes) {
+    if (foe.mode === 'dead') continue;
+    const px = o.x - foe.x;
+    const pz = o.z - foe.z;
     const half = px * d[0] + pz * d[2];
-    const root = half * half - flat * (px * px + pz * pz - f.r * f.r);
+    const root = half * half - flat * (px * px + pz * pz - foe.r * foe.r);
     const at = Math.max(0, (-half - Math.sqrt(root)) / flat);
     const y = o.y + d[1] * at;
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (half < 0 && at < far && y > f.y - 0.1 && y < f.y + KINDS[f.kind].tall + 0.1) met.push([f, at]);
+    if (half < 0 && at < far && y > foe.y - 0.1 && y < foe.y + KINDS[foe.kind].tall + 0.1) met.push([foe, at]);
   }
   // Stryker restore EqualityOperator
   return met.sort((a, b) => a[1] - b[1]);
@@ -3753,7 +3759,7 @@ function begin(level, how, seed) {
   const rules = { skill: 1, help: 2, auto: false, turn: 1, gear: null, ...how };
   const { gear } = rules;
   const there = o => o.from <= rules.skill;
-  const r = {
+  const round = {
     level,
     id: level.id,
     how: rules,
@@ -3796,83 +3802,83 @@ function begin(level, how, seed) {
     goods: level.goods.filter(there).map((g, i) => ({ id: i, sort: g.sort, what: g.what, x: g.x, y: g.y, z: g.z, gone: false })),
     tally: { shots: 0, good: 0, hits: 0, kills: 0, hurt: 0, goods: 0 },
   };
-  mapped(r);
-  return r;
+  mapped(round);
+  return round;
 }
 
 // What isn't kept, because it follows from the rest: the map to the player.
 const MAPS = new WeakMap();
-function mapped(r) {
+function mapped(round) {
   // Doors never shut again, so how many are open says which.
   // Stryker disable EqualityOperator: counting the shut ones would do as well
-  const { level, me } = r;
-  const open = r.doors.filter(d => d >= AJAR).length;
-  const stand = footing(level, r.doors, me.x, me.z);
-  const kept = MAPS.get(r) ?? { map: new Uint16Array(level.n) };
+  const { level, me } = round;
+  const open = round.doors.filter(d => d >= AJAR).length;
+  const stand = footing(level, round.doors, me.x, me.z);
+  const kept = MAPS.get(round) ?? { map: new Uint16Array(level.n) };
   // Stryker restore EqualityOperator
   // Stryker disable ConditionalExpression,CallExpression,ObjectLiteral: without it the same map is worked out again and again
   if (kept.here !== stand || kept.open !== open) {
-    flood(level, r.doors, stand, false, kept.map);
+    flood(level, round.doors, stand, false, kept.map);
     Object.assign(kept, { here: stand, open });
-    MAPS.set(r, kept);
+    MAPS.set(round, kept);
   }
   // Stryker restore ConditionalExpression,CallExpression,ObjectLiteral
-  r.map = kept.map;
+  round.map = kept.map;
 }
 
-function look(r, out) {
-  mapped(r);
-  const { level, me } = r;
+function look(round, out) {
+  mapped(round);
+  const { level, me } = round;
   const here = cellOf(level, me.x, me.z);
   const zone = level.zone[here];
-  if (!r.seen[zone]) {
-    r.seen[zone] = true;
+  if (!round.seen[zone]) {
+    round.seen[zone] = true;
     if (level.zones[zone].secret) {
-      r.found++;
+      round.found++;
       out.push({ type: 'secret', x: me.x, y: me.y, z: me.z });
     }
   }
-  happen(r, 'enter', level.letter[here], out);
+  happen(round, 'enter', level.letter[here], out);
 }
 
-function happen(r, cause, what, out) {
-  r.level.events.forEach((event, i) => {
-    if (r.fired[i] || event.when[cause] !== what) return;
-    r.fired[i] = true;
+function happen(round, cause, what, out) {
+  round.level.events.forEach((event, i) => {
+    if (round.fired[i] || event.when[cause] !== what) return;
+    round.fired[i] = true;
     for (const act of event.then) {
-      r.level.doors.forEach((door, k) => {
-        if (door.letter === act.open) openDoor(r, k, out);
+      round.level.doors.forEach((door, k) => {
+        if (door.letter === act.open) openDoor(round, k, out);
       });
-      for (const f of r.foes) if (r.level.letter[cellOf(r.level, f.x, f.z)] === act.wake) notice(f, out, 0.6);
-      if (act.drain && !r.drained.includes(act.drain)) {
-        r.drained.push(act.drain);
-        out.push({ type: 'drain', letter: act.drain, x: r.me.x, y: r.me.y, z: r.me.z });
+      for (const f of round.foes) if (round.level.letter[cellOf(round.level, f.x, f.z)] === act.wake) notice(f, out, 0.6);
+      if (act.drain && !round.drained.includes(act.drain)) {
+        round.drained.push(act.drain);
+        out.push({ type: 'drain', letter: act.drain, x: round.me.x, y: round.me.y, z: round.me.z });
       }
-      if (act.say) out.push({ type: 'say', text: act.say, x: r.me.x, y: r.me.y, z: r.me.z });
+      if (act.say) out.push({ type: 'say', text: act.say, x: round.me.x, y: round.me.y, z: round.me.z });
     }
   });
 }
 
-const middle = (r, door) => {
-  const { cells } = r.level.doors[door];
-  const sum = cells.reduce(([x, z], c) => [x + (c % r.level.w) + 0.5, z + Math.floor(c / r.level.w) + 0.5], [0, 0]);
-  return { x: (sum[0] / cells.length) * 2, z: (sum[1] / cells.length) * 2, y: r.level.floor[cells[0]] };
+const middle = (round, door) => {
+  const { cells } = round.level.doors[door];
+  const sum = cells.reduce(([x, z], c) => [x + (c % round.level.w) + 0.5, z + Math.floor(c / round.level.w) + 0.5], [0, 0]);
+  return { x: (sum[0] / cells.length) * 2, z: (sum[1] / cells.length) * 2, y: round.level.floor[cells[0]] };
 };
 
-function openDoor(r, k, out) {
-  if (r.opening[k]) return;
-  r.opening[k] = true;
-  out.push({ type: 'door', door: k, kind: r.level.doors[k].kind, secret: r.level.doors[k].secret, ...middle(r, k) });
-  happen(r, 'open', r.level.doors[k].letter, out);
+function openDoor(round, k, out) {
+  if (round.opening[k]) return;
+  round.opening[k] = true;
+  out.push({ type: 'door', door: k, kind: round.level.doors[k].kind, secret: round.level.doors[k].secret, ...middle(round, k) });
+  happen(round, 'open', round.level.doors[k].letter, out);
 }
 
 // The door in front of the player, near enough to be used and not yet opening: its number, or -1.
-function doorAhead(r) {
-  const { me, level } = r;
+function doorAhead(round) {
+  const { me, level } = round;
   let best = -1;
   let near = REACH;
   level.doors.forEach((door, k) => {
-    if (r.opening[k]) return;
+    if (round.opening[k]) return;
     for (const c of door.cells) {
       const x = ((c % level.w) + 0.5) * 2;
       const z = (Math.floor(c / level.w) + 0.5) * 2;
@@ -3888,29 +3894,29 @@ function doorAhead(r) {
   return best;
 }
 
-function use(r, out) {
-  const k = doorAhead(r);
+function use(round, out) {
+  const k = doorAhead(round);
   if (k < 0) return;
-  const { kind } = r.level.doors[k];
-  if (kind === 'plain' || r.me.cards.includes(kind)) openDoor(r, k, out);
-  else out.push({ type: 'locked', door: k, kind, ...middle(r, k) });
+  const { kind } = round.level.doors[k];
+  if (kind === 'plain' || round.me.cards.includes(kind)) openDoor(round, k, out);
+  else out.push({ type: 'locked', door: k, kind, ...middle(round, k) });
 }
 
-function take(r, out) {
-  const { me } = r;
-  for (const g of r.goods) {
+function take(round, out) {
+  const { me } = round;
+  for (const good of round.goods) {
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (g.gone || Math.hypot(g.x - me.x, g.z - me.z) > 1.1 || Math.abs(g.y - me.y) > 1) continue;
+    if (good.gone || Math.hypot(good.x - me.x, good.z - me.z) > 1.1 || Math.abs(good.y - me.y) > 1) continue;
     // Stryker restore EqualityOperator
-    const { what } = g;
-    if (g.sort === 'card') me.cards.push(what);
-    else if (g.sort === 'weapon') {
+    const { what } = good;
+    if (good.sort === 'card') me.cards.push(what);
+    else if (good.sort === 'weapon') {
       const n = armOf(what);
       const { uses } = ARMS[n];
       if (!me.arms.includes(n)) {
         me.arms.push(n);
         me.arms.sort();
-        swap(r, n, out);
+        swap(round, n, out);
       }
       me.ammo[uses] = Math.min(HOLDS[uses], me.ammo[uses] + GIVES[uses]);
     } else if (what in HOLDS) {
@@ -3921,15 +3927,15 @@ function take(r, out) {
       if (me[part] >= 100) continue;
       me[part] = Math.min(100, me[part] + GIVES[what]);
     }
-    g.gone = true;
-    r.tally.goods++;
-    out.push({ type: 'take', sort: g.sort, what, x: g.x, y: g.y, z: g.z });
-    happen(r, 'take', what, out);
+    good.gone = true;
+    round.tally.goods++;
+    out.push({ type: 'take', sort: good.sort, what, x: good.x, y: good.y, z: good.z });
+    happen(round, 'take', what, out);
   }
 }
 
-function swap(r, n, out) {
-  const { me } = r;
+function swap(round, n, out) {
+  const { me } = round;
   if (n === me.arm || !me.arms.includes(n)) return;
   me.arm = n;
   me.cool = Math.max(me.cool, 0.22);
@@ -3937,19 +3943,19 @@ function swap(r, n, out) {
   out.push({ type: 'swap', arm: ARMS[n].id, x: me.x, y: me.y, z: me.z });
 }
 
-function step(r, input) {
+function step(round, input) {
   const out = [];
-  const { me, level, how } = r;
-  if (r.over) return out;
-  r.t += DT;
-  r.tick++;
-  r.noise = false;
+  const { me, level, how } = round;
+  if (round.over) return out;
+  round.t += DT;
+  round.tick++;
+  round.noise = false;
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  r.starts = r.starts.filter(t => r.t - t < 0.5);
+  round.starts = round.starts.filter(t => round.t - t < 0.5);
 
   // Stryker restore EqualityOperator
   // Turning by key starts slowly, for aiming, and speeds up; it slows down over a foe as well.
-  const target = onTarget(r);
+  const target = onTarget(round);
   const held = input.turn !== 0;
   me.held = held ? me.held + DT : 0;
   const want = input.turn * (1.7 + 2.3 * Math.min(1, me.held / 0.28)) * how.turn * (target ? 1 - 0.16 * how.help : 1);
@@ -3972,60 +3978,60 @@ function step(r, input) {
   me.vx += (vx - me.vx) * k;
   me.vz += (vz - me.vz) * k;
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  if (Math.hypot(me.vx, me.vz) > 0.02) walk(level, r.doors, me, me.vx * DT, me.vz * DT, DT);
+  if (Math.hypot(me.vx, me.vz) > 0.02) walk(level, round.doors, me, me.vx * DT, me.vz * DT, DT);
   else {
     me.vx = me.vz = 0;
-    walk(level, r.doors, me, 0, 0, DT);
+    walk(level, round.doors, me, 0, 0, DT);
   }
 
   // Stryker restore EqualityOperator
-  swap(r, input.pick - 1, out);
-  if (input.next) swap(r, me.arms[(me.arms.indexOf(me.arm) + 1) % me.arms.length], out);
-  if (input.use) use(r, out);
+  swap(round, input.pick - 1, out);
+  if (input.next) swap(round, me.arms[(me.arms.indexOf(me.arm) + 1) % me.arms.length], out);
+  if (input.use) use(round, out);
   me.cool -= DT;
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
   if (
     input.fire ||
     (how.auto && target && (!ARMS[me.arm].reach || Math.hypot(target.x - me.x, target.z - me.z) < ARMS[me.arm].reach - 0.3))
   )
-    fire(r, out);
+    fire(round, out);
   else me.dry = false;
   // Stryker restore EqualityOperator
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
   if (me.cool < 0) me.cool = 0;
   // Stryker restore EqualityOperator
-  take(r, out);
-  r.opening.forEach((moving, i) => {
-    if (moving) r.doors[i] = Math.min(1, r.doors[i] + DT / 0.45);
+  take(round, out);
+  round.opening.forEach((moving, i) => {
+    if (moving) round.doors[i] = Math.min(1, round.doors[i] + DT / 0.45);
   });
-  look(r, out);
+  look(round, out);
 
-  if (r.noise) {
-    const heard = flood(level, r.doors, footing(level, r.doors, me.x, me.z), true);
-    for (const f of r.foes) if (heard[cellOf(level, f.x, f.z)] <= HEARS) notice(f, out, 0.7 + (f.id % 5) * 0.15);
+  if (round.noise) {
+    const heard = flood(level, round.doors, footing(level, round.doors, me.x, me.z), true);
+    for (const f of round.foes) if (heard[cellOf(level, f.x, f.z)] <= HEARS) notice(f, out, 0.7 + (f.id % 5) * 0.15);
   }
-  for (const f of r.foes) stepFoe(r, f, DT, out);
-  stepShots(r, DT, out);
-  makeRoom(r, DT);
+  for (const f of round.foes) stepFoe(round, f, DT, out);
+  stepShots(round, DT, out);
+  makeRoom(round, DT);
   // Scalding dye, twice a second, until it is let out. And what the level does when somebody is half beaten, or falls.
   const letter = level.letter[cellOf(level, me.x, me.z)];
   const { harm } = level.areas[letter];
-  if (harm && !r.drained.includes(letter) && r.tick % 30 === 0) hurtMe(r, harm / 2, me, 'dye', out);
+  if (harm && !round.drained.includes(letter) && round.tick % 30 === 0) hurtMe(round, harm / 2, me, 'dye', out);
   for (const e of [...out])
     if (e.type === 'kill') {
-      happen(r, 'half', e.kind, out);
-      happen(r, 'dead', e.kind, out);
-    } else if (e.type === 'hit' && r.foes[e.id].hp * 2 < KINDS[e.kind].hp) happen(r, 'half', e.kind, out);
-  if (!r.over && level.exit[cellOf(level, me.x, me.z)]) {
-    r.over = 'won';
+      happen(round, 'half', e.kind, out);
+      happen(round, 'dead', e.kind, out);
+    } else if (e.type === 'hit' && round.foes[e.id].hp * 2 < KINDS[e.kind].hp) happen(round, 'half', e.kind, out);
+  if (!round.over && level.exit[cellOf(level, me.x, me.z)]) {
+    round.over = 'won';
     out.push({ type: 'won', x: me.x, y: me.y, z: me.z });
   }
   return out;
 }
 
 // What a player would want to know, for the text that is read out: foes in sight, doors and goods near, by direction.
-function around(r) {
-  const { me, level } = r;
+function around(round) {
+  const { me, level } = round;
   const from = { x: me.x, y: me.y + EYE, z: me.z };
   const zone = level.zone[cellOf(level, me.x, me.z)];
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
@@ -4033,7 +4039,7 @@ function around(r) {
     const a = turnTo(me.yaw, Math.atan2(o.z - me.z, o.x - me.x));
     return Math.abs(a) < 0.79 ? 'ahead' : Math.abs(a) > 2.36 ? 'behind' : a > 0 ? 'right' : 'left';
   };
-  const seen = o => clear(level, r.doors, from, { x: o.x, y: o.y + 1, z: o.z });
+  const seen = o => clear(level, round.doors, from, { x: o.x, y: o.y + 1, z: o.z });
   // Stryker restore EqualityOperator
   const spot = (what, o) => ({ what, side: side(o), far: Math.round(Math.hypot(o.x - me.x, o.z - me.z)) });
   const near = (a, b) => a.far - b.far;
@@ -4044,17 +4050,17 @@ function around(r) {
     cards: me.cards,
     arm: ARMS[me.arm].id,
     ammo: me.ammo[ARMS[me.arm].uses],
-    foes: r.foes
+    foes: round.foes
       .filter(f => f.mode !== 'dead' && seen(f))
       .map(f => spot(f.kind, f))
       .sort(near),
-    goods: r.goods
+    goods: round.goods
       .filter(g => !g.gone && seen(g))
       .map(g => spot(g.what, g))
       .sort(near),
     // Stryker disable ArithmeticOperator: the four sides are the same ones backwards
     doors: level.doors
-      .map((door, k) => ({ ...spot(door.kind, middle(r, k)), door, open: r.opening[k] }))
+      .map((door, k) => ({ ...spot(door.kind, middle(round, k)), door, open: round.opening[k] }))
       .filter(({ door }) => !door.secret && door.cells.some(c => [1, -1, level.w, -level.w].some(d => level.zone[c + d] === zone)))
       .map(({ what, side: s, far, open }) => ({ what, side: s, far, open }))
       .sort(near),
@@ -4062,7 +4068,7 @@ function around(r) {
 }
 
 // Stryker restore ArithmeticOperator
-const keep = r => JSON.parse(JSON.stringify({ ...r, level: undefined, map: undefined }));
+const keep = round => JSON.parse(JSON.stringify({ ...round, level: undefined, map: undefined }));
 // Takes a kept round back, or null if anything about it can't be: it may be old, cut off or changed by hand.
 function resume(level, data) {
   try {
@@ -4203,7 +4209,7 @@ function surface(size, deep, paint) {
 
 const lit_ = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 function makeSurfaces() {
-  const c = Object.fromEntries(Object.entries(HUES).map(([k, v]) => [k, rgb(v)]));
+  const hues = Object.fromEntries(Object.entries(HUES).map(([k, v]) => [k, rgb(v)]));
   const shade = DARK ? 1 : 0.55; // how far dirt and joints darken: less in a light theme
   const dark = (v, k) => 1 - (1 - v) * k;
   return {
@@ -4219,9 +4225,9 @@ function makeSurfaces() {
       const face = smooth(0.006, 0.022, edge);
       const id = dice(((i % 8) + 8) % 8, row + 50);
       const rough = cloud(u, v, 24, 7);
-      const hue = lit_(c.brick, dark(0.72 + id * 0.42 + (rough - 0.5) * 0.35, shade + 0.2));
+      const hue = lit_(hues.brick, dark(0.72 + id * 0.42 + (rough - 0.5) * 0.35, shade + 0.2));
       const burnt = id > 0.86 ? 0.62 : 1;
-      const joint = lit_(c.mortar, 0.5 + rough * 0.3);
+      const joint = lit_(hues.mortar, 0.5 + rough * 0.3);
       const old = dark(0.8 + cloud(u, v, 4, 11) * 0.4, shade + 0.25);
       return [
         face * (0.7 + id * 0.3) + rough * 0.18,
@@ -4241,7 +4247,7 @@ function makeSurfaces() {
       const gap = smooth(0.02, 0.08, edge);
       const nail = Math.hypot((f - 0.5) * 0.25, ((v * 4 + id * 0) % 2) - 1.9) < 0.012 ? 0.3 : 1;
       const k = dark((0.62 + id * 0.3 + run * 0.35) * knot, shade + 0.15) * mix_(0.35, 1, gap) * nail;
-      return [gap * 0.8 + run * 0.25, ...lit_(c.plank, k), 0, 0.2];
+      return [gap * 0.8 + run * 0.25, ...lit_(hues.plank, k), 0, 0.2];
     }),
     tile: surface(512, 2.4, (u, v) => {
       const row = Math.floor(v * 20);
@@ -4256,13 +4262,13 @@ function makeSurfaces() {
       const crack = id > 0.93 ? smooth(0.0, 0.01, Math.abs(fx - 0.2 + (fy - 0.1) * 0.8 + (cloud(u, v, 32, 2) - 0.5) * 0.06)) : 1;
       const dirt = dark(0.72 + cloud(u, v, 5, 4) * 0.5, shade + 0.25);
       const k = mix_(0.42, (0.86 + id * 0.14) * mix_(0.5, 1, crack), face) * dirt;
-      return [dome * 0.9 + crack * 0.05, ...lit_(c.tile, k), 0, 0.85 * face];
+      return [dome * 0.9 + crack * 0.05, ...lit_(hues.tile, k), 0, 0.85 * face];
     }),
     plaster: surface(256, 2, (u, v) => {
       const q = cloud(u, v, 6, 8);
       const w = cloud(u, v, 24, 9);
       const chip = smooth(0.62, 0.66, q);
-      return [w * 0.25 + (1 - chip) * 0.5, ...lit_(c.plaster, dark(mix_(0.8 + w * 0.25, 0.5 + w * 0.2, chip), shade + 0.2)), 0, 0.08];
+      return [w * 0.25 + (1 - chip) * 0.5, ...lit_(hues.plaster, dark(mix_(0.8 + w * 0.25, 0.5 + w * 0.2, chip), shade + 0.2)), 0, 0.08];
     }),
     flags: surface(512, 2.4, (u, v) => {
       const row = Math.floor(v * 4);
@@ -4277,7 +4283,7 @@ function makeSurfaces() {
       const q = cloud(u, v, 16, 33);
       return [
         face * (0.75 + id * 0.15) + q * 0.3,
-        ...lit_(c.flags, mix_(0.3, dark(0.62 + id * 0.24 + q * 0.3, shade + 0.2), face)),
+        ...lit_(hues.flags, mix_(0.3, dark(0.62 + id * 0.24 + q * 0.3, shade + 0.2), face)),
         0,
         0.3 * face * (0.5 + q),
       ];
@@ -4298,7 +4304,7 @@ function makeSurfaces() {
       const wear = dark(0.75 + cloud(u, v, 5, 17) * 0.45, shade + 0.2);
       return [
         gap * 0.8 + run * 0.2,
-        ...lit_(c.plank, dark(0.52 + own * 0.28 + run * 0.3, shade + 0.15) * mix_(0.3, 1, gap) * wear),
+        ...lit_(hues.plank, dark(0.52 + own * 0.28 + run * 0.3, shade + 0.15) * mix_(0.3, 1, gap) * wear),
         0,
         0.28,
       ];
@@ -4320,7 +4326,7 @@ function makeSurfaces() {
       const dome = smooth(0, 0.05, edge);
       const q = cloud(u, v, 32, 43);
       const wet = smooth(0.5, 0.62, cloud(u, v, 3, 44));
-      const hue = [0, 1, 2].map(k => mix_(c.cobbles[k], c.flags[k], id));
+      const hue = [0, 1, 2].map(k => mix_(hues.cobbles[k], hues.flags[k], id));
       const top = dark((0.56 + id * 0.3 + q * 0.3) * mix_(1, 0.72, wet), shade + 0.2);
       return [dome * (0.42 + id * 0.14) + q * 0.2, ...lit_(hue, mix_(0.3, top, face)), 0, mix_(0.22, 0.9, wet) * mix_(1, 0.5, face)];
     }),
@@ -4332,9 +4338,9 @@ function makeSurfaces() {
       const k = 0.7 + w * 0.4;
       return [
         w * 0.4,
-        mix_(c.iron[0] * k, r[0] * k, rust * 0.7),
-        mix_(c.iron[1] * k, r[1] * k, rust * 0.7),
-        mix_(c.iron[2] * k, r[2] * k, rust * 0.7),
+        mix_(hues.iron[0] * k, r[0] * k, rust * 0.7),
+        mix_(hues.iron[1] * k, r[1] * k, rust * 0.7),
+        mix_(hues.iron[2] * k, r[2] * k, rust * 0.7),
         0,
         0.6 * (1 - rust),
       ];
@@ -4782,50 +4788,50 @@ function weave(level) {
   };
 
   // A flat piece from corner o along a and b (their lengths in metres), split small enough for the light to fall well.
-  function sheet(name, o, a, b, n, { dye = PLAIN, mark = 0, step = 0.5, uv = null } = {}) {
+  function sheet(name, corner, a, b, normal, { dye = PLAIN, mark = 0, step = 0.5, uv = null } = {}) {
     const la = a.length();
     const lb = b.length();
     if (la < 1e-3 || lb < 1e-3) return;
-    const na = Math.max(1, Math.round(la / step));
-    const nb = Math.max(1, Math.round(lb / step));
+    const stepsA = Math.max(1, Math.round(la / step));
+    const stepsB = Math.max(1, Math.round(lb / step));
     const to = bolt(name);
     const first = to.n;
-    const da = a.clone().divideScalar(la);
-    const db = b.clone().divideScalar(lb);
-    for (let j = 0; j <= nb; j++)
-      for (let i = 0; i <= na; i++) {
-        p.copy(o)
-          .addScaledVector(a, i / na)
-          .addScaledVector(b, j / nb);
+    const wayA = a.clone().divideScalar(la);
+    const wayB = b.clone().divideScalar(lb);
+    for (let j = 0; j <= stepsB; j++)
+      for (let i = 0; i <= stepsA; i++) {
+        p.copy(corner)
+          .addScaledVector(a, i / stepsA)
+          .addScaledVector(b, j / stepsB);
         // The light is taken a little off the surface and toward its middle, so that it never sits inside a wall.
         q.copy(p)
-          .addScaledVector(n, 0.07)
-          .addScaledVector(da, (0.5 - i / na) * 0.12)
-          .addScaledVector(db, (0.5 - j / nb) * 0.12);
+          .addScaledVector(normal, 0.07)
+          .addScaledVector(wayA, (0.5 - i / stepsA) * 0.12)
+          .addScaledVector(wayB, (0.5 - j / stepsB) * 0.12);
         let hidden = 0;
         for (const s of [-0.42, 0.42])
           for (const t of [-0.42, 0.42])
             if (
               solidAt(
-                p.x + n.x * 0.34 + da.x * s + db.x * t,
-                p.y + n.y * 0.34 + da.y * s + db.y * t,
-                p.z + n.z * 0.34 + da.z * s + db.z * t,
+                p.x + normal.x * 0.34 + wayA.x * s + wayB.x * t,
+                p.y + normal.y * 0.34 + wayA.y * s + wayB.y * t,
+                p.z + normal.z * 0.34 + wayA.z * s + wayB.z * t,
               )
             )
               hidden++;
-        lightAt(level, shutDoors, q.x, q.y, q.z, n, light);
+        lightAt(level, shutDoors, q.x, q.y, q.z, normal, light);
         const [u, v] = uv
           ? uv(p)
-          : Math.abs(n.y) > 0.5
+          : Math.abs(normal.y) > 0.5
             ? [p.x / 4, p.z / 4]
-            : [((Math.abs(n.x) > Math.abs(n.z) ? p.z : p.x) / 4) * (Math.abs(n.x * n.z) > 0.1 ? 1.414 : 1), p.y / 4];
-        to.point(p, n, u, v, dye, mark, light, 1 - hidden * 0.14);
+            : [((Math.abs(normal.x) > Math.abs(normal.z) ? p.z : p.x) / 4) * (Math.abs(normal.x * normal.z) > 0.1 ? 1.414 : 1), p.y / 4];
+        to.point(p, normal, u, v, dye, mark, light, 1 - hidden * 0.14);
       }
-    const flip = q.crossVectors(da, db).dot(n) < 0;
-    for (let j = 0; j < nb; j++)
-      for (let i = 0; i < na; i++) {
-        const k = first + j * (na + 1) + i;
-        const m = k + na + 1;
+    const flip = q.crossVectors(wayA, wayB).dot(normal) < 0;
+    for (let j = 0; j < stepsB; j++)
+      for (let i = 0; i < stepsA; i++) {
+        const k = first + j * (stepsA + 1) + i;
+        const m = k + stepsA + 1;
         if (flip) to.index.push(k, m, k + 1, k + 1, m, m + 1);
         else to.index.push(k, k + 1, m, k + 1, m + 1, m);
       }
@@ -4897,24 +4903,24 @@ function weave(level) {
         }
     return a;
   };
-  for (let c = 0; c < level.n; c++) {
-    if (level.solid[c]) continue;
-    const x = (c % w) * 2;
-    const z = Math.floor(c / w) * 2;
-    const a = area(c);
-    const look_ = wallOf(c);
-    const floor = level.floor[c];
-    const ceil = level.ceil[c];
+  for (let cell = 0; cell < level.n; cell++) {
+    if (level.solid[cell]) continue;
+    const x = (cell % w) * 2;
+    const z = Math.floor(cell / w) * 2;
+    const room = area(cell);
+    const look_ = wallOf(cell);
+    const floor = level.floor[cell];
+    const ceil = level.ceil[cell];
     const dye = DYED[look_.dye] ?? PLAIN;
     const wall = look_.wall ?? 'brick';
-    sheet(look_.ground ?? 'flags', V3(x, a.machine ? ground(c) : floor, z), V3(2, 0, 0), V3(0, 0, 2), V3(0, 1, 0));
-    if (!a.sky && !(a.machine && area(c + 1)?.sky)) {
-      const over = a.machine ? Math.max(ceil, 0) : ceil;
-      if (!level.areas[level.letter[c]].sky && !(a.machine && [1, -1, w, -w, 2, -2].some(d => area(c + d)?.sky)))
+    sheet(look_.ground ?? 'flags', V3(x, room.machine ? ground(cell) : floor, z), V3(2, 0, 0), V3(0, 0, 2), V3(0, 1, 0));
+    if (!room.sky && !(room.machine && area(cell + 1)?.sky)) {
+      const over = room.machine ? Math.max(ceil, 0) : ceil;
+      if (!level.areas[level.letter[cell]].sky && !(room.machine && [1, -1, w, -w, 2, -2].some(d => area(cell + d)?.sky)))
         sheet(wall === 'brick' || wall === 'plank' ? 'plank' : 'plaster', V3(x, over, z), V3(2, 0, 0), V3(0, 0, 2), V3(0, -1, 0));
     }
-    if (level.cut[c]) {
-      const k = level.cut[c] - 1;
+    if (level.cut[cell]) {
+      const k = level.cut[cell] - 1;
       const n = V3(
         ...[
           [-1, 0, -1],
@@ -4925,41 +4931,41 @@ function weave(level) {
       ).normalize();
       const s = V3(-n.z, 0, n.x);
       const o = V3(x + 1, 0, z + 1).addScaledVector(s, -Math.SQRT2);
-      panel(o, s.clone().multiplyScalar(2 * Math.SQRT2), n, floor, ceil, wall, dye, floor, ceil, a.sky);
+      panel(o, s.clone().multiplyScalar(2 * Math.SQRT2), n, floor, ceil, wall, dye, floor, ceil, room.sky);
     }
     SIDE.forEach(([dx, dz], side) => {
-      const next = c + dx + dz * w;
-      const n = V3(-dx, 0, -dz);
-      const o = V3(x + (dx > 0 ? 2 : 0), 0, z + (dz > 0 ? 2 : 0));
+      const next = cell + dx + dz * w;
+      const normal = V3(-dx, 0, -dz);
+      const corner = V3(x + (dx > 0 ? 2 : 0), 0, z + (dz > 0 ? 2 : 0));
       const along = dx ? V3(0, 0, 2) : V3(2, 0, 0);
-      if (level.cut[c] && (level.cut[c] - 1 === side || level.cut[c] - 1 === (side + 3) % 4)) return;
+      if (level.cut[cell] && (level.cut[cell] - 1 === side || level.cut[cell] - 1 === (side + 3) % 4)) return;
       if (level.solid[next]) {
-        panel(o, along, n, floor, ceil, wall, dye, floor, ceil, a.sky);
+        panel(corner, along, normal, floor, ceil, wall, dye, floor, ceil, room.sky);
         return;
       }
       if (level.floor[next] > floor + 0.01 && !area(next).machine) {
         const rise = level.floor[next] - floor;
         if (rise <= 0.6) {
-          sheet(look_.ground ?? 'flags', V3(o.x, floor, o.z), along, V3(0, rise, 0), n);
+          sheet(look_.ground ?? 'flags', V3(corner.x, floor, corner.z), along, V3(0, rise, 0), normal);
           box(
             'metal',
-            o.x + along.x / 2 - dx * 0.02,
+            corner.x + along.x / 2 - dx * 0.02,
             level.floor[next] - 0.03,
-            o.z + along.z / 2 - dz * 0.02,
+            corner.z + along.z / 2 - dz * 0.02,
             dx ? 0.06 : 2,
             0.06,
             dx ? 2 : 0.06,
             { dye: DYED.yellow, mark: 0.7 },
           );
-        } else panel(o, along, n, floor, Math.min(level.floor[next], ceil), wall, dye, floor, ceil, true);
+        } else panel(corner, along, normal, floor, Math.min(level.floor[next], ceil), wall, dye, floor, ceil, true);
       }
       if (level.ceil[next] < ceil - 0.01 && !area(next).machine)
-        panel(o, along, n, Math.max(level.ceil[next], floor), ceil, wall, dye, floor, ceil, a.sky);
+        panel(corner, along, normal, Math.max(level.ceil[next], floor), ceil, wall, dye, floor, ceil, room.sky);
     });
     // The way out is edged with light, on the floor and overhead.
-    if (level.exit[c])
+    if (level.exit[cell])
       SIDE.forEach(([dx, dz]) => {
-        const next = c + dx + dz * w;
+        const next = cell + dx + dz * w;
         if (level.solid[next] || level.exit[next]) return;
         for (const [y, high] of [
           [floor + 0.03, 0.06],
@@ -4970,18 +4976,18 @@ function weave(level) {
           extra(bar);
         }
       });
-    if (level.post[c]) post(x + 1, z + 1, floor, Math.min(ceil, floor + 8));
-    if (a.window) bars(x + 1, z + 1, floor, ceil, area(c + 1) && !area(c + 1).window ? 'x' : 'z');
+    if (level.post[cell]) post(x + 1, z + 1, floor, Math.min(ceil, floor + 8));
+    if (room.window) bars(x + 1, z + 1, floor, ceil, area(cell + 1) && !area(cell + 1).window ? 'x' : 'z');
   }
   // A stretch of wall from height y0 to y1: painted low down, plain above, with a rail between, a skirting and a cornice.
-  function panel(o, along, n, y0, y1, wall, dye, floor, ceil, bare) {
+  function panel(corner, along, normal, y0, y1, wall, dye, floor, ceil, bare) {
     const rail = floor + 1.15;
     const paint = dye !== PLAIN && wall !== 'brick' ? 0.88 : dye !== PLAIN ? 0.5 : 0;
-    const mid = o.clone().addScaledVector(along, 0.5);
+    const mid = corner.clone().addScaledVector(along, 0.5);
     const len = along.length();
     const turn = Math.atan2(-along.z, along.x);
     const piece = (a, b, mark) => {
-      if (b > a + 0.01) sheet(wall, V3(o.x, a, o.z), along, V3(0, b - a, 0), n, { dye, mark });
+      if (b > a + 0.01) sheet(wall, V3(corner.x, a, corner.z), along, V3(0, b - a, 0), normal, { dye, mark });
     };
     if (bare) {
       piece(y0, y1, 0);
@@ -4994,13 +5000,19 @@ function weave(level) {
     if (y0 <= floor + 0.01) strip('plank', 0.2, floor + 0.1, 0.05);
     if (y1 >= ceil - 0.01 && y1 - y0 > 0.3) strip('plank', 0.18, ceil - 0.09, 0.09);
     function strip(name, high, y, deep, mark = 0) {
-      box(name, mid.x + (n.x * deep) / 2, y, mid.z + (n.z * deep) / 2, len, high, deep, { turn, dye, mark, uv: 0.25, shade: 0.9 });
+      box(name, mid.x + (normal.x * deep) / 2, y, mid.z + (normal.z * deep) / 2, len, high, deep, {
+        turn,
+        dye,
+        mark,
+        uv: 0.25,
+        shade: 0.9,
+      });
     }
   }
   // A cast-iron column with foot, ring and brackets.
   function post(x, z, y0, y1) {
     const high = y1 - y0;
-    const g = new THREE.LatheGeometry(
+    const geometry = new THREE.LatheGeometry(
       [
         [0.3, 0],
         [0.3, 0.12],
@@ -5017,7 +5029,7 @@ function weave(level) {
       ].map(([r, y]) => new THREE.Vector2(r, y)),
       14,
     );
-    shape('metal', g, at(x, y0, z), { dye: new THREE.Color(HUES.iron), mark: 1, uv: 1 });
+    shape('metal', geometry, at(x, y0, z), { dye: new THREE.Color(HUES.iron), mark: 1, uv: 1 });
     for (let i = 0; i < 4; i++) {
       const t = (i * Math.PI) / 2;
       box('metal', x + Math.cos(t) * 0.36, y1 - 0.32, z + Math.sin(t) * 0.36, 0.06, 0.72, 0.06, {
@@ -5038,20 +5050,20 @@ function weave(level) {
 
   // Beams, machines and lamps.
   level.zones.forEach(zone => {
-    const a = level.areas[zone.letter];
+    const room = level.areas[zone.letter];
     const xs = zone.cells.map(c => c % w);
     const zs = zone.cells.map(c => Math.floor(c / w));
     const x0 = Math.min(...xs) * 2;
     const x1 = Math.max(...xs) * 2 + 2;
     const z0 = Math.min(...zs) * 2;
     const z1 = Math.max(...zs) * 2 + 2;
-    if (a.beams) {
+    if (room.beams) {
       const wide = x1 - x0 < z1 - z0; // across the shorter way
       for (let t = (wide ? z0 : x0) + 2; t < (wide ? z1 : x1); t += 4) {
         box(
           'plank',
           wide ? (x0 + x1) / 2 : t,
-          a.ceiling - 0.2,
+          room.ceiling - 0.2,
           wide ? t : (z0 + z1) / 2,
           wide ? x1 - x0 : 0.28,
           0.4,
@@ -5062,7 +5074,7 @@ function weave(level) {
       box(
         'plank',
         wide ? (x0 + x1) / 2 : (x0 + x1) / 2,
-        a.ceiling - 0.34,
+        room.ceiling - 0.34,
         (z0 + z1) / 2,
         wide ? 0.34 : x1 - x0,
         0.3,
@@ -5070,11 +5082,11 @@ function weave(level) {
         { uv: 0.3, shade: 0.75 },
       );
     }
-    if (a.machine === 'loom') loom(x0, z0, x1, z1, a.floor);
-    if (a.machine === 'bales') bales(x0, z0, x1, z1, zone.cells[0]);
-    if (a.machine === 'furnace') furnace(x0, z0, x1, z1, ground(zone.cells[0]), a.floor);
-    if (a.harm) {
-      const hue = DIP[a.dye] ?? DIP.red;
+    if (room.machine === 'loom') loom(x0, z0, x1, z1, room.floor);
+    if (room.machine === 'bales') bales(x0, z0, x1, z1, zone.cells[0]);
+    if (room.machine === 'furnace') furnace(x0, z0, x1, z1, ground(zone.cells[0]), room.floor);
+    if (room.harm) {
+      const hue = DIP[room.dye] ?? DIP.red;
       const skin = new THREE.MeshBasicMaterial({
         color: new THREE.Color(hue).multiplyScalar(DARK ? 0.75 : 1),
         transparent: true,
@@ -5086,13 +5098,13 @@ function weave(level) {
         const g = new THREE.PlaneGeometry(2, 2);
         g.rotateX(-Math.PI / 2);
         const m = new THREE.Mesh(g, skin);
-        m.position.set((c % w) * 2 + 1, a.floor + 0.14, Math.floor(c / w) * 2 + 1);
+        m.position.set((c % w) * 2 + 1, room.floor + 0.14, Math.floor(c / w) * 2 + 1);
         pool.add(m);
       }
       extra(pool);
-      mill.pools.push({ letter: zone.letter, pool, cells: zone.cells, y: a.floor, hue });
+      mill.pools.push({ letter: zone.letter, pool, cells: zone.cells, y: room.floor, hue });
     }
-    if (a.sky) yard(zone, x0, z0, x1, z1, a);
+    if (room.sky) yard(zone, x0, z0, x1, z1, room);
   });
   function ground(c) {
     for (const d of [1, -1, w, -w, 2, -2]) if (area(c + d) && !area(c + d).machine && !level.solid[c + d]) return level.floor[c + d];
@@ -5162,34 +5174,34 @@ function weave(level) {
   }
   // Boxes in one mesh, lit as a whole.
   function parts_(list, dye, own) {
-    const g = new THREE.BufferGeometry();
-    const P = [];
-    const N = [];
-    const U = [];
-    const D = [];
-    const M = [];
+    const geometry = new THREE.BufferGeometry();
+    const places = [];
+    const normals = [];
+    const uvs = [];
+    const dyes = [];
+    const marks = [];
     for (const [x, y, z, sx, sy, sz] of list) {
       const b = new THREE.BoxGeometry(sx, sy, sz).toNonIndexed();
       for (let i = 0; i < b.attributes.position.count; i++) {
-        P.push(b.attributes.position.getX(i) + x, b.attributes.position.getY(i) + y, b.attributes.position.getZ(i) + z);
-        N.push(b.attributes.normal.getX(i), b.attributes.normal.getY(i), b.attributes.normal.getZ(i));
-        U.push(P.at(-3) * 2, P.at(-2) * 2 + P.at(-1));
-        D.push(dye.r, dye.g, dye.b);
-        M.push(0);
+        places.push(b.attributes.position.getX(i) + x, b.attributes.position.getY(i) + y, b.attributes.position.getZ(i) + z);
+        normals.push(b.attributes.normal.getX(i), b.attributes.normal.getY(i), b.attributes.normal.getZ(i));
+        uvs.push(places.at(-3) * 2, places.at(-2) * 2 + places.at(-1));
+        dyes.push(dye.r, dye.g, dye.b);
+        marks.push(0);
       }
     }
     for (const [name, data, size] of [
-      ['position', P, 3],
-      ['normal', N, 3],
-      ['uv', U, 2],
-      ['aDye', D, 3],
-      ['aMark', M, 1],
+      ['position', places, 3],
+      ['normal', normals, 3],
+      ['uv', uvs, 2],
+      ['aDye', dyes, 3],
+      ['aMark', marks, 1],
     ])
-      g.setAttribute(name, new THREE.Float32BufferAttribute(data, size));
+      geometry.setAttribute(name, new THREE.Float32BufferAttribute(data, size));
     const m = woven(SKINS.metal, 'prop');
     m.uniforms.uLit = { value: own.iLit };
     m.uniforms.uWay = { value: own.iWay };
-    return new THREE.Mesh(g, m);
+    return new THREE.Mesh(geometry, m);
   }
   // A boiler: riveted iron with a fire behind its bars, on the sides that can be seen.
   function furnace(x0, z0, x1, z1, y0, y1) {
@@ -5258,19 +5270,19 @@ function weave(level) {
     const panes = [];
     const cell = new THREE.PlaneGeometry(0.36, 0.5);
     const own = new Set(zone.cells);
-    for (const c of zone.cells)
+    for (const cell of zone.cells)
       SIDE.forEach(([dx, dz]) => {
-        const next = c + dx + dz * w;
+        const next = cell + dx + dz * w;
         if (!level.solid[next]) return;
-        const x = ((c % w) + 0.5) * 2 + dx;
-        const z = (Math.floor(c / w) + 0.5) * 2 + dz;
+        const x = ((cell % w) + 0.5) * 2 + dx;
+        const z = (Math.floor(cell / w) + 0.5) * 2 + dz;
         const turn = Math.atan2(-dx, -dz);
         box('flags', x, top + 0.1, z, dx ? 0.7 : 2.02, 0.24, dx ? 2.02 : 0.7, { uv: 0.25 });
-        if (((c % w) + Math.floor(c / w)) % 2) return;
+        if (((cell % w) + Math.floor(cell / w)) % 2) return;
         for (const y of [5.2, 8.4]) {
           box('flags', x - dx * 0.05, y - 0.95, z - dz * 0.05, dx ? 0.22 : 1.45, 0.14, dx ? 1.45 : 0.22, { uv: 0.25 });
           box('brick', x - dx * 0.03, y + 0.98, z - dz * 0.03, dx ? 0.12 : 1.4, 0.24, dx ? 1.4 : 0.12, { uv: 0.4, shade: 1.25 });
-          const dead = dice(c, (y * 10) | 0) < 0.3;
+          const dead = dice(cell, (y * 10) | 0) < 0.3;
           box('metal', x - dx * 0.02, y, z - dz * 0.02, dx ? 0.03 : 1.26, 1.72, dx ? 1.26 : 0.03, {
             dye: new THREE.Color(DARK ? '#0a0a10' : HUES.iron),
             mark: 1,
@@ -5278,7 +5290,7 @@ function weave(level) {
           if (!dead)
             for (let i = -1; i <= 1; i++)
               for (let j = -1; j <= 1; j++)
-                if (dice(c * 9 + i, (y * 10 + j) | 0) > 0.12)
+                if (dice(cell * 9 + i, (y * 10 + j) | 0) > 0.12)
                   panes.push(at(x - dx * 0.045 + (dx ? 0 : i * 0.4), y + j * 0.55, z - dz * 0.045 + (dx ? i * 0.4 : 0), turn));
         }
       });
@@ -5423,13 +5435,13 @@ function weave(level) {
   for (const thing of level.decor) decor(thing);
   function decor({ kind, x, y, z, yaw }) {
     const turn = -yaw - Math.PI / 2;
-    const m = at(x, y, z, turn);
+    const matrix = at(x, y, z, turn);
     const put = (name, sx, sy, sz, dx, dy, dz, opts) =>
-      shape(name, new THREE.BoxGeometry(sx, sy, sz), m.clone().multiply(at(dx, dy, dz)), opts);
+      shape(name, new THREE.BoxGeometry(sx, sy, sz), matrix.clone().multiply(at(dx, dy, dz)), opts);
     const wood = { uv: 0.3 };
     const brass = { dye: new THREE.Color(BRASS), mark: 1 };
     if (kind === 'barrel') {
-      for (const [dx, dz, s] of [
+      for (const [dx, dz, size] of [
         [0, 0, 1],
         [0.62, 0.5, 0.82],
       ]) {
@@ -5445,17 +5457,22 @@ function weave(level) {
               [0.34, 1.1],
               [0.3, 1.06],
               [0, 1.06],
-            ].map(([r, h_]) => new THREE.Vector2(r * s, h_ * s)),
+            ].map(([r, h_]) => new THREE.Vector2(r * size, h_ * size)),
             14,
           ),
           at(x + dx - 0.25, y, z + dz - 0.25),
           { uv: 0.6 },
         );
         for (const h_ of [0.28, 0.82])
-          shape('metal', new THREE.TorusGeometry(0.44 * s, 0.022, 5, 18), at(x + dx - 0.25, y + h_ * s, z + dz - 0.25, 0, Math.PI / 2), {
-            dye: new THREE.Color(HUES.iron),
-            mark: 1,
-          });
+          shape(
+            'metal',
+            new THREE.TorusGeometry(0.44 * size, 0.022, 5, 18),
+            at(x + dx - 0.25, y + h_ * size, z + dz - 0.25, 0, Math.PI / 2),
+            {
+              dye: new THREE.Color(HUES.iron),
+              mark: 1,
+            },
+          );
       }
     }
     // A dummy that is only a dummy: it has no pins.
@@ -5501,10 +5518,10 @@ function weave(level) {
       put('plank', 1.25, 0.12, 0.52, 0, 2.34, 0.6, wood);
       put('metal', 0.5, 0.34, 0.1, 0, 1.12, 0.37, brass);
       const face = new THREE.Mesh(new THREE.CircleGeometry(0.4, 32), new THREE.MeshBasicMaterial({ map: dial(), fog: false }));
-      face.position.set(0, 1.82, 0.4).applyMatrix4(m);
+      face.position.set(0, 1.82, 0.4).applyMatrix4(matrix);
       face.rotation.y = turn + Math.PI;
       extra(face);
-      shape('metal', new THREE.TorusGeometry(0.42, 0.04, 8, 30), m.clone().multiply(at(0, 1.82, 0.4)), brass);
+      shape('metal', new THREE.TorusGeometry(0.42, 0.04, 8, 30), matrix.clone().multiply(at(0, 1.82, 0.4)), brass);
       for (const s of [-1, 1])
         for (let i = 0; i < 6; i++) {
           put('plank', 0.72, 0.04, 0.12, s * 1.02, 0.9 + i * 0.25, 0.8, wood);
@@ -5696,9 +5713,9 @@ function softDot() {
 }
 
 function dial() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const x = c.getContext('2d');
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const x = canvas.getContext('2d');
   x.fillStyle = tone(PALETTE.foreground, '#ffffff', DARK ? 0.35 : 0.85);
   x.fillRect(0, 0, 256, 256);
   x.strokeStyle = DARK ? PALETTE.background : PALETTE.foreground;
@@ -5721,7 +5738,7 @@ function dial() {
     x.lineTo(128 + Math.sin(t) * len, 128 - Math.cos(t) * len);
     x.stroke();
   }
-  const t = new THREE.CanvasTexture(c);
+  const t = new THREE.CanvasTexture(canvas);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
@@ -5788,23 +5805,23 @@ class Doll {
     const g = geometry.index ? geometry.toNonIndexed() : geometry;
     const m = new THREE.Matrix4().compose(V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)), V3(...size));
     const n3 = new THREE.Matrix3().getNormalMatrix(m);
-    const p = V3();
+    const point = V3();
     const n = V3();
-    const c = dyeOf(dye);
+    const color = dyeOf(dye);
     const rough = dye === LINEN ? 1 : 0;
     for (let i = 0; i < g.attributes.position.count; i++) {
-      p.fromBufferAttribute(g.attributes.position, i).applyMatrix4(m);
+      point.fromBufferAttribute(g.attributes.position, i).applyMatrix4(m);
       n.fromBufferAttribute(g.attributes.normal, i).applyMatrix3(n3).normalize();
-      this.P.push(p.x, p.y, p.z);
+      this.P.push(point.x, point.y, point.z);
       this.N.push(n.x, n.y, n.z);
       const a = Math.abs(n.x);
       const b = Math.abs(n.y);
       const d = Math.abs(n.z);
-      if (b >= a && b >= d) this.U.push(p.x * uv, p.z * uv);
-      else if (a >= d) this.U.push(p.z * uv, p.y * uv);
-      else this.U.push(p.x * uv, p.y * uv);
+      if (b >= a && b >= d) this.U.push(point.x * uv, point.z * uv);
+      else if (a >= d) this.U.push(point.z * uv, point.y * uv);
+      else this.U.push(point.x * uv, point.y * uv);
       const k = 0.93 + 0.14 * dice(i >> 2, 3) * rough;
-      this.D.push(c.r * k, c.g * k, c.b * k);
+      this.D.push(color.r * k, color.g * k, color.b * k);
       this.M.push(ember);
     }
     return this;
@@ -5833,8 +5850,8 @@ const turned = list =>
     14,
   );
 // A limb hangs down from its joint: a stuffed sleeve, thicker in the middle, with a seam along it.
-function limb(d, len, r0, r1, dye, seam) {
-  d.add(
+function limb(doll, len, r0, r1, dye, seam) {
+  doll.add(
     turned(
       [
         [0.01, 0.05],
@@ -5850,12 +5867,15 @@ function limb(d, len, r0, r1, dye, seam) {
     { dye },
   );
   for (let i = 1; i < 6; i++)
-    d.add(tube(0.008, 0.008, r0 * 0.9, 4), [0, (-len * i) / 6, r0 * 1.02], { turn: [0, 0, Math.PI / 2 + (i % 2 ? 0.5 : -0.5)], dye: seam });
-  return d;
+    doll.add(tube(0.008, 0.008, r0 * 0.9, 4), [0, (-len * i) / 6, r0 * 1.02], {
+      turn: [0, 0, Math.PI / 2 + (i % 2 ? 0.5 : -0.5)],
+      dye: seam,
+    });
+  return doll;
 }
 
-const hang = (d, x, y, z, len, dye, tilt = 0) =>
-  d.add(tube(0.008, 0.005, len, 4), [x, y - len / 2, z], { dye, turn: [tilt, 0, tilt * 0.6] });
+const hang = (doll, x, y, z, len, dye, tilt = 0) =>
+  doll.add(tube(0.008, 0.005, len, 4), [x, y - len / 2, z], { dye, turn: [tilt, 0, tilt * 0.6] });
 
 // Where each joint sits on the one before it, by kind, and the part that hangs from it. All face +z.
 const DOLLS = {
@@ -5928,15 +5948,15 @@ const DOLLS = {
     hang(head, 0.09, 0.03, 0.09, 0.26, DIP.red, 0.1);
     hang(head, 0.05, 0.03, 0.12, 0.18, DIP.red, 0.05);
     const fore = side => {
-      const d = limb(part(), 0.4, 0.062, 0.05, linen, seam);
-      d.add(ball(0.075, 9, 7), [0, -0.44, 0.01], { size: [0.8, 1.2, 0.7], dye: dark });
+      const doll = limb(part(), 0.4, 0.062, 0.05, linen, seam);
+      doll.add(ball(0.075, 9, 7), [0, -0.44, 0.01], { size: [0.8, 1.2, 0.7], dye: dark });
       for (let i = 0; i < 6; i++)
-        d.add(tube(0.006, 0.003, 0.17, 4), [(i - 2.5) * 0.018, -0.55, 0.02 + (i % 2) * 0.02], {
+        doll.add(tube(0.006, 0.003, 0.17, 4), [(i - 2.5) * 0.018, -0.55, 0.02 + (i % 2) * 0.02], {
           dye: '#e8ecf2',
           turn: [(i - 2) * 0.09, 0, (i - 2.5) * 0.1],
           ember: side > 0 ? 0.9 : 0,
         });
-      return d;
+      return doll;
     };
     return {
       at: [
@@ -6031,11 +6051,11 @@ const DOLLS = {
         { size: [1.05, 1, 0.85], dye: coat },
       )
       .add(brick_(0.03, 0.62, 0.03), [0, -0.3, 0.255], { dye: black, turn: [-0.2, 0, 0] });
-    const fore = d => {
-      d.add(ball(0.06, 8, 6), [0, -0.52, 0], { dye: '#efe9dc' });
+    const fore = doll => {
+      doll.add(ball(0.06, 8, 6), [0, -0.52, 0], { dye: '#efe9dc' });
       for (let i = 0; i < 4; i++)
-        d.add(tube(0.012, 0.007, 0.2, 5), [(i - 1.5) * 0.026, -0.64, 0.01], { dye: '#efe9dc', turn: [0.12, 0, (i - 1.5) * 0.12] });
-      return d;
+        doll.add(tube(0.012, 0.007, 0.2, 5), [(i - 1.5) * 0.026, -0.64, 0.01], { dye: '#efe9dc', turn: [0.12, 0, (i - 1.5) * 0.12] });
+      return doll;
     };
     return {
       at: [
@@ -6099,15 +6119,15 @@ const DOLLS = {
     for (let i = 0; i < 6; i++) head.add(tube(0.008, 0.008, 0.07, 4), [-0.09 + i * 0.036, 0, 0.222], { dye: '#1a1014' });
     for (const s of [-1, 1]) head.add(ball(0.03, 8, 6), [s * 0.065, 0.09, 0.19], { dye: '#140808', ember: 1.4 });
     for (let i = 0; i < 7; i++) hang(head, (i - 3) * 0.04, 0.16, -0.04, 0.3, i % 2 ? hide : dark, -0.5);
-    const blade = d => {
+    const blade = doll => {
       for (const s of [-1, 1])
-        d.add(new THREE.ConeGeometry(0.055, 0.62, 4), [s * 0.045, -0.78, 0.02], {
+        doll.add(new THREE.ConeGeometry(0.055, 0.62, 4), [s * 0.045, -0.78, 0.02], {
           size: [0.5, 1, 1.4],
           turn: [Math.PI, 0.78, s * 0.1],
           dye: steel,
           ember: 0.25,
         });
-      return d.add(ring(0.07, 0.024), [0, -0.45, 0], { dye: steel }).add(ball(0.09, 9, 7), [0, -0.42, 0], { dye: dark });
+      return doll.add(ring(0.07, 0.024), [0, -0.45, 0], { dye: steel }).add(ball(0.09, 9, 7), [0, -0.42, 0], { dye: dark });
     };
     return {
       at: [
@@ -6148,19 +6168,19 @@ Object.assign(DOLLS, {
   // A knot of fluff with two sparks in it.
   lint() {
     const pale = DARK ? tone(LINEN, '#ffffff', 0.2) : tone(LINEN, '#8a8494', 0.25);
-    const d = new Doll();
-    d.add(ball(0.19, 9, 7), [], { dye: pale });
+    const doll = new Doll();
+    doll.add(ball(0.19, 9, 7), [], { dye: pale });
     for (let i = 0; i < 11; i++)
-      d.add(ball(0.09 + dice(i, 21) * 0.05, 7, 5), [Math.sin(i * 2.4) * 0.17, (i / 10 - 0.5) * 0.3, Math.cos(i * 2.4) * 0.17], {
+      doll.add(ball(0.09 + dice(i, 21) * 0.05, 7, 5), [Math.sin(i * 2.4) * 0.17, (i / 10 - 0.5) * 0.3, Math.cos(i * 2.4) * 0.17], {
         dye: i % 3 ? pale : tone([DIP.yellow, DIP.cyan, DIP.magenta][i % 3], pale, 0.4),
       });
     for (let i = 0; i < 14; i++)
-      d.add(tube(0.008, 0.002, 0.26, 4), [Math.sin(i * 1.7) * 0.24, (dice(i, 22) - 0.5) * 0.3, Math.cos(i * 1.7) * 0.24], {
+      doll.add(tube(0.008, 0.002, 0.26, 4), [Math.sin(i * 1.7) * 0.24, (dice(i, 22) - 0.5) * 0.3, Math.cos(i * 1.7) * 0.24], {
         dye: pale,
         turn: [i, 0, i * 1.3],
       });
-    for (const s of [-1, 1]) d.add(ball(0.032, 7, 5), [s * 0.075, 0.05, 0.2], { dye: DIP.orange, ember: 1.6 });
-    return { at: [[0, 0.3, 0], ...STILL], parts: [d, ...STILL.map(NOTHING)] };
+    for (const s of [-1, 1]) doll.add(ball(0.032, 7, 5), [s * 0.075, 0.05, 0.2], { dye: DIP.orange, ember: 1.6 });
+    return { at: [[0, 0.3, 0], ...STILL], parts: [doll, ...STILL.map(NOTHING)] };
   },
   // A tailor's dummy on its stand, with pins for fingers. Without the pins it is only a dummy.
   dummy() {
@@ -6188,10 +6208,14 @@ Object.assign(DOLLS, {
     for (let i = 0; i < 10; i++)
       chest.add(tube(0.006, 0.006, 0.07, 4), [0, -0.1 + i * 0.07, 0.19 + Math.sin((i / 9) * 3) * 0.015], { dye: seam, turn: [0, 0, 1.57] });
     for (const y of [0.02, 0.3]) chest.add(ring(0.235, 0.006), [0, y, 0], { size: [1.05, 0.8, 1], turn: [Math.PI / 2, 0, 0], dye: seam });
-    const pins = d => {
+    const pins = doll => {
       for (let i = 0; i < 5; i++)
-        d.add(tube(0.008, 0.002, 0.34, 4), [(i - 2) * 0.022, -0.52, 0.02], { dye: '#eef2fa', ember: 0.5, turn: [0.1, 0, (i - 2) * 0.13] });
-      return d;
+        doll.add(tube(0.008, 0.002, 0.34, 4), [(i - 2) * 0.022, -0.52, 0.02], {
+          dye: '#eef2fa',
+          ember: 0.5,
+          turn: [0.1, 0, (i - 2) * 0.13],
+        });
+      return doll;
     };
     const arm = () => limb(part(), 0.36, 0.06, 0.05, cloth, seam);
     return {
@@ -6228,20 +6252,18 @@ Object.assign(DOLLS, {
   bolt() {
     const hue = DARK ? tone(DIP.cyan, DIP.blue, 0.4) : tone(DIP.blue, '#1c2440', 0.3);
     const core = tone(HUES.plank, '#2a1608', 0.4);
-    const d = new Doll();
-    d.add(tube(0.58, 0.58, 1.25, 22), [], { dye: hue, turn: [0, 0, Math.PI / 2] });
+    const doll = new Doll();
+    doll.add(tube(0.58, 0.58, 1.25, 22), [], { dye: hue, turn: [0, 0, Math.PI / 2] });
     for (const x of [-0.36, 0, 0.36])
-      d.add(tube(0.588, 0.588, 0.1, 22), [x, 0, 0], { dye: x ? DIP.yellow : LINEN, turn: [0, 0, Math.PI / 2] });
+      doll.add(tube(0.588, 0.588, 0.1, 22), [x, 0, 0], { dye: x ? DIP.yellow : LINEN, turn: [0, 0, Math.PI / 2] });
     for (const s of [-1, 1]) {
-      for (const r of [0.5, 0.38, 0.26]) d.add(ring(r, 0.02), [s * 0.63, 0, 0], { dye: LINEN, turn: [0, Math.PI / 2, 0] });
-      d.add(tube(0.13, 0.13, 0.12, 14), [s * 0.64, 0, 0], { dye: core, turn: [0, 0, Math.PI / 2] }).add(
-        ball(0.06, 8, 6),
-        [s * 0.71, 0, 0],
-        { dye: PALETTE.red, ember: 1.5 },
-      );
+      for (const r of [0.5, 0.38, 0.26]) doll.add(ring(r, 0.02), [s * 0.63, 0, 0], { dye: LINEN, turn: [0, Math.PI / 2, 0] });
+      doll
+        .add(tube(0.13, 0.13, 0.12, 14), [s * 0.64, 0, 0], { dye: core, turn: [0, 0, Math.PI / 2] })
+        .add(ball(0.06, 8, 6), [s * 0.71, 0, 0], { dye: PALETTE.red, ember: 1.5 });
     }
-    d.add(brick_(1.2, 0.05, 0.34), [0, 0.56, 0.12], { dye: tone(hue, '#ffffff', 0.25), turn: [0.22, 0, 0] });
-    return { at: [[0, 0.6, 0], ...STILL], parts: [d, ...STILL.map(NOTHING)] };
+    doll.add(brick_(1.2, 0.05, 0.34), [0, 0.56, 0.12], { dye: tone(hue, '#ffffff', 0.25), turn: [0.22, 0, 0] });
+    return { at: [[0, 0.6, 0], ...STILL], parts: [doll, ...STILL.map(NOTHING)] };
   },
   // A remnant wound round a carding drum: its chest is all wire.
   carder() {
@@ -6324,131 +6346,131 @@ function buildCrowd() {
 // How a figure holds itself: turns for every joint as [x, y, z], and how far the hips are off their place.
 const _pose = JOINTS.map(() => [0, 0, 0]);
 const _hips = [0, 0, 0];
-function poseOf(kind, f, a) {
+function poseOf(kind, foe, mood) {
   for (const p of _pose) p[0] = p[1] = p[2] = 0;
   _hips[0] = _hips[1] = _hips[2] = 0;
   const [hips, chest, head, armL, foreL, armR, foreR, legL, shinL, legR, shinR] = _pose;
-  const walk_ = a.stride;
-  const s = Math.sin(walk_);
-  const c = Math.cos(walk_);
-  const go_ = a.pace;
-  const warn = a.warn;
-  const idle = Math.sin(a.age * 1.3 + f.id) * 0.04;
+  const walk_ = mood.stride;
+  const swing = Math.sin(walk_);
+  const lift = Math.cos(walk_);
+  const go_ = mood.pace;
+  const warn = mood.warn;
+  const idle = Math.sin(mood.age * 1.3 + foe.id) * 0.04;
   if (kind === 'lint') {
     hips[0] = walk_ * 0.9;
-    hips[2] = Math.sin(a.age * 2 + f.id) * 0.2;
-    _hips[1] = Math.abs(s) * 0.14 * go_ + warn * 0.12 + a.act * 0.35;
+    hips[2] = Math.sin(mood.age * 2 + foe.id) * 0.2;
+    _hips[1] = Math.abs(swing) * 0.14 * go_ + warn * 0.12 + mood.act * 0.35;
     return;
   }
   if (kind === 'bolt') {
-    hips[0] = walk_ * 0.55 - warn * 0.35 + Math.sin(a.age * 60) * 0.03 * warn;
-    _hips[1] = -0.35 * a.down;
+    hips[0] = walk_ * 0.55 - warn * 0.35 + Math.sin(mood.age * 60) * 0.03 * warn;
+    _hips[1] = -0.35 * mood.down;
     return;
   }
   if (kind === 'dummy') {
-    const up = f.mode === 'idle' ? 0 : 1;
-    hips[2] = s * 0.1 * go_;
+    const up = foe.mode === 'idle' ? 0 : 1;
+    hips[2] = swing * 0.1 * go_;
     hips[0] = 0.16 * go_;
-    armL[0] = -0.12 + up * mix_(-0.9, -2.3, warn) + a.act * 1.2;
-    armR[0] = -0.05 + up * mix_(-0.7, -2.5, warn) + a.act * 1.2;
+    armL[0] = -0.12 + up * mix_(-0.9, -2.3, warn) + mood.act * 1.2;
+    armR[0] = -0.05 + up * mix_(-0.7, -2.5, warn) + mood.act * 1.2;
     armL[2] = -0.12;
     armR[2] = 0.12;
     foreL[0] = foreR[0] = -0.3 * up;
-    if (a.jolt > 0) {
-      hips[0] -= 0.4 * a.jolt;
-      chest[2] = 0.3 * a.jolt * a.lean;
+    if (mood.jolt > 0) {
+      hips[0] -= 0.4 * mood.jolt;
+      chest[2] = 0.3 * mood.jolt * mood.lean;
     }
     return;
   }
   if (kind === 'remnant' || kind === 'carder') {
-    legL[0] = s * 0.55 * go_;
-    legR[0] = -s * 0.55 * go_;
-    shinL[0] = Math.max(0, -c) * 0.9 * go_;
-    shinR[0] = Math.max(0, c) * 0.9 * go_;
-    _hips[1] = Math.abs(c) * 0.04 * go_;
-    hips[2] = s * 0.07 * go_;
+    legL[0] = swing * 0.55 * go_;
+    legR[0] = -swing * 0.55 * go_;
+    shinL[0] = Math.max(0, -lift) * 0.9 * go_;
+    shinR[0] = Math.max(0, lift) * 0.9 * go_;
+    _hips[1] = Math.abs(lift) * 0.04 * go_;
+    hips[2] = swing * 0.07 * go_;
     chest[0] = 0.12 + idle;
-    chest[2] = -s * 0.12 * go_ + 0.05;
-    head[2] = 0.22 + Math.sin(a.age * 0.9 + f.id * 2) * 0.1;
+    chest[2] = -swing * 0.12 * go_ + 0.05;
+    head[2] = 0.22 + Math.sin(mood.age * 0.9 + foe.id * 2) * 0.1;
     head[0] = 0.1;
-    armL[0] = -0.35 - s * 0.4 * go_ + idle;
+    armL[0] = -0.35 - swing * 0.4 * go_ + idle;
     armL[2] = -0.14;
     foreL[0] = -0.5;
-    armR[0] = mix_(-0.3 + s * 0.4 * go_, -2.75, warn);
+    armR[0] = mix_(-0.3 + swing * 0.4 * go_, -2.75, warn);
     armR[2] = 0.14;
     foreR[0] = mix_(-0.5, -0.75, warn);
     chest[1] = mix_(0, -0.45, warn);
     head[1] = mix_(0, 0.4, warn);
-    if (a.act > 0) {
-      armR[0] = mix_(-0.5, -1.5, a.act);
+    if (mood.act > 0) {
+      armR[0] = mix_(-0.5, -1.5, mood.act);
       foreR[0] = -0.1;
-      chest[1] = 0.5 * a.act;
-      chest[0] = 0.4 * a.act;
+      chest[1] = 0.5 * mood.act;
+      chest[0] = 0.4 * mood.act;
     }
   } else if (kind === 'overlooker' || kind === 'foreman') {
-    legL[0] = s * 0.35 * go_;
-    legR[0] = -s * 0.35 * go_;
-    shinL[0] = Math.max(0, -c) * 0.5 * go_;
-    shinR[0] = Math.max(0, c) * 0.5 * go_;
+    legL[0] = swing * 0.35 * go_;
+    legR[0] = -swing * 0.35 * go_;
+    shinL[0] = Math.max(0, -lift) * 0.5 * go_;
+    shinR[0] = Math.max(0, lift) * 0.5 * go_;
     chest[0] = 0.06 + idle * 0.5;
     head[0] = mix_(0.08, 0.02, warn);
-    head[2] = Math.sin(a.age * 0.7 + f.id) * 0.06;
+    head[2] = Math.sin(mood.age * 0.7 + foe.id) * 0.06;
     armL[0] = mix_(0.45, -1.25, warn);
     armL[2] = mix_(-0.18, 0.35, warn);
     foreL[0] = mix_(-0.9, -0.95, warn);
     armR[0] = mix_(0.45, -1.45, warn);
     armR[2] = mix_(0.18, -0.1, warn);
     foreR[0] = mix_(-0.9, -0.15, warn);
-    if (a.act > 0) {
-      chest[0] = -0.25 * a.act;
-      head[0] = -0.2 * a.act;
+    if (mood.act > 0) {
+      chest[0] = -0.25 * mood.act;
+      head[0] = -0.2 * mood.act;
     }
   } else {
     const lope = go_ * 0.95;
     hips[0] = 0.25;
     chest[0] = mix_(0.5, 0.15, warn) + idle;
     head[0] = -0.55;
-    legL[0] = -0.4 + s * 0.95 * lope;
-    legR[0] = -0.4 - s * 0.95 * lope;
-    shinL[0] = 0.5 + Math.max(0, -c) * 1.0 * lope;
-    shinR[0] = 0.5 + Math.max(0, c) * 1.0 * lope;
-    _hips[1] = -0.04 + Math.abs(s) * 0.09 * lope;
-    armL[0] = mix_(-0.5 - s * 0.7 * lope, -2.5, warn);
-    armR[0] = mix_(-0.5 + s * 0.7 * lope, -2.5, warn);
+    legL[0] = -0.4 + swing * 0.95 * lope;
+    legR[0] = -0.4 - swing * 0.95 * lope;
+    shinL[0] = 0.5 + Math.max(0, -lift) * 1.0 * lope;
+    shinR[0] = 0.5 + Math.max(0, lift) * 1.0 * lope;
+    _hips[1] = -0.04 + Math.abs(swing) * 0.09 * lope;
+    armL[0] = mix_(-0.5 - swing * 0.7 * lope, -2.5, warn);
+    armR[0] = mix_(-0.5 + swing * 0.7 * lope, -2.5, warn);
     armL[2] = mix_(-0.35, -0.75, warn);
     armR[2] = mix_(0.35, 0.75, warn);
     foreL[0] = foreR[0] = mix_(-0.75, -0.5, warn);
-    if (a.act > 0) {
-      armL[0] = armR[0] = mix_(-0.4, -1.5, a.act);
-      armL[2] = 0.5 * a.act;
-      armR[2] = -0.5 * a.act;
+    if (mood.act > 0) {
+      armL[0] = armR[0] = mix_(-0.4, -1.5, mood.act);
+      armL[2] = 0.5 * mood.act;
+      armR[2] = -0.5 * mood.act;
       chest[0] = 0.75;
     }
   }
   // Struck: thrown back from the waist. The seams give, and the arms fly.
-  if (a.jolt > 0) {
-    const k = a.jolt;
+  if (mood.jolt > 0) {
+    const k = mood.jolt;
     chest[0] -= 0.75 * k;
     head[0] -= 0.7 * k;
-    chest[2] += 0.35 * k * a.lean;
+    chest[2] += 0.35 * k * mood.lean;
     armL[2] -= 1.0 * k;
     armR[2] += 1.0 * k;
     armL[0] += 0.3 * k;
     armR[0] += 0.3 * k;
     _hips[2] -= 0.12 * k;
   }
-  if (a.down > 0) {
+  if (mood.down > 0) {
     // falling: the knees go, then the whole figure tips back and lies loose
-    const k = a.down;
+    const k = mood.down;
     const fold = Math.sin(Math.min(1, k * 1.3) * Math.PI);
-    legL[0] = mix_(legL[0], -0.25 * a.lean, k) - fold * 0.6;
+    legL[0] = mix_(legL[0], -0.25 * mood.lean, k) - fold * 0.6;
     legR[0] = mix_(legR[0], 0.22, k) - fold * 0.5;
     shinL[0] = fold * 1.3 + 0.25 * k;
     shinR[0] = fold * 1.2;
     chest[0] = mix_(chest[0], -0.08, k);
-    chest[2] = 0.18 * k * a.lean;
+    chest[2] = 0.18 * k * mood.lean;
     head[0] = mix_(head[0], -0.35, k);
-    head[2] = 0.5 * k * a.lean;
+    head[2] = 0.5 * k * mood.lean;
     armL[2] = mix_(armL[2], -1.35, k);
     armR[2] = mix_(armR[2], 1.0, k);
     armL[0] = mix_(armL[0], -0.1, k);
@@ -6458,37 +6480,41 @@ function poseOf(kind, f, a) {
   }
 }
 
-const _m = JOINTS.map(() => new THREE.Matrix4());
-const _j = new THREE.Matrix4();
-const _e = new THREE.Euler();
+const placed_ = JOINTS.map(() => new THREE.Matrix4());
+const joint_ = new THREE.Matrix4();
+const angles_ = new THREE.Euler();
 const _qt = new THREE.Quaternion();
 const _one = V3(1, 1, 1);
 const _size = V3();
 const _base = new THREE.Matrix4();
 const _at = V3();
 // Works out where every part of a figure is. Its feet stand at (x, y, z); it looks along yaw.
-function jointsOf(kind, f, a, x, y, z, yaw) {
-  poseOf(kind, f, a);
+function jointsOf(kind, foe, mood, x, y, z, yaw) {
+  poseOf(kind, foe, mood);
   const { at } = crowd[kind];
-  const low = a.down * a.down * (3 - 2 * a.down);
-  _e.set(((-low * Math.PI) / 2) * 0.97, Math.PI / 2 - yaw, 0, 'YXZ');
-  _base.compose(_at.set(x, y + low * 0.15, z), _qt.setFromEuler(_e), _size.setScalar((SCALE[kind] ?? 1) * (0.94 + dice(f.id, 11) * 0.12)));
+  const low = mood.down * mood.down * (3 - 2 * mood.down);
+  angles_.set(((-low * Math.PI) / 2) * 0.97, Math.PI / 2 - yaw, 0, 'YXZ');
+  _base.compose(
+    _at.set(x, y + low * 0.15, z),
+    _qt.setFromEuler(angles_),
+    _size.setScalar((SCALE[kind] ?? 1) * (0.94 + dice(foe.id, 11) * 0.12)),
+  );
   for (let i = 0; i < 11; i++) {
     const p = at[i];
     const [rx, ry, rz] = _pose[i];
-    _e.set(rx, ry, rz, 'YXZ');
-    _j.compose(
+    angles_.set(rx, ry, rz, 'YXZ');
+    joint_.compose(
       _at.set(
         p.x + (i ? 0 : _hips[0]),
-        p.y + (i ? 0 : _hips[1] - Math.sin(Math.min(1, a.down * 1.4) * Math.PI) * 0.3),
+        p.y + (i ? 0 : _hips[1] - Math.sin(Math.min(1, mood.down * 1.4) * Math.PI) * 0.3),
         p.z + (i ? 0 : _hips[2]),
       ),
-      _qt.setFromEuler(_e),
+      _qt.setFromEuler(angles_),
       _one,
     );
-    _m[i].multiplyMatrices(i ? _m[PARENT[i]] : _base, _j);
+    placed_[i].multiplyMatrices(i ? placed_[PARENT[i]] : _base, joint_);
   }
-  return _m;
+  return placed_;
 }
 
 // ---- Hands and tools: x right, y up, -z forward, in metres before the eye ----------------------------------------
@@ -6525,73 +6551,80 @@ function buildHands() {
   // A gloved fist round a grip at (x, y, z). s: 1 for the right hand, -1 for the left. The arm goes down and back.
   // A tool that lies on the floor has none.
   let held = true;
-  const fist = (d, x, y, z, s) => {
-    if (!held) return d;
-    d.add(ball(0.05, 24, 18), [x + s * 0.017, y - 0.004, z + 0.016], { size: [0.68, 1.02, 0.98], dye: glove, uv: 7 }).add(
-      ball(0.03, 18, 14),
-      [x - s * 0.004, y + 0.03, z + 0.03],
-      { size: [1.05, 0.72, 1.1], dye: glove, uv: 7 },
-    );
-    d.add(finger(0.0135, 0.034), [x - s * 0.026, y + 0.036, z + 0.004], { turn: [Math.PI / 2 - 0.12, 0, s * 0.18], dye: glove, uv: 7 }).add(
-      finger(0.0125, 0.02),
-      [x - s * 0.03, y + 0.039, z - 0.028],
-      { turn: [Math.PI / 2 + 0.16, 0, 0], dye: glove, uv: 7 },
-    );
+  const fist = (doll, x, y, z, side) => {
+    if (!held) return doll;
+    doll
+      .add(ball(0.05, 24, 18), [x + side * 0.017, y - 0.004, z + 0.016], { size: [0.68, 1.02, 0.98], dye: glove, uv: 7 })
+      .add(ball(0.03, 18, 14), [x - side * 0.004, y + 0.03, z + 0.03], { size: [1.05, 0.72, 1.1], dye: glove, uv: 7 });
+    doll
+      .add(finger(0.0135, 0.034), [x - side * 0.026, y + 0.036, z + 0.004], {
+        turn: [Math.PI / 2 - 0.12, 0, side * 0.18],
+        dye: glove,
+        uv: 7,
+      })
+      .add(finger(0.0125, 0.02), [x - side * 0.03, y + 0.039, z - 0.028], { turn: [Math.PI / 2 + 0.16, 0, 0], dye: glove, uv: 7 });
     for (let i = 0; i < 4; i++) {
       const down = y + 0.012 - i * 0.0225;
       const less = i === 3 ? 0.88 : 1;
-      d.add(finger(0.0125 * less, 0.046), [x + s * 0.002, down, z - 0.033 + i * 0.003], { turn: [0, 0, Math.PI / 2], dye: glove, uv: 7 })
-        .add(finger(0.0122 * less, 0.022), [x - s * 0.031, down - 0.001, z - 0.014 + i * 0.003], {
-          turn: [Math.PI / 2, 0, s * 0.12],
+      doll
+        .add(finger(0.0125 * less, 0.046), [x + side * 0.002, down, z - 0.033 + i * 0.003], {
+          turn: [0, 0, Math.PI / 2],
           dye: glove,
           uv: 7,
         })
-        .add(ball(0.0145 * less, 12, 10), [x + s * 0.028, down + 0.002, z - 0.024 + i * 0.003], { dye: glove, uv: 7 });
+        .add(finger(0.0122 * less, 0.022), [x - side * 0.031, down - 0.001, z - 0.014 + i * 0.003], {
+          turn: [Math.PI / 2, 0, side * 0.12],
+          dye: glove,
+          uv: 7,
+        })
+        .add(ball(0.0145 * less, 12, 10), [x + side * 0.028, down + 0.002, z - 0.024 + i * 0.003], { dye: glove, uv: 7 });
     }
-    const from = V3(x + s * 0.02, y - 0.022, z + 0.045);
-    const way = V3(s * 0.2, -0.42, 0.88).normalize();
+    const from = V3(x + side * 0.02, y - 0.022, z + 0.045);
+    const way = V3(side * 0.2, -0.42, 0.88).normalize();
     const put = (near, far, r0, r1, dye, uv = 5) => {
       const g = new THREE.CylinderGeometry(r1, r0, far - near, 26);
       g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V3(0, 1, 0), way));
       const at = from.clone().addScaledVector(way, (near + far) / 2);
-      d.add(g, [at.x, at.y, at.z], { dye, uv });
+      doll.add(g, [at.x, at.y, at.z], { dye, uv });
     };
     put(-0.012, 0.03, 0.031, 0.036, glove, 7);
     put(0.024, 0.036, 0.04, 0.041, deep, 7);
     put(0.032, 0.05, 0.043, 0.045, sleeve);
     put(0.05, 0.3, 0.041, 0.068, sleeve);
-    return d;
+    return doll;
   };
   const kinds = {
     hook: () => {
-      const d = new Doll();
-      d.add(tube(0.0165, 0.0165, 0.15, 18), [0, 0, 0], { turn: [0, 0, Math.PI / 2], dye: wood, uv: 6 });
-      for (const x of [-0.074, 0.074]) d.add(tube(0.0185, 0.0185, 0.012, 18), [x, 0, 0], { turn: [0, 0, Math.PI / 2], dye: brass });
-      d.add(tube(0.0085, 0.0115, 0.17, 16), [0, 0.09, -0.012], { dye: steel })
+      const doll = new Doll();
+      doll.add(tube(0.0165, 0.0165, 0.15, 18), [0, 0, 0], { turn: [0, 0, Math.PI / 2], dye: wood, uv: 6 });
+      for (const x of [-0.074, 0.074]) doll.add(tube(0.0185, 0.0185, 0.012, 18), [x, 0, 0], { turn: [0, 0, Math.PI / 2], dye: brass });
+      doll
+        .add(tube(0.0085, 0.0115, 0.17, 16), [0, 0.09, -0.012], { dye: steel })
         .add(new THREE.TorusGeometry(0.062, 0.0085, 12, 36, Math.PI), [0, 0.174, -0.074], { turn: [0, Math.PI / 2, 0], dye: steel })
         .add(new THREE.ConeGeometry(0.0086, 0.085, 16), [0, 0.132, -0.133], { turn: [Math.PI + 0.08, 0, 0], dye: '#ffffff' })
         .add(tube(0.016, 0.016, 0.02, 16), [0, 0.022, -0.012], { dye: brass });
-      return fist(d, 0.012, -0.004, 0.006, 1);
+      return fist(doll, 0.012, -0.004, 0.006, 1);
     },
     'tack-gun': () => {
-      const d = new Doll();
-      d.add(
-        slab(
-          [
-            [-0.03, 0.024],
-            [-0.036, 0.058],
-            [-0.018, 0.08],
-            [0.185, 0.08],
-            [0.205, 0.07],
-            [0.205, 0.034],
-            [0.06, 0.02],
-          ],
-          0.04,
-          0.005,
-        ),
-        [],
-        { dye: dark, uv: 5 },
-      )
+      const doll = new Doll();
+      doll
+        .add(
+          slab(
+            [
+              [-0.03, 0.024],
+              [-0.036, 0.058],
+              [-0.018, 0.08],
+              [0.185, 0.08],
+              [0.205, 0.07],
+              [0.205, 0.034],
+              [0.06, 0.02],
+            ],
+            0.04,
+            0.005,
+          ),
+          [],
+          { dye: dark, uv: 5 },
+        )
         .add(
           slab(
             [
@@ -6609,51 +6642,58 @@ function buildHands() {
         .add(tube(0.0115, 0.0145, 0.12, 18), [0, 0.06, -0.265], { turn: z90, dye: steel })
         .add(tube(0.018, 0.018, 0.022, 20), [0, 0.06, -0.322], { turn: z90, dye: brass })
         .add(tube(0.0085, 0.0085, 0.024, 12), [0, 0.06, -0.3235], { turn: z90, dye: '#08080a' });
-      d.add(tube(0.04, 0.04, 0.03, 30), [0, 0.012, -0.15], { turn: [0, 0, Math.PI / 2], dye: brass })
+      doll
+        .add(tube(0.04, 0.04, 0.03, 30), [0, 0.012, -0.15], { turn: [0, 0, Math.PI / 2], dye: brass })
         .add(tube(0.03, 0.03, 0.036, 26), [0, 0.012, -0.15], { turn: [0, 0, Math.PI / 2], dye: dark })
         .add(tube(0.009, 0.009, 0.042, 14), [0, 0.012, -0.15], { turn: [0, 0, Math.PI / 2], dye: brass });
       for (let i = 0; i < 8; i++)
-        d.add(ball(0.0042, 8, 6), [-0.018, 0.012 + Math.sin(i * 0.785) * 0.0225, -0.15 + Math.cos(i * 0.785) * 0.0225], { dye: '#ffffff' });
-      for (let i = 0; i < 4; i++) d.add(brick_(0.0425, 0.028, 0.004), [0, 0.056, 0.012 - i * 0.009], { dye: steel });
-      d.add(
-        slab(
-          [
-            [-0.034, 0.03],
-            [0.018, 0.026],
-            [-0.002, -0.07],
-            [-0.046, -0.066],
-          ],
-          0.034,
-          0.005,
-        ),
-        [],
-        { dye: wood, uv: 6 },
-      )
+        doll.add(ball(0.0042, 8, 6), [-0.018, 0.012 + Math.sin(i * 0.785) * 0.0225, -0.15 + Math.cos(i * 0.785) * 0.0225], {
+          dye: '#ffffff',
+        });
+      for (let i = 0; i < 4; i++) doll.add(brick_(0.0425, 0.028, 0.004), [0, 0.056, 0.012 - i * 0.009], { dye: steel });
+      doll
+        .add(
+          slab(
+            [
+              [-0.034, 0.03],
+              [0.018, 0.026],
+              [-0.002, -0.07],
+              [-0.046, -0.066],
+            ],
+            0.034,
+            0.005,
+          ),
+          [],
+          { dye: wood, uv: 6 },
+        )
         .add(brick_(0.005, 0.012, 0.012), [-0.008, 0.094, 0.01], { dye: brass })
         .add(brick_(0.005, 0.012, 0.012), [0.008, 0.094, 0.01], { dye: brass })
         .add(brick_(0.005, 0.016, 0.009), [0, 0.095, -0.186], { dye: brass })
         .add(ring(0.022, 0.0032), [0, 0.006, -0.036], { turn: [0, Math.PI / 2, 0], dye: brass });
-      return fist(d, 0.004, -0.018, 0.026, 1);
+      return fist(doll, 0.004, -0.018, 0.026, 1);
     },
     'rag-gun': () => {
-      const d = new Doll();
-      d.add(
-        turnedFine([
-          [0.027, 0],
-          [0.028, 0.16],
-          [0.026, 0.24],
-          [0.034, 0.3],
-          [0.058, 0.365],
-          [0.063, 0.378],
-          [0.056, 0.38],
-          [0.045, 0.35],
-          [0.02, 0.3],
-        ]),
-        [0, 0.05, -0.02],
-        { turn: [-Math.PI / 2, 0, 0], dye: brass, uv: 4 },
-      ).add(tube(0.03, 0.03, 0.006, 18), [0, 0.05, -0.335], { turn: z90, dye: '#0a0808' });
-      for (const z of [-0.06, -0.2]) d.add(new THREE.TorusGeometry(0.03, 0.0055, 10, 30), [0, 0.05, z], { dye: steel });
-      d.add(tube(0.03, 0.028, 0.03, 26), [0, 0.05, -0.012], { turn: z90, dye: steel })
+      const doll = new Doll();
+      doll
+        .add(
+          turnedFine([
+            [0.027, 0],
+            [0.028, 0.16],
+            [0.026, 0.24],
+            [0.034, 0.3],
+            [0.058, 0.365],
+            [0.063, 0.378],
+            [0.056, 0.38],
+            [0.045, 0.35],
+            [0.02, 0.3],
+          ]),
+          [0, 0.05, -0.02],
+          { turn: [-Math.PI / 2, 0, 0], dye: brass, uv: 4 },
+        )
+        .add(tube(0.03, 0.03, 0.006, 18), [0, 0.05, -0.335], { turn: z90, dye: '#0a0808' });
+      for (const z of [-0.06, -0.2]) doll.add(new THREE.TorusGeometry(0.03, 0.0055, 10, 30), [0, 0.05, z], { dye: steel });
+      doll
+        .add(tube(0.03, 0.028, 0.03, 26), [0, 0.05, -0.012], { turn: z90, dye: steel })
         .add(
           slab(
             [
@@ -6691,14 +6731,14 @@ function buildHands() {
         [DIP.yellow, 0.002],
         [DIP.cyan, 0.026],
       ].forEach(([h, x], i) =>
-        d.add(brick_(0.02, 0.046, 0.008), [x, 0.01 + i * 0.004, -0.385 - i * 0.004], { turn: [0.3, 0, x * 8], dye: h }),
+        doll.add(brick_(0.02, 0.046, 0.008), [x, 0.01 + i * 0.004, -0.385 - i * 0.004], { turn: [0.3, 0, x * 8], dye: h }),
       );
-      fist(d, 0.002, -0.014, 0.05, 1);
-      return fist(d, -0.006, -0.004, -0.16, -1);
+      fist(doll, 0.002, -0.014, 0.05, 1);
+      return fist(doll, -0.006, -0.004, -0.16, -1);
     },
     'bobbin-gun': () => {
-      const d = new Doll();
-      d.add(
+      const doll = new Doll();
+      doll.add(
         slab(
           [
             [-0.05, 0.02],
@@ -6717,12 +6757,13 @@ function buildHands() {
         const t = (i * Math.PI) / 2 + 0.4;
         const x = Math.cos(t) * 0.026;
         const y = 0.05 + Math.sin(t) * 0.026;
-        d.add(tube(0.011, 0.011, 0.24, 14), [x, y, -0.27], { turn: z90, dye: steel }).add(tube(0.021, 0.021, 0.06, 18), [x, y, -0.19], {
+        doll.add(tube(0.011, 0.011, 0.24, 14), [x, y, -0.27], { turn: z90, dye: steel }).add(tube(0.021, 0.021, 0.06, 18), [x, y, -0.19], {
           turn: z90,
           dye: h,
         });
       });
-      d.add(tube(0.05, 0.05, 0.022, 26), [0, 0.05, -0.15], { turn: z90, dye: brass })
+      doll
+        .add(tube(0.05, 0.05, 0.022, 26), [0, 0.05, -0.15], { turn: z90, dye: brass })
         .add(tube(0.045, 0.045, 0.02, 26), [0, 0.05, -0.36], { turn: z90, dye: brass })
         .add(
           slab(
@@ -6738,11 +6779,11 @@ function buildHands() {
           [],
           { dye: wood, uv: 6 },
         );
-      return fist(d, 0.004, -0.018, 0.026, 1);
+      return fist(doll, 0.004, -0.018, 0.026, 1);
     },
     shuttle: () => {
-      const d = new Doll();
-      d.add(
+      const doll = new Doll();
+      doll.add(
         turnedFine([
           [0.001, -0.17],
           [0.02, -0.12],
@@ -6755,27 +6796,33 @@ function buildHands() {
         { turn: z90, dye: wood, uv: 6 },
       );
       for (const s of [-1, 1])
-        d.add(new THREE.ConeGeometry(0.0125, 0.05, 14), [0, 0.055, -0.2 + s * 0.16], { turn: [(s * Math.PI) / 2, 0, 0], dye: '#ffffff' });
-      d.add(tube(0.022, 0.022, 0.11, 18), [0, 0.078, -0.2], { turn: z90, dye: DIP.magenta });
-      d.add(
-        slab(
-          [
-            [-0.04, 0.0],
-            [-0.04, 0.03],
-            [0.32, 0.03],
-            [0.32, 0.01],
-          ],
-          0.03,
-          0.004,
-        ),
-        [],
-        { dye: dark, uv: 5 },
-      ).add(tube(0.006, 0.006, 0.2, 8), [0, 0.03, -0.05], { turn: [0, 0, Math.PI / 2], dye: steel });
-      return fist(d, 0.004, -0.018, 0.026, 1);
+        doll.add(new THREE.ConeGeometry(0.0125, 0.05, 14), [0, 0.055, -0.2 + s * 0.16], {
+          turn: [(s * Math.PI) / 2, 0, 0],
+          dye: '#ffffff',
+        });
+      doll.add(tube(0.022, 0.022, 0.11, 18), [0, 0.078, -0.2], { turn: z90, dye: DIP.magenta });
+      doll
+        .add(
+          slab(
+            [
+              [-0.04, 0.0],
+              [-0.04, 0.03],
+              [0.32, 0.03],
+              [0.32, 0.01],
+            ],
+            0.03,
+            0.004,
+          ),
+          [],
+          { dye: dark, uv: 5 },
+        )
+        .add(tube(0.006, 0.006, 0.2, 8), [0, 0.03, -0.05], { turn: [0, 0, Math.PI / 2], dye: steel });
+      return fist(doll, 0.004, -0.018, 0.026, 1);
     },
     'steam-lance': () => {
-      const d = new Doll();
-      d.add(tube(0.015, 0.017, 0.42, 20), [0, 0.05, -0.2], { turn: z90, dye: brass })
+      const doll = new Doll();
+      doll
+        .add(tube(0.015, 0.017, 0.42, 20), [0, 0.05, -0.2], { turn: z90, dye: brass })
         .add(
           turnedFine([
             [0.016, 0],
@@ -6787,11 +6834,11 @@ function buildHands() {
           { turn: [-Math.PI / 2, 0, 0], dye: steel },
         )
         .add(tube(0.037, 0.037, 0.13, 26), [0, 0.092, -0.06], { turn: z90, dye: tone(DIP.red, '#3a1418', 0.35) });
-      for (const z of [0.005, -0.125]) d.add(ball(0.037, 16, 10), [0, 0.092, z], { size: [1, 1, 0.45], dye: brass });
-      d.add(ring(0.024, 0.005), [0.045, 0.092, -0.06], { turn: [0, Math.PI / 2, 0], dye: DIP.yellow });
-      for (let i = 0; i < 5; i++) d.add(tube(0.021, 0.021, 0.008, 18), [0, 0.05, -0.17 - i * 0.02], { turn: z90, dye: wood });
-      fist(d, 0.002, -0.014, 0.05, 1);
-      return fist(d, -0.006, -0.004, -0.2, -1);
+      for (const z of [0.005, -0.125]) doll.add(ball(0.037, 16, 10), [0, 0.092, z], { size: [1, 1, 0.45], dye: brass });
+      doll.add(ring(0.024, 0.005), [0.045, 0.092, -0.06], { turn: [0, Math.PI / 2, 0], dye: DIP.yellow });
+      for (let i = 0; i < 5; i++) doll.add(tube(0.021, 0.021, 0.008, 18), [0, 0.05, -0.17 - i * 0.02], { turn: z90, dye: wood });
+      fist(doll, 0.002, -0.014, 0.05, 1);
+      return fist(doll, -0.006, -0.004, -0.2, -1);
     },
   };
   const own = { iLit: new THREE.Color(1, 1, 1), iWay: V3() };
@@ -6827,9 +6874,9 @@ function buildHands() {
 }
 
 function burst() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const x = c.getContext('2d');
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const x = canvas.getContext('2d');
   const g = x.createRadialGradient(64, 64, 0, 64, 64, 60);
   g.addColorStop(0, 'rgba(255,255,255,1)');
   g.addColorStop(0.3, 'rgba(255,255,255,.75)');
@@ -6842,121 +6889,133 @@ function burst() {
     x.lineTo(64 + Math.cos(t) * r, 64 + Math.sin(t) * r);
   }
   x.fill();
-  return new THREE.CanvasTexture(c);
+  return new THREE.CanvasTexture(canvas);
 }
 
 // ---- Things to pick up ------------------------------------------------------------------------------------------
 function goodsShape(what) {
-  const d = new Doll();
+  const doll = new Doll();
   const steel = DARK ? '#d5dcea' : '#8d95a6';
   if (what === 'tacks') {
-    d.add(brick_(0.42, 0.22, 0.3), [0, 0.11, 0], { dye: tone(DIP.yellow, '#8a5a20', 0.35) }).add(brick_(0.43, 0.07, 0.31), [0, 0.12, 0], {
-      dye: DIP.red,
-    });
+    doll
+      .add(brick_(0.42, 0.22, 0.3), [0, 0.11, 0], { dye: tone(DIP.yellow, '#8a5a20', 0.35) })
+      .add(brick_(0.43, 0.07, 0.31), [0, 0.12, 0], {
+        dye: DIP.red,
+      });
     for (let i = 0; i < 16; i++)
-      d.add(tube(0.02, 0.003, 0.09, 6), [(dice(i, 1) - 0.5) * 0.34, 0.25, (dice(i, 2) - 0.5) * 0.22], {
+      doll.add(tube(0.02, 0.003, 0.09, 6), [(dice(i, 1) - 0.5) * 0.34, 0.25, (dice(i, 2) - 0.5) * 0.22], {
         dye: steel,
         turn: [dice(i, 3) - 0.5, 0, (dice(i, 4) - 0.5) * 2],
       });
   }
   if (what === 'rags')
     for (let i = 0; i < 4; i++)
-      d.add(tube(0.085, 0.085, 0.4, 12), [(i % 2) * 0.19 - 0.09, 0.09 + (i > 1 ? 0.15 : 0), i > 1 ? 0.03 : 0], {
-        turn: [Math.PI / 2, 0, 0.1],
-        dye: [DIP.red, DIP.cyan, DIP.yellow, DIP.magenta][i],
-      }).add(tube(0.088, 0.088, 0.05, 12), [(i % 2) * 0.19 - 0.09, 0.09 + (i > 1 ? 0.15 : 0), i > 1 ? 0.03 : 0], {
-        turn: [Math.PI / 2, 0, 0],
-        dye: '#f2ece0',
-      });
+      doll
+        .add(tube(0.085, 0.085, 0.4, 12), [(i % 2) * 0.19 - 0.09, 0.09 + (i > 1 ? 0.15 : 0), i > 1 ? 0.03 : 0], {
+          turn: [Math.PI / 2, 0, 0.1],
+          dye: [DIP.red, DIP.cyan, DIP.yellow, DIP.magenta][i],
+        })
+        .add(tube(0.088, 0.088, 0.05, 12), [(i % 2) * 0.19 - 0.09, 0.09 + (i > 1 ? 0.15 : 0), i > 1 ? 0.03 : 0], {
+          turn: [Math.PI / 2, 0, 0],
+          dye: '#f2ece0',
+        });
   if (what.startsWith('liniment')) {
-    const s = what === 'liniment' ? 1 : 1.5;
-    d.add(
-      turned([
-        [0.01, 0],
-        [0.1, 0],
-        [0.11, 0.03],
-        [0.11, 0.22],
-        [0.05, 0.3],
-        [0.04, 0.36],
-        [0.055, 0.37],
-        [0.055, 0.41],
-        [0.01, 0.41],
-      ]),
-      [],
-      { size: [s, s, s], dye: DIP.green },
-    )
-      .add(brick_(0.13, 0.13, 0.02), [0, 0.13 * s, 0.103 * s], { size: [s, s, 1], dye: tone(DIP.green, '#06281a', 0.6) })
-      .add(brick_(0.09, 0.028, 0.022), [0, 0.13 * s, 0.11 * s], { size: [s, s, 1], dye: '#ffffff' })
-      .add(brick_(0.028, 0.09, 0.022), [0, 0.13 * s, 0.11 * s], { size: [s, s, 1], dye: '#ffffff' });
+    const size = what === 'liniment' ? 1 : 1.5;
+    doll
+      .add(
+        turned([
+          [0.01, 0],
+          [0.1, 0],
+          [0.11, 0.03],
+          [0.11, 0.22],
+          [0.05, 0.3],
+          [0.04, 0.36],
+          [0.055, 0.37],
+          [0.055, 0.41],
+          [0.01, 0.41],
+        ]),
+        [],
+        { size: [size, size, size], dye: DIP.green },
+      )
+      .add(brick_(0.13, 0.13, 0.02), [0, 0.13 * size, 0.103 * size], { size: [size, size, 1], dye: tone(DIP.green, '#06281a', 0.6) })
+      .add(brick_(0.09, 0.028, 0.022), [0, 0.13 * size, 0.11 * size], { size: [size, size, 1], dye: '#ffffff' })
+      .add(brick_(0.028, 0.09, 0.022), [0, 0.13 * size, 0.11 * size], { size: [size, size, 1], dye: '#ffffff' });
   }
   if (what === 'bobbins')
     [DIP.red, DIP.yellow, DIP.cyan].forEach((h, i) => {
       const x = (i - 1) * 0.2;
       const z = (i % 2) * 0.12;
-      d.add(tube(0.085, 0.085, 0.24, 14), [x, 0.17, z], { dye: h });
-      for (const y of [0.03, 0.31]) d.add(tube(0.11, 0.11, 0.035, 14), [x, y, z], { dye: HUES.plank });
+      doll.add(tube(0.085, 0.085, 0.24, 14), [x, 0.17, z], { dye: h });
+      for (const y of [0.03, 0.31]) doll.add(tube(0.11, 0.11, 0.035, 14), [x, y, z], { dye: HUES.plank });
     });
   if (what === 'shuttles')
     for (let i = 0; i < 3; i++)
-      d.add(ball(0.1, 12, 8), [0, 0.1 + i * 0.13, (i - 1) * 0.05], {
-        size: [2.7, 0.62, 0.8],
-        turn: [0, i * 0.5, 0],
-        dye: tone(HUES.plank, DIP.orange, 0.3),
-      }).add(ball(0.05, 8, 6), [0, 0.15 + i * 0.13, (i - 1) * 0.05], { size: [2, 0.7, 1], turn: [0, i * 0.5, 0], dye: DIP.magenta });
+      doll
+        .add(ball(0.1, 12, 8), [0, 0.1 + i * 0.13, (i - 1) * 0.05], {
+          size: [2.7, 0.62, 0.8],
+          turn: [0, i * 0.5, 0],
+          dye: tone(HUES.plank, DIP.orange, 0.3),
+        })
+        .add(ball(0.05, 8, 6), [0, 0.15 + i * 0.13, (i - 1) * 0.05], { size: [2, 0.7, 1], turn: [0, i * 0.5, 0], dye: DIP.magenta });
   if (what === 'steam') {
-    d.add(tube(0.17, 0.17, 0.42, 18), [0, 0.27, 0], { dye: tone(DIP.red, '#3a1418', 0.3) })
+    doll
+      .add(tube(0.17, 0.17, 0.42, 18), [0, 0.27, 0], { dye: tone(DIP.red, '#3a1418', 0.3) })
       .add(ball(0.17, 14, 8), [0, 0.48, 0], { size: [1, 0.55, 1], dye: BRASS })
       .add(tube(0.04, 0.04, 0.12), [0, 0.6, 0], { dye: BRASS })
       .add(ring(0.09, 0.016), [0, 0.66, 0], { turn: [Math.PI / 2, 0, 0], dye: DIP.yellow });
   }
   if (what === 'padding') {
-    d.add(ball(0.24), [0, 0.3, 0], { size: [1.1, 1.2, 0.55], dye: tone(DIP.blue, LINEN, 0.2) });
+    doll.add(ball(0.24), [0, 0.3, 0], { size: [1.1, 1.2, 0.55], dye: tone(DIP.blue, LINEN, 0.2) });
     for (let i = -1; i <= 1; i++)
-      d.add(tube(0.012, 0.012, 0.42, 5), [i * 0.12, 0.3, 0.13], { dye: '#f2ece0' }).add(
-        brick_(0.4, 0.014, 0.02),
-        [0, 0.3 + i * 0.13, 0.13],
-        { dye: '#f2ece0' },
-      );
+      doll
+        .add(tube(0.012, 0.012, 0.42, 5), [i * 0.12, 0.3, 0.13], { dye: '#f2ece0' })
+        .add(brick_(0.4, 0.014, 0.02), [0, 0.3 + i * 0.13, 0.13], { dye: '#f2ece0' });
   }
-  return d;
+  return doll;
 }
 
 function buildGoods(level, goods) {
   const skin = {};
   const spin = [];
-  for (const g of goods) {
+  for (const good of goods) {
     const holder = new THREE.Group();
     const lamp = lightAt(
       level,
       level.doors.map(() => 1),
-      g.x,
-      g.y + 0.5,
-      g.z,
+      good.x,
+      good.y + 0.5,
+      good.z,
       null,
     );
     const own = { iLit: lamp.color.clone().multiplyScalar(1.35), iWay: V3(0, 0.3, 0) };
-    holder.position.set(g.x, g.y, g.z);
-    if (g.sort === 'card') {
-      const sign = cardSign(g.what, 0.62);
+    holder.position.set(good.x, good.y, good.z);
+    if (good.sort === 'card') {
+      const sign = cardSign(good.what, 0.62);
       sign.position.y = 1.05;
       holder.add(sign);
     } else {
       let geometry;
-      if (g.sort === 'weapon') {
-        geometry = hands.lying[g.what].clone();
+      if (good.sort === 'weapon') {
+        geometry = hands.lying[good.what].clone();
         geometry.rotateY(Math.PI / 2);
         geometry.scale(3, 3, 3);
         geometry.translate(-0.4, 0.55, 0);
-      } else geometry = goodsShape(g.what).geometry();
+      } else geometry = goodsShape(good.what).geometry();
       const m = propSkin('cloth', own);
       holder.add(new THREE.Mesh(geometry, m));
     }
-    const big = g.sort !== 'item';
+    const big = good.sort !== 'item';
     const halo = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: softDot(),
         color:
-          g.sort === 'card' ? DIP[CARD_HUE[g.what]] : g.what.startsWith('lin') ? DIP.green : g.what === 'padding' ? DIP.blue : DIP.yellow,
+          good.sort === 'card'
+            ? DIP[CARD_HUE[good.what]]
+            : good.what.startsWith('lin')
+              ? DIP.green
+              : good.what === 'padding'
+                ? DIP.blue
+                : DIP.yellow,
         transparent: true,
         opacity: big ? 0.5 : DARK ? 0.24 : 0.34,
         depthWrite: false,
@@ -6967,9 +7026,9 @@ function buildGoods(level, goods) {
     halo.scale.setScalar(big ? 2 : 1);
     halo.position.y = big ? 1.05 : 0.25;
     holder.add(halo);
-    holder.rotation.y = dice(g.id, 5) * 6;
+    holder.rotation.y = dice(good.id, 5) * 6;
     mill.root.add(holder);
-    mill.goods.push({ holder, turns: big, id: g.id });
+    mill.goods.push({ holder, turns: big, id: good.id });
     spin.push(holder);
   }
   return skin;
@@ -6992,13 +7051,13 @@ const fx = {
 const gory = () => comfort.gore !== 'thread';
 const DROPS = 900;
 const STAINS = 260;
-const _o = new THREE.Object3D();
-const _c = new THREE.Color();
-const _v = V3();
-const _w = V3();
+const holder_ = new THREE.Object3D();
+const color_ = new THREE.Color();
+const vector_ = V3();
+const away_ = V3();
 const _hidden = new THREE.Matrix4().makeScale(0, 0, 0);
 function buildFx() {
-  const g = new THREE.BufferGeometry();
+  const geometry = new THREE.BufferGeometry();
   fx.drops = {
     at: new Float32Array(DROPS * 3),
     color: new Float32Array(DROPS * 3),
@@ -7010,13 +7069,13 @@ function buildFx() {
     wet: new Uint8Array(DROPS),
     next: 0,
   };
-  g.setAttribute('position', new THREE.BufferAttribute(fx.drops.at, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(fx.drops.color, 3));
-  g.setAttribute('size', new THREE.BufferAttribute(fx.drops.size, 1));
-  g.setAttribute('soft', new THREE.BufferAttribute(fx.drops.soft, 1));
-  g.setAttribute('v', new THREE.BufferAttribute(fx.drops.v, 3));
+  geometry.setAttribute('position', new THREE.BufferAttribute(fx.drops.at, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(fx.drops.color, 3));
+  geometry.setAttribute('size', new THREE.BufferAttribute(fx.drops.size, 1));
+  geometry.setAttribute('soft', new THREE.BufferAttribute(fx.drops.soft, 1));
+  geometry.setAttribute('v', new THREE.BufferAttribute(fx.drops.v, 3));
   // Drops are drawn out along their way across the screen; smoke is a soft, thin ball.
-  const m = new THREE.ShaderMaterial({
+  const material = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     uniforms: { uTall: { value: 720 }, uMist: shared_.uMist, uFar: shared_.uFar },
@@ -7033,7 +7092,7 @@ function buildFx() {
         #include <colorspace_fragment>
       }`,
   });
-  const points = new THREE.Points(g, m);
+  const points = new THREE.Points(geometry, material);
   points.frustumCulled = false;
   scene.add(points);
   fx.drops.mesh = points;
@@ -7057,7 +7116,7 @@ function buildFx() {
   fx.stains.mesh.frustumCulled = false;
   for (let i = 0; i < STAINS; i++) {
     fx.stains.mesh.setMatrixAt(i, _hidden);
-    fx.stains.mesh.setColorAt(i, _c);
+    fx.stains.mesh.setColorAt(i, color_);
   }
   fx.stains.mesh.renderOrder = 1;
   scene.add(fx.stains.mesh);
@@ -7076,7 +7135,7 @@ function buildFx() {
   fx.darts.count = 0;
   scene.add(fx.darts);
   fx.dartGlow = Array.from({ length: 24 }, () => {
-    const s = new THREE.Sprite(
+    const sprite = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: softDot(),
         color: new THREE.Color(PALETTE.red).multiplyScalar(DARK ? 1.3 : 1),
@@ -7087,10 +7146,10 @@ function buildFx() {
         blending: DARK ? THREE.AdditiveBlending : THREE.NormalBlending,
       }),
     );
-    s.scale.setScalar(0.85);
-    s.visible = false;
-    scene.add(s);
-    return s;
+    sprite.scale.setScalar(0.85);
+    sprite.visible = false;
+    scene.add(sprite);
+    return sprite;
   });
   const tack = new THREE.ConeGeometry(0.016, 0.1, 5);
   tack.rotateX(-Math.PI / 2);
@@ -7169,9 +7228,9 @@ function buildFx() {
 
 // One good splash, turned and stretched each time.
 function splat() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const x = c.getContext('2d');
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const x = canvas.getContext('2d');
   x.fillStyle = x.strokeStyle = '#fff';
   const drop = (a, b, r) => {
     x.beginPath();
@@ -7196,55 +7255,55 @@ function splat() {
       x.stroke();
     }
   }
-  return new THREE.CanvasTexture(c);
+  return new THREE.CanvasTexture(canvas);
 }
 
 const FRESH = tone(PALETTE.red, '#b00018', 0.6);
 const loose = () => Math.random() - 0.5;
 // n drops from a point, thrown along (dx, dy, dz) and spread.
 function spray(x, y, z, [dx, dy, dz], n, { color = null, size = 0.055, spread = 3, life = 0.9, heavy = 13, wet = true } = {}) {
-  const d = fx.drops;
+  const drops = fx.drops;
   const hues = gory() ? [BLOOD, GORE, FRESH] : [DIP.yellow, LINEN, PALETTE.cyan];
   if (calm()) n = Math.ceil(n / 2);
   for (let k = 0; k < n; k++) {
-    const i = (d.next = (d.next + 1) % DROPS);
+    const i = (drops.next = (drops.next + 1) % DROPS);
     const j = i * 3;
     const far = Math.random();
-    d.at[j] = x;
-    d.at[j + 1] = y;
-    d.at[j + 2] = z;
-    d.v[j] = dx * (0.3 + far) + loose() * spread;
-    d.v[j + 1] = dy * (0.3 + far) + loose() * spread + 1;
-    d.v[j + 2] = dz * (0.3 + far) + loose() * spread;
-    d.life[i] = life * (0.6 + Math.random() * 0.8);
-    d.size[i] = size * (heavy <= 1 ? 1 : 0.65) * (0.4 + Math.random() ** 2 * 1.3);
-    d.heavy[i] = heavy;
-    d.soft[i] = heavy <= 1 ? 1 : 0;
-    d.wet[i] = wet && color === null ? 1 : 0;
-    _c.set(color ?? hues[k % 3]);
-    _c.toArray(d.color, j);
+    drops.at[j] = x;
+    drops.at[j + 1] = y;
+    drops.at[j + 2] = z;
+    drops.v[j] = dx * (0.3 + far) + loose() * spread;
+    drops.v[j + 1] = dy * (0.3 + far) + loose() * spread + 1;
+    drops.v[j + 2] = dz * (0.3 + far) + loose() * spread;
+    drops.life[i] = life * (0.6 + Math.random() * 0.8);
+    drops.size[i] = size * (heavy <= 1 ? 1 : 0.65) * (0.4 + Math.random() ** 2 * 1.3);
+    drops.heavy[i] = heavy;
+    drops.soft[i] = heavy <= 1 ? 1 : 0;
+    drops.wet[i] = wet && color === null ? 1 : 0;
+    color_.set(color ?? hues[k % 3]);
+    color_.toArray(drops.color, j);
   }
 }
 
 function stain(x, y, z, n, size, { slow = 0, color = null } = {}) {
-  const s = fx.stains;
-  const i = (s.next = (s.next + 1) % STAINS);
-  _o.position.set(x + n.x * 0.015, y + n.y * 0.015, z + n.z * 0.015);
-  _v.copy(_o.position).add(n);
-  _o.up.set(0, Math.abs(n.y) > 0.9 ? 0 : 1, Math.abs(n.y) > 0.9 ? 1 : 0);
-  _o.lookAt(_v);
-  _o.rotateZ(Math.random() * 6.28);
-  _o.scale.set(size, size * (0.8 + Math.random() * 0.4), 1);
-  _o.updateMatrix();
-  s.mesh.setMatrixAt(i, _o.matrix);
-  s.mesh.instanceMatrix.needsUpdate = true;
+  const stains = fx.stains;
+  const i = (stains.next = (stains.next + 1) % STAINS);
+  holder_.position.set(x + n.x * 0.015, y + n.y * 0.015, z + n.z * 0.015);
+  vector_.copy(holder_.position).add(n);
+  holder_.up.set(0, Math.abs(n.y) > 0.9 ? 0 : 1, Math.abs(n.y) > 0.9 ? 1 : 0);
+  holder_.lookAt(vector_);
+  holder_.rotateZ(Math.random() * 6.28);
+  holder_.scale.set(size, size * (0.8 + Math.random() * 0.4), 1);
+  holder_.updateMatrix();
+  stains.mesh.setMatrixAt(i, holder_.matrix);
+  stains.mesh.instanceMatrix.needsUpdate = true;
   const own = lightAt(mill.level, playing_().doors, x + n.x * 0.1, y + n.y * 0.1, z + n.z * 0.1, null).color;
-  _c.set(color ?? (gory() ? BLOOD : LINEN));
-  for (const k of ['r', 'g', 'b']) _c[k] *= clamp(own[k], 0.12, 1.1);
-  s.mesh.setColorAt(i, _c);
-  s.mesh.instanceColor.needsUpdate = true;
-  s.grow = s.grow.filter(g => g.i !== i);
-  if (slow) s.grow.push({ i, m: _o.matrix.clone(), t: 0, slow });
+  color_.set(color ?? (gory() ? BLOOD : LINEN));
+  for (const k of ['r', 'g', 'b']) color_[k] *= clamp(own[k], 0.12, 1.1);
+  stains.mesh.setColorAt(i, color_);
+  stains.mesh.instanceColor.needsUpdate = true;
+  stains.grow = stains.grow.filter(g => g.i !== i);
+  if (slow) stains.grow.push({ i, m: holder_.matrix.clone(), t: 0, slow });
 }
 
 // Blood on what stands behind someone who was hit.
@@ -7275,13 +7334,13 @@ function trail(from, to, wide = 0.012, lasts = 0.07) {
 function pin(x, y, z, dir) {
   const t = fx.tacks;
   const i = (t.next = (t.next + 1) % 120);
-  _o.position.set(x, y, z);
-  _v.set(x - dir[0], y - dir[1], z - dir[2]);
-  _o.up.set(0, 1, 0);
-  _o.lookAt(_v);
-  _o.scale.setScalar(1);
-  _o.updateMatrix();
-  t.mesh.setMatrixAt(i, _o.matrix);
+  holder_.position.set(x, y, z);
+  vector_.set(x - dir[0], y - dir[1], z - dir[2]);
+  holder_.up.set(0, 1, 0);
+  holder_.lookAt(vector_);
+  holder_.scale.setScalar(1);
+  holder_.updateMatrix();
+  t.mesh.setMatrixAt(i, holder_.matrix);
   t.mesh.instanceMatrix.needsUpdate = true;
 }
 
@@ -7331,36 +7390,36 @@ function clearFx() {
 const _spinQ = new THREE.Quaternion();
 const SHOTLIGHT = new THREE.Color(PALETTE.red).multiplyScalar(DARK ? 2.4 : 0.5);
 function moveFx(dt, r) {
-  const d = fx.drops;
+  const drops = fx.drops;
   const { level } = mill;
   for (let i = 0; i < DROPS; i++) {
-    if (d.life[i] <= 0) {
-      d.size[i] = 0;
+    if (drops.life[i] <= 0) {
+      drops.size[i] = 0;
       continue;
     }
     const j = i * 3;
-    d.life[i] -= dt;
-    d.v[j + 1] -= d.heavy[i] * dt;
-    const x = (d.at[j] += d.v[j] * dt);
-    const y = (d.at[j + 1] += d.v[j + 1] * dt);
-    const z = (d.at[j + 2] += d.v[j + 2] * dt);
+    drops.life[i] -= dt;
+    drops.v[j + 1] -= drops.heavy[i] * dt;
+    const x = (drops.at[j] += drops.v[j] * dt);
+    const y = (drops.at[j + 1] += drops.v[j + 1] * dt);
+    const z = (drops.at[j + 2] += drops.v[j + 2] * dt);
     const c = cellOf(level, x, z);
     if (!(c >= 0 && c < level.n) || level.solid[c]) {
-      d.life[i] = 0;
+      drops.life[i] = 0;
       continue;
     }
     if (y < level.floor[c] + 0.02) {
-      if (d.wet[i] && gory() && Math.random() < 0.3) stain(x, level.floor[c], z, V3(0, 1, 0), 0.16 + Math.random() * 0.3);
-      d.life[i] = 0;
-    } else if (d.life[i] < 0.2) d.size[i] *= 0.9;
+      if (drops.wet[i] && gory() && Math.random() < 0.3) stain(x, level.floor[c], z, V3(0, 1, 0), 0.16 + Math.random() * 0.3);
+      drops.life[i] = 0;
+    } else if (drops.life[i] < 0.2) drops.size[i] *= 0.9;
   }
-  const { mesh } = d;
+  const { mesh } = drops;
   for (const name of ['position', 'color', 'size', 'soft', 'v']) mesh.geometry.attributes[name].needsUpdate = true;
   mesh.material.uniforms.uTall.value = innerHeight * renderer.getPixelRatio() * 0.9;
   for (const g of fx.stains.grow) {
     g.t = Math.min(1, g.t + dt / g.slow);
     const k = 0.15 + 0.85 * Math.sqrt(g.t);
-    fx.stains.mesh.setMatrixAt(g.i, _j.copy(g.m).scale(_v.set(k, k, 1)));
+    fx.stains.mesh.setMatrixAt(g.i, joint_.copy(g.m).scale(vector_.set(k, k, 1)));
     fx.stains.mesh.instanceMatrix.needsUpdate = true;
   }
   fx.stains.grow = fx.stains.grow.filter(g => g.t < 1);
@@ -7373,31 +7432,31 @@ function moveFx(dt, r) {
   for (const l of fx.lamps) l.left -= dt;
   fx.lamps = fx.lamps.filter(l => l.left > 0);
   for (const list of fx.wrecks.values())
-    for (const p of list) {
-      if (p.still) continue;
-      p.v.y -= 18 * dt;
-      const x = p.at.x + p.v.x * dt;
-      const z = p.at.z + p.v.z * dt;
+    for (const piece of list) {
+      if (piece.still) continue;
+      piece.v.y -= 18 * dt;
+      const x = piece.at.x + piece.v.x * dt;
+      const z = piece.at.z + piece.v.z * dt;
       const c = cellOf(level, x, z);
-      const y = p.at.y + p.v.y * dt;
-      if (level.solid[c] || level.floor[c] > p.at.y + 0.3) {
-        p.v.x *= -0.35;
-        p.v.z *= -0.35;
+      const y = piece.at.y + piece.v.y * dt;
+      if (level.solid[c] || level.floor[c] > piece.at.y + 0.3) {
+        piece.v.x *= -0.35;
+        piece.v.z *= -0.35;
       } else {
-        p.at.x = x;
-        p.at.z = z;
+        piece.at.x = x;
+        piece.at.z = z;
       }
-      const low = level.floor[cellOf(level, p.at.x, p.at.z)] + 0.1;
-      p.at.y = Math.max(low, y);
+      const low = level.floor[cellOf(level, piece.at.x, piece.at.z)] + 0.1;
+      piece.at.y = Math.max(low, y);
       if (y <= low) {
-        if (p.v.y < -3 && gory()) stain(p.at.x, low - 0.1, p.at.z, V3(0, 1, 0), 0.4 + Math.random() * 0.5);
-        p.v.y *= -0.28;
-        p.v.x *= 0.62;
-        p.v.z *= 0.62;
-        p.spin.multiplyScalar(0.55);
-        if (p.v.length() < 0.6) p.still = true;
-      } else if (gory() && Math.random() < dt * 14) spray(p.at.x, p.at.y, p.at.z, [0, 0, 0], 1, { size: 0.045, spread: 0.6 });
-      p.turn.premultiply(_spinQ.setFromAxisAngle(_v.copy(p.spin).normalize(), p.spin.length() * dt));
+        if (piece.v.y < -3 && gory()) stain(piece.at.x, low - 0.1, piece.at.z, V3(0, 1, 0), 0.4 + Math.random() * 0.5);
+        piece.v.y *= -0.28;
+        piece.v.x *= 0.62;
+        piece.v.z *= 0.62;
+        piece.spin.multiplyScalar(0.55);
+        if (piece.v.length() < 0.6) piece.still = true;
+      } else if (gory() && Math.random() < dt * 14) spray(piece.at.x, piece.at.y, piece.at.z, [0, 0, 0], 1, { size: 0.045, spread: 0.6 });
+      piece.turn.premultiply(_spinQ.setFromAxisAngle(vector_.copy(piece.spin).normalize(), piece.spin.length() * dt));
     }
   // Moving lights: guns, and shots in the air.
   const near = [
@@ -7413,23 +7472,23 @@ function moveFx(dt, r) {
     lights.at[i].set(l.x, l.y, l.z, l.far);
     lights.glow[i].set(l.color.r * l.k, l.color.g * l.k, l.color.b * l.k);
   }
-  const n = Math.min(40, r.shots.length);
-  fx.darts.count = n;
-  for (let i = 0; i < n; i++) {
+  const count = Math.min(40, r.shots.length);
+  fx.darts.count = count;
+  for (let i = 0; i < count; i++) {
     const s = r.shots[i];
-    _o.up.set(0, 1, 0);
-    _o.position.set(s.x, s.y, s.z);
-    _v.set(s.x + s.vx, s.y + s.vy, s.z + s.vz);
-    _o.lookAt(_v);
-    _o.scale.setScalar(1.25);
-    _o.rotateZ(s.age * 9);
-    _o.updateMatrix();
-    fx.darts.setMatrixAt(i, _o.matrix);
+    holder_.up.set(0, 1, 0);
+    holder_.position.set(s.x, s.y, s.z);
+    vector_.set(s.x + s.vx, s.y + s.vy, s.z + s.vz);
+    holder_.lookAt(vector_);
+    holder_.scale.setScalar(1.25);
+    holder_.rotateZ(s.age * 9);
+    holder_.updateMatrix();
+    fx.darts.setMatrixAt(i, holder_.matrix);
   }
   fx.darts.instanceMatrix.needsUpdate = true;
   fx.dartGlow.forEach((s, i) => {
-    s.visible = i < n;
-    if (i < n) s.position.set(r.shots[i].x, r.shots[i].y, r.shots[i].z);
+    s.visible = i < count;
+    if (i < count) s.position.set(r.shots[i].x, r.shots[i].y, r.shots[i].z);
   });
   const eye = camera.position;
   const p = fx.lint.geometry.attributes.position;
@@ -7700,10 +7759,10 @@ function hear(name, at = null) {
   for (const [kind, from, to, long, volume, wait = 0] of list) voice(pan, kind, from * pitch, to * pitch, long, volume, now + wait);
 }
 
-function voice(out, kind, from, to, long, volume, t) {
+function voice(out, kind, from, to, long, volume, start) {
   const gain = _audio.createGain();
-  gain.gain.setValueAtTime(volume, t);
-  gain.gain.exponentialRampToValueAtTime(0.0008, t + long);
+  gain.gain.setValueAtTime(volume, start);
+  gain.gain.exponentialRampToValueAtTime(0.0008, start + long);
   gain.connect(out);
   if (kind === 'hiss') {
     if (!_hiss) noise(0.01, 0.0001);
@@ -7713,20 +7772,20 @@ function voice(out, kind, from, to, long, volume, t) {
     s.loop = true;
     f.type = 'bandpass';
     f.Q.value = 0.7;
-    f.frequency.setValueAtTime(from, t);
-    f.frequency.exponentialRampToValueAtTime(to, t + long);
+    f.frequency.setValueAtTime(from, start);
+    f.frequency.exponentialRampToValueAtTime(to, start + long);
     s.connect(f).connect(gain);
-    s.start(t, Math.random());
-    s.stop(t + long);
+    s.start(start, Math.random());
+    s.stop(start + long);
     return;
   }
   const o = _audio.createOscillator();
   o.type = kind;
-  o.frequency.setValueAtTime(from, t);
-  o.frequency.exponentialRampToValueAtTime(to, t + long);
+  o.frequency.setValueAtTime(from, start);
+  o.frequency.exponentialRampToValueAtTime(to, start + long);
   o.connect(gain);
-  o.start(t);
-  o.stop(t + long);
+  o.start(start);
+  o.stop(start + long);
 }
 
 // The rhythm is the loom's: seven beats, shuttle and beater. Bass and drums come in as danger grows, at a bar's start.
@@ -7786,44 +7845,44 @@ function loomMusic(danger, on) {
   const now = _audio.currentTime;
   if (LOOM.next < now) LOOM.next = now + 0.05;
   while (LOOM.next < now + 0.18) {
-    const t = LOOM.next;
-    const b = LOOM.beat % 14;
+    const start = LOOM.next;
+    const beat = LOOM.beat % 14;
     const count = Math.floor(LOOM.beat / 14);
     const bar = count % 8;
-    const P = PARTS[FORM[Math.floor(count / 8) % 4]];
-    if (b === 0) LOOM.layer = Math.max(danger, LOOM.layer - 1);
-    const root = 41.2 * P.roots[bar];
+    const part = PARTS[FORM[Math.floor(count / 8) % 4]];
+    if (beat === 0) LOOM.layer = Math.max(danger, LOOM.layer - 1);
+    const root = 41.2 * part.roots[bar];
     const note = ch => root * 2 ** (parseInt(ch, 13) / 12);
-    const v = (kind, f0, f1, len, vol) => voice(LOOM.bus, kind, f0, f1, len, vol, t);
-    if (b === 0 && bar % 2 === 0)
+    const play = (kind, f0, f1, len, vol) => voice(LOOM.bus, kind, f0, f1, len, vol, start);
+    if (beat === 0 && bar % 2 === 0)
       for (const [kind, k, vol] of [
         ['triangle', 2, 0.1],
         ['triangle', 3.01, 0.07],
         ['sine', 4.76, 0.045],
       ])
-        hum(kind, 41.2 * P.roots[bar] * k, LOOMBEAT * 48, vol, t);
-    if (P.shuttle[b] === 'x') v('hiss', 2600, 1300, 0.045, 0.13);
-    if (P.beater[b] === 'x') {
-      v('hiss', 520, 240, 0.09, 0.26);
-      v('triangle', 150, 95, 0.07, 0.13);
+        hum(kind, 41.2 * part.roots[bar] * k, LOOMBEAT * 48, vol, start);
+    if (part.shuttle[beat] === 'x') play('hiss', 2600, 1300, 0.045, 0.13);
+    if (part.beater[beat] === 'x') {
+      play('hiss', 520, 240, 0.09, 0.26);
+      play('triangle', 150, 95, 0.07, 0.13);
     }
-    if (LOOM.layer > 0 && P.bass[b] !== '.') {
-      const f = note(P.bass[b]);
-      voice(LOOM.grit, 'sawtooth', f, f, 0.2, 0.6, t);
-      v('sine', f, f, 0.22, 0.32);
+    if (LOOM.layer > 0 && part.bass[beat] !== '.') {
+      const f = note(part.bass[beat]);
+      voice(LOOM.grit, 'sawtooth', f, f, 0.2, 0.6, start);
+      play('sine', f, f, 0.22, 0.32);
     }
     if (LOOM.layer > 1) {
-      if (P.kick[b] === 'x') v('sine', 130, 40, 0.16, 0.6);
-      if (P.snare[b] === 'x') {
-        v('hiss', 1900, 700, 0.12, 0.42);
-        v('triangle', 210, 140, 0.08, 0.2);
+      if (part.kick[beat] === 'x') play('sine', 130, 40, 0.16, 0.6);
+      if (part.snare[beat] === 'x') {
+        play('hiss', 1900, 700, 0.12, 0.42);
+        play('triangle', 210, 140, 0.08, 0.2);
       }
     }
-    if (LOOM.layer > 1 && bar === 7 && ROLL[b] === 'x') v('hiss', 2300, 900, 0.07, 0.16 + b * 0.015);
-    if (LOOM.layer > 2 && P.comb[b] === 'x') v('hiss', 7200, 5200, 0.03, 0.12);
-    if (LOOM.layer > 2 && bar % 4 > 1 && P.lead[b] !== '.') {
-      const f = note(P.lead[b]) * 4;
-      voice(LOOM.grit, 'square', f, f, 0.24, 0.4, t);
+    if (LOOM.layer > 1 && bar === 7 && ROLL[beat] === 'x') play('hiss', 2300, 900, 0.07, 0.16 + beat * 0.015);
+    if (LOOM.layer > 2 && part.comb[beat] === 'x') play('hiss', 7200, 5200, 0.03, 0.12);
+    if (LOOM.layer > 2 && bar % 4 > 1 && part.lead[beat] !== '.') {
+      const f = note(part.lead[beat]) * 4;
+      voice(LOOM.grit, 'square', f, f, 0.24, 0.4, start);
     }
     LOOM.next += LOOMBEAT;
     LOOM.beat++;
@@ -8401,16 +8460,16 @@ function mark(sort, at, seconds, word) {
 
 const _muzzle = V3();
 const _aimAt = V3();
-function react(e) {
-  const mood = moods[e.id];
-  const f = round.foes[e.id];
+function react(event) {
+  const mood = moods[event.id];
+  const foe = round.foes[event.id];
   const { me } = round;
-  if (e.type === 'shot') {
+  if (event.type === 'shot') {
     hands.kick = 1;
-    hands.swing = e.arm === 'hook' ? 1 : 0;
-    hear(`shot ${e.arm}`);
-    if (e.arm === 'hook') {
-      for (const end of e.ends)
+    hands.swing = event.arm === 'hook' ? 1 : 0;
+    hear(`shot ${event.arm}`);
+    if (event.arm === 'hook') {
+      for (const end of event.ends)
         if (end.what === 'foe') hear('strike');
         else {
           hear('clang');
@@ -8418,7 +8477,7 @@ function react(e) {
         }
       return;
     }
-    if (e.arm === 'steam-lance') {
+    if (event.arm === 'steam-lance') {
       camera.localToWorld(_muzzle.set(0.12, -0.12, -0.8));
       const c = Math.cos(me.yaw);
       const s = Math.sin(me.yaw);
@@ -8433,10 +8492,10 @@ function react(e) {
       });
       return;
     }
-    if (e.arm === 'shuttle') {
+    if (event.arm === 'shuttle') {
       camera.localToWorld(_muzzle.set(0.13, -0.12, -0.6));
-      const end = e.ends.at(-1);
-      const hit = e.ends.length > 1;
+      const end = event.ends.at(-1);
+      const hit = event.ends.length > 1;
       trail(_muzzle, _aimAt.set(end.x, end.y, end.z), 0.045, hit ? 0.3 : 0.14);
       if (!hit && end.n) {
         hear('clang', end);
@@ -8451,7 +8510,7 @@ function react(e) {
       }
       return;
     }
-    const rag = e.arm === 'rag-gun';
+    const rag = event.arm === 'rag-gun';
     camera.localToWorld(_muzzle.set(rag ? 0.13 : 0.15, -0.13, rag ? -0.75 : -0.72));
     hands.flash.visible = true;
     hands.flash.userData.left = rag ? 0.075 : 0.045;
@@ -8465,7 +8524,7 @@ function react(e) {
       rag ? 13 : 8,
       rag ? 0.12 : 0.07,
     );
-    for (const end of e.ends) {
+    for (const end of event.ends) {
       trail(_muzzle, _aimAt.set(end.x, end.y, end.z), rag ? 0.02 : 0.011, rag ? 0.09 : 0.06);
       if (!end.n || !end.what) continue;
       const d = [end.x - me.x, end.y - me.y - EYE, end.z - me.z];
@@ -8500,137 +8559,138 @@ function react(e) {
         heavy: 1,
         spread: 2.4,
       });
-  } else if (e.type === 'hit' || e.type === 'kill') {
-    const high = f.y + KINDS[f.kind].tall * 0.66;
-    const push = e.push;
-    const power = e.type === 'kill' ? 40 : e.damage;
+  } else if (event.type === 'hit' || event.type === 'kill') {
+    const high = foe.y + KINDS[foe.kind].tall * 0.66;
+    const push = event.push;
+    const power = event.type === 'kill' ? 40 : event.damage;
     mood.flash = 1;
-    hear('hit', f);
-    if (e.type === 'hit' || e.mine) {
-      hud.hit = e.type === 'kill' ? 1.6 : 1;
+    hear('hit', foe);
+    if (event.type === 'hit' || event.mine) {
+      hud.hit = event.type === 'kill' ? 1.6 : 1;
       hear('tick');
     }
-    spray(f.x, high, f.z, [push[0] * 0.9, 1.6, push[1] * 0.9], Math.round(power * (gory() ? 0.8 : 0.5)), {
+    spray(foe.x, high, foe.z, [push[0] * 0.9, 1.6, push[1] * 0.9], Math.round(power * (gory() ? 0.8 : 0.5)), {
       spread: 3.2,
       size: power > 30 ? 0.07 : 0.05,
     });
-    splash(f.x, high, f.z, push[0] || Math.cos(me.yaw), push[1] || Math.sin(me.yaw), 0.35 + power * 0.022);
-    if (power > 30) splash(f.x, high, f.z, push[0] || Math.cos(me.yaw), push[1] || Math.sin(me.yaw), 1.2);
-    if (e.type === 'hit') {
-      mood.jolt = Math.max(mood.jolt, e.flinch ? 1 : 0.35);
+    splash(foe.x, high, foe.z, push[0] || Math.cos(me.yaw), push[1] || Math.sin(me.yaw), 0.35 + power * 0.022);
+    if (power > 30) splash(foe.x, high, foe.z, push[0] || Math.cos(me.yaw), push[1] || Math.sin(me.yaw), 1.2);
+    if (event.type === 'hit') {
+      mood.jolt = Math.max(mood.jolt, event.flinch ? 1 : 0.35);
       return;
     }
-    hear(`kill ${f.kind}`, f);
-    mark('fall', e, 0.5, 'heardKill');
+    hear(`kill ${foe.kind}`, foe);
+    mark('fall', event, 0.5, 'heardKill');
     mood.act = 0;
-    if (e.torn) {
-      hear('torn', f);
-      spray(f.x, high, f.z, [push[0], 4, push[1]], 70, { size: 0.09, spread: 7, life: 1.2 });
-      tear(f, jointsOf(f.kind, f, mood, f.x, f.y, f.z, f.yaw), push);
-      if (gory()) for (let i = 0; i < 5; i++) stain(f.x + loose() * 2.2, f.y, f.z + loose() * 2.2, V3(0, 1, 0), 0.7 + Math.random() * 1.2);
+    if (event.torn) {
+      hear('torn', foe);
+      spray(foe.x, high, foe.z, [push[0], 4, push[1]], 70, { size: 0.09, spread: 7, life: 1.2 });
+      tear(foe, jointsOf(foe.kind, foe, mood, foe.x, foe.y, foe.z, foe.yaw), push);
+      if (gory())
+        for (let i = 0; i < 5; i++) stain(foe.x + loose() * 2.2, foe.y, foe.z + loose() * 2.2, V3(0, 1, 0), 0.7 + Math.random() * 1.2);
     }
     if (gory()) mood.pool = 0.55;
-  } else if (e.type === 'wake') {
-    hear(`wake ${e.kind}`, e);
-    mark('wake', e, 0.9, 'heardWake');
-  } else if (e.type === 'warn') {
-    hear(`warn ${e.kind}`, e);
-    mark('warn', e, e.lasts, 'heardWarn');
-  } else if (e.type === 'throw') {
+  } else if (event.type === 'wake') {
+    hear(`wake ${event.kind}`, event);
+    mark('wake', event, 0.9, 'heardWake');
+  } else if (event.type === 'warn') {
+    hear(`warn ${event.kind}`, event);
+    mark('warn', event, event.lasts, 'heardWarn');
+  } else if (event.type === 'throw') {
     mood.act = 1;
-    hear('throw', e);
-    mark('throw', e, 0.6, 'heardThrow');
-  } else if (e.type === 'leap') {
+    hear('throw', event);
+    mark('throw', event, 0.6, 'heardThrow');
+  } else if (event.type === 'leap') {
     mood.act = 1;
-    hear('leap', e);
-    mark('warn', e, e.kind === 'bolt' ? 1 : 0.3, e.kind === 'shearman' ? 'heardLeap' : 'heardWarn');
-    if (e.kind === 'bolt') hear('roll', e);
-  } else if (e.type === 'flare') {
-    hear('flare', e);
-    mark('fall', e, 0.5);
-    const high = e.y + 0.4;
-    flare(e.x, high, e.z, tone(DIP.orange, DIP.yellow, 0.4), DARK ? 7 : 1.6, 11, 0.22);
-    spray(e.x, high, e.z, [0, 2.4, 0], 26, { color: DIP.orange, size: 0.13, life: 0.5, heavy: -1, spread: 7, wet: false });
-    spray(e.x, high, e.z, [0, 1.5, 0], 12, { color: DIP.yellow, size: 0.07, life: 0.4, heavy: 0, spread: 9, wet: false });
-  } else if (e.type === 'drain') {
+    hear('leap', event);
+    mark('warn', event, event.kind === 'bolt' ? 1 : 0.3, event.kind === 'shearman' ? 'heardLeap' : 'heardWarn');
+    if (event.kind === 'bolt') hear('roll', event);
+  } else if (event.type === 'flare') {
+    hear('flare', event);
+    mark('fall', event, 0.5);
+    const high = event.y + 0.4;
+    flare(event.x, high, event.z, tone(DIP.orange, DIP.yellow, 0.4), DARK ? 7 : 1.6, 11, 0.22);
+    spray(event.x, high, event.z, [0, 2.4, 0], 26, { color: DIP.orange, size: 0.13, life: 0.5, heavy: -1, spread: 7, wet: false });
+    spray(event.x, high, event.z, [0, 1.5, 0], 12, { color: DIP.yellow, size: 0.07, life: 0.4, heavy: 0, spread: 9, wet: false });
+  } else if (event.type === 'drain') {
     hear('drain');
-    const p = mill.pools.find(o => o.letter === e.letter);
+    const p = mill.pools.find(o => o.letter === event.letter);
     const c = p?.cells[p.cells.length >> 1];
     if (p) tell(say('drained', { side: sideOf({ x: ((c % level.w) + 0.5) * 2, z: (Math.floor(c / level.w) + 0.5) * 2 }) }));
-  } else if (e.type === 'thread') {
+  } else if (event.type === 'thread') {
     mood.act = 1;
-    hear('thread', e);
-    mark('throw', e, 0.4, 'heardThread');
-    trail(V3(...e.from), V3(...e.to), 0.035, 0.18);
-    spray(...e.to, [0, 1, 0], 6, { color: PALETTE.red, size: 0.03, life: 0.3 });
-  } else if (e.type === 'stick') {
-    hear('stick', e);
+    hear('thread', event);
+    mark('throw', event, 0.4, 'heardThread');
+    trail(V3(...event.from), V3(...event.to), 0.035, 0.18);
+    spray(...event.to, [0, 1, 0], 6, { color: PALETTE.red, size: 0.03, life: 0.3 });
+  } else if (event.type === 'stick') {
+    hear('stick', event);
     spray(
-      e.x,
-      e.y,
-      e.z,
-      e.n.map(v => v * 2),
+      event.x,
+      event.y,
+      event.z,
+      event.n.map(v => v * 2),
       5,
       { color: DIP.orange, size: 0.03, life: 0.3, spread: 1.5 },
     );
-  } else if (e.type === 'hurt') {
+  } else if (event.type === 'hurt') {
     hear('hurt');
     hud.hurt = 1;
-    hud.from = { x: e.x, z: e.z };
+    hud.from = { x: event.x, z: event.z };
     hud.arrow = 1;
     if (gory())
       spray(me.x + Math.cos(me.yaw) * 0.5, me.y + EYE - 0.35, me.z + Math.sin(me.yaw) * 0.5, [0, 1, 0], 10, { size: 0.03, spread: 2 });
-  } else if (e.type === 'lost') hear('lost');
-  else if (e.type === 'door') {
-    hear('door', e);
-    mark('door', e, 1, e.secret ? null : 'heardDoor');
-  } else if (e.type === 'locked') {
-    hear('locked', e);
-    const text = e.kind === 'shut' ? say('stuck') : say('needs', { what: cardName(e.kind) });
+  } else if (event.type === 'lost') hear('lost');
+  else if (event.type === 'door') {
+    hear('door', event);
+    mark('door', event, 1, event.secret ? null : 'heardDoor');
+  } else if (event.type === 'locked') {
+    hear('locked', event);
+    const text = event.kind === 'shut' ? say('stuck') : say('needs', { what: cardName(event.kind) });
     herald(text, 2.6);
     urge(text);
-  } else if (e.type === 'take') {
-    hear(e.sort === 'item' ? 'item' : e.sort);
+  } else if (event.type === 'take') {
+    hear(event.sort === 'item' ? 'item' : event.sort);
     const o = mill.goods.find(g => round.goods[g.id].gone && g.holder.visible);
     for (const g of mill.goods) if (round.goods[g.id].gone) g.holder.visible = false;
     if (o)
-      spray(e.x, e.y + 0.5, e.z, [0, 2, 0], 8, {
-        color: e.sort === 'card' ? DIP[CARD_HUE[e.what]] : DIP.yellow,
+      spray(event.x, event.y + 0.5, event.z, [0, 2, 0], 8, {
+        color: event.sort === 'card' ? DIP[CARD_HUE[event.what]] : DIP.yellow,
         size: 0.04,
         heavy: 3,
         life: 0.5,
         spread: 1.4,
       });
     const text =
-      e.sort === 'card'
-        ? cardName(e.what)
-        : e.sort === 'weapon'
-          ? say('gotTool', { what: say(e.what), n: armOf(e.what) + 1 })
-          : say('gotAmount', { what: say(e.what), n: GIVES[e.what] });
-    herald(text, e.sort === 'item' ? 1.2 : 2.6);
+      event.sort === 'card'
+        ? cardName(event.what)
+        : event.sort === 'weapon'
+          ? say('gotTool', { what: say(event.what), n: armOf(event.what) + 1 })
+          : say('gotAmount', { what: say(event.what), n: GIVES[event.what] });
+    herald(text, event.sort === 'item' ? 1.2 : 2.6);
     tell(text);
     hud.gain = 1;
-    if (e.sort === 'card') {
+    if (event.sort === 'card') {
       drawCards();
       if (!FIXED_SEED) {
         kept = keep(round);
         saved.set('state', kept);
       }
     }
-  } else if (e.type === 'empty') {
+  } else if (event.type === 'empty') {
     hear('empty');
-    const text = say('noAmmo', { what: say(e.what) });
+    const text = say('noAmmo', { what: say(event.what) });
     herald(text);
     urge(text);
-  } else if (e.type === 'swap') {
+  } else if (event.type === 'swap') {
     hear('swap');
     hands.change = 1;
-  } else if (e.type === 'secret') {
+  } else if (event.type === 'secret') {
     hear('secret');
     herald(say('mend'), 2.6);
     tell(say('mend'));
-  } else if (e.type === 'say') says(local(e.text));
-  else if (e.type === 'won') hear('won');
+  } else if (event.type === 'say') says(local(event.text));
+  else if (event.type === 'won') hear('won');
 }
 
 // The room in words, for the key that reads it out.
@@ -8706,7 +8766,7 @@ function draw(dt, share = 0) {
 
 const resting = () => false;
 function drawMill(dt) {
-  const t = shared_.uTime.value;
+  const time = shared_.uTime.value;
   mill.doors.forEach((d, i) => {
     const open = round.doors[i];
     d.leaf.position.y = open * open * (3 - 2 * open) * (d.high - 0.06);
@@ -8714,7 +8774,7 @@ function drawMill(dt) {
   for (const p of mill.pools) {
     const out_ = round.drained.includes(p.letter);
     p.low = damp_(p.low ?? 0, out_ ? 1 : 0, 2.2, dt);
-    p.pool.position.y = -0.3 * p.low + (calm() ? 0 : Math.sin(t * 1.3) * 0.02);
+    p.pool.position.y = -0.3 * p.low + (calm() ? 0 : Math.sin(time * 1.3) * 0.02);
     p.pool.visible = p.low < 0.97;
     if (!out_ && dt && Math.random() < dt * Math.min(14, p.cells.length * 0.35)) {
       const c = p.cells[Math.floor(Math.random() * p.cells.length)];
@@ -8730,20 +8790,20 @@ function drawMill(dt) {
   }
   if (dt && !calm()) {
     for (const m of mill.moving) {
-      const b = (t / (LOOMBEAT * 7) + m.at) * Math.PI * 2;
+      const b = (time / (LOOMBEAT * 7) + m.at) * Math.PI * 2;
       m.frames[0].position.y = m.y + Math.sin(b) * 0.13;
       m.frames[1].position.y = m.y - Math.sin(b) * 0.13;
       m.beater.position.z = m.z + Math.max(0, Math.sin(b * 2)) * 0.32;
     }
     for (const s of mill.shafts)
-      if (s.spin) s.spin.rotation.x = t * 5;
-      else s.sway.rotation.set(Math.sin(t * 1.1 + s.at) * 0.16, Math.sin(t * 0.7 + s.at * 2) * 0.12, 0);
+      if (s.spin) s.spin.rotation.x = time * 5;
+      else s.sway.rotation.set(Math.sin(time * 1.1 + s.at) * 0.16, Math.sin(time * 0.7 + s.at * 2) * 0.12, 0);
   }
   for (const g of mill.goods) {
     if (g.holder.visible !== !round.goods[g.id].gone) g.holder.visible = !round.goods[g.id].gone;
     if (g.turns && !calm()) {
       g.holder.rotation.y += dt * 1.4;
-      g.holder.position.y = round.goods[g.id].y + Math.sin(t * 2) * 0.06;
+      g.holder.position.y = round.goods[g.id].y + Math.sin(time * 2) * 0.06;
     }
   }
 }
@@ -8754,68 +8814,78 @@ function drawCrowd(dt, k) {
   for (const c of Object.values(crowd)) c.n = 0;
   let blobs = 0;
   let threads = 0;
-  round.foes.forEach((f, i) => {
-    const a = moods[i];
-    const b = before.foes[i];
-    const c = crowd[f.kind];
-    const n = c.n++;
-    const x = mix_(b.x, f.x, k);
-    const z = mix_(b.z, f.z, k);
-    const y = mix_(b.y, f.y, k);
-    const yaw = b.yaw + turnTo(b.yaw, f.yaw) * k;
-    const dead = f.mode === 'dead';
-    const speed = Math.hypot(f.x - b.x, f.z - b.z) / DT;
-    a.age += dt;
-    a.pace = damp_(a.pace, dead ? 0 : Math.min(1, speed / (KINDS[f.kind].speed * 0.7)), 10, dt);
-    a.stride += dt * Math.min(speed, 7) * (f.kind === 'shearman' ? 2.1 : 3.1);
-    a.act = Math.max(0, a.act - dt * 3.4);
-    a.jolt = damp_(a.jolt, 0, 8, dt);
-    a.flash = Math.max(0, a.flash - dt * 9);
-    a.warn = f.mode === 'warn' ? damp_(a.warn, 1, 22, dt) : damp_(a.warn, 0, 16, dt);
-    if (dead && a.down < 1) a.down = Math.min(1, a.down + dt * 2.1);
-    if (a.pool && (a.pool -= dt) <= 0) {
-      a.pool = 0;
+  round.foes.forEach((foe, i) => {
+    const mood = moods[i];
+    const was = before.foes[i];
+    const kind_ = crowd[foe.kind];
+    const n = kind_.n++;
+    const x = mix_(was.x, foe.x, k);
+    const z = mix_(was.z, foe.z, k);
+    const y = mix_(was.y, foe.y, k);
+    const yaw = was.yaw + turnTo(was.yaw, foe.yaw) * k;
+    const dead = foe.mode === 'dead';
+    const speed = Math.hypot(foe.x - was.x, foe.z - was.z) / DT;
+    mood.age += dt;
+    mood.pace = damp_(mood.pace, dead ? 0 : Math.min(1, speed / (KINDS[foe.kind].speed * 0.7)), 10, dt);
+    mood.stride += dt * Math.min(speed, 7) * (foe.kind === 'shearman' ? 2.1 : 3.1);
+    mood.act = Math.max(0, mood.act - dt * 3.4);
+    mood.jolt = damp_(mood.jolt, 0, 8, dt);
+    mood.flash = Math.max(0, mood.flash - dt * 9);
+    mood.warn = foe.mode === 'warn' ? damp_(mood.warn, 1, 22, dt) : damp_(mood.warn, 0, 16, dt);
+    if (dead && mood.down < 1) mood.down = Math.min(1, mood.down + dt * 2.1);
+    if (mood.pool && (mood.pool -= dt) <= 0) {
+      mood.pool = 0;
       stain(
-        f.x - Math.cos(f.yaw) * 0.7,
-        level.floor[cellOf(level, f.x, f.z)],
-        f.z - Math.sin(f.yaw) * 0.7,
+        foe.x - Math.cos(foe.yaw) * 0.7,
+        level.floor[cellOf(level, foe.x, foe.z)],
+        foe.z - Math.sin(foe.yaw) * 0.7,
         V3(0, 1, 0),
         2.1 + Math.random() * 0.6,
         { slow: 2.5 },
       );
     }
-    if (!a.lit || (--a.look < 0 && !dead)) {
-      lightAt(level, round.doors, f.x, f.y + 1.2, f.z, null, _bright);
-      a.lit = { color: _bright.color.clone(), way: _bright.way.clone() };
-      a.look = 9;
-      a.shown ??= a.lit.color.clone();
+    if (!mood.lit || (--mood.look < 0 && !dead)) {
+      lightAt(level, round.doors, foe.x, foe.y + 1.2, foe.z, null, _bright);
+      mood.lit = { color: _bright.color.clone(), way: _bright.way.clone() };
+      mood.look = 9;
+      mood.shown ??= mood.lit.color.clone();
     }
-    a.shown.lerp(a.lit.color, 0.15);
-    const joints = fx.wrecks.get(f.id)?.map((p, j) => _m[j].compose(p.at, p.turn, _one)) ?? jointsOf(f.kind, f, a, x, y, z, yaw);
-    for (let j = 0; j < 11; j++) c.meshes[j].setMatrixAt(n, joints[j]);
-    const worn = 0.72 + dice(f.id, 9) * 0.4;
-    const warm = (dice(f.id, 10) - 0.5) * 0.16;
-    c.lit.setXYZ(n, Math.max(a.shown.r, 0.16) * (worn + warm), Math.max(a.shown.g, 0.16) * worn, Math.max(a.shown.b, 0.16) * (worn - warm));
-    c.way.setXYZ(n, a.lit.way.x, a.lit.way.y, a.lit.way.z);
-    c.state.setXYZ(
+    mood.shown.lerp(mood.lit.color, 0.15);
+    const joints =
+      fx.wrecks.get(foe.id)?.map((p, j) => placed_[j].compose(p.at, p.turn, _one)) ?? jointsOf(foe.kind, foe, mood, x, y, z, yaw);
+    for (let j = 0; j < 11; j++) kind_.meshes[j].setMatrixAt(n, joints[j]);
+    const worn = 0.72 + dice(foe.id, 9) * 0.4;
+    const warm = (dice(foe.id, 10) - 0.5) * 0.16;
+    kind_.lit.setXYZ(
       n,
-      a.flash * (calm() ? 0.5 : 1),
-      f.mode === 'warn' ? 0.35 + 0.65 * (1 - f.left / f.whole) : dead ? -0.12 : 0.1,
-      f.kind === 'remnant' ? f.id % 3 : 0,
+      Math.max(mood.shown.r, 0.16) * (worn + warm),
+      Math.max(mood.shown.g, 0.16) * worn,
+      Math.max(mood.shown.b, 0.16) * (worn - warm),
     );
-    if (blobs < 80 && !fx.wrecks.has(f.id)) {
-      const size = ({ shearman: 2, lint: 0.8, bolt: 2.3, foreman: 2.6 }[f.kind] ?? 1.5) * (1 + a.down * 0.5);
-      _o.position.set(x - Math.cos(yaw) * a.down * 0.8, level.floor[cellOf(level, x, z)] + 0.02, z - Math.sin(yaw) * a.down * 0.8);
-      _o.rotation.set(0, -yaw, 0);
-      _o.scale.set(size * (1 + a.down * 0.6), 1, size);
-      _o.updateMatrix();
-      fx.blobs.setMatrixAt(blobs++, _o.matrix);
+    kind_.way.setXYZ(n, mood.lit.way.x, mood.lit.way.y, mood.lit.way.z);
+    kind_.state.setXYZ(
+      n,
+      mood.flash * (calm() ? 0.5 : 1),
+      foe.mode === 'warn' ? 0.35 + 0.65 * (1 - foe.left / foe.whole) : dead ? -0.12 : 0.1,
+      foe.kind === 'remnant' ? foe.id % 3 : 0,
+    );
+    if (blobs < 80 && !fx.wrecks.has(foe.id)) {
+      const size = ({ shearman: 2, lint: 0.8, bolt: 2.3, foreman: 2.6 }[foe.kind] ?? 1.5) * (1 + mood.down * 0.5);
+      holder_.position.set(
+        x - Math.cos(yaw) * mood.down * 0.8,
+        level.floor[cellOf(level, x, z)] + 0.02,
+        z - Math.sin(yaw) * mood.down * 0.8,
+      );
+      holder_.rotation.set(0, -yaw, 0);
+      holder_.scale.set(size * (1 + mood.down * 0.6), 1, size);
+      holder_.updateMatrix();
+      fx.blobs.setMatrixAt(blobs++, holder_.matrix);
     }
-    if (f.mode === 'warn' && f.aim && threads < 8) {
+    if (foe.mode === 'warn' && foe.aim && threads < 8) {
       const t = fx.threads[threads++];
-      const last = f.left < 0.25;
-      _way.set(x, y + KINDS[f.kind].tall * 0.9, z);
-      stretch(t, _way, _aimAt.set(...f.aim), last ? 0.022 : 0.008);
+      const last = foe.left < 0.25;
+      _way.set(x, y + KINDS[foe.kind].tall * 0.9, z);
+      stretch(t, _way, _aimAt.set(...foe.aim), last ? 0.022 : 0.008);
       t.material.opacity = last ? 1 : 0.65;
     }
   });
@@ -8834,52 +8904,52 @@ function drawCrowd(dt, k) {
 function drawHands(dt, moving) {
   const { me } = round;
   const id = ARMS[me.arm].id;
-  const h = hands;
+  const held = hands;
   const show_ = state === 'playing' || state === 'paused';
-  h.root.visible = show_;
+  held.root.visible = show_;
   if (!show_) return;
-  if (h.now !== id) {
-    if (h.now === null) {
-      h.now = id;
-      h.change = 0.6;
-    } else if (h.change < 0.55) h.now = id;
+  if (held.now !== id) {
+    if (held.now === null) {
+      held.now = id;
+      held.change = 0.6;
+    } else if (held.change < 0.55) held.now = id;
   }
-  for (const [name, m] of Object.entries(h.tools)) m.visible = name === h.now;
-  const rag = h.now === 'rag-gun';
-  const tack = ['tack-gun', 'bobbin-gun', 'shuttle', 'steam-lance'].includes(h.now);
-  h.change = Math.max(0, h.change - dt * 4.5);
-  h.kick = damp_(h.kick, 0, rag ? 6.5 : 17, moving);
-  h.swing = Math.max(0, h.swing - moving * 3.4);
+  for (const [name, m] of Object.entries(held.tools)) m.visible = name === held.now;
+  const rag = held.now === 'rag-gun';
+  const tack = ['tack-gun', 'bobbin-gun', 'shuttle', 'steam-lance'].includes(held.now);
+  held.change = Math.max(0, held.change - dt * 4.5);
+  held.kick = damp_(held.kick, 0, rag ? 6.5 : 17, moving);
+  held.swing = Math.max(0, held.swing - moving * 3.4);
   lightAt(level, round.doors, me.x, me.y + 1.3, me.z, null, _bright);
-  h.own.iLit.lerp(_bright.color.multiplyScalar(1.15), 0.12);
-  h.own.iLit.r = Math.max(h.own.iLit.r, 0.3);
-  h.own.iLit.g = Math.max(h.own.iLit.g, 0.3);
-  h.own.iLit.b = Math.max(h.own.iLit.b, 0.3);
-  h.own.iWay.set(-0.2, 0.55, 0.25).applyAxisAngle(V3(0, 1, 0), -view.yaw - Math.PI / 2);
+  held.own.iLit.lerp(_bright.color.multiplyScalar(1.15), 0.12);
+  held.own.iLit.r = Math.max(held.own.iLit.r, 0.3);
+  held.own.iLit.g = Math.max(held.own.iLit.g, 0.3);
+  held.own.iLit.b = Math.max(held.own.iLit.b, 0.3);
+  held.own.iWay.set(-0.2, 0.55, 0.25).applyAxisAngle(V3(0, 1, 0), -view.yaw - Math.PI / 2);
   // Little movement: a slow lag behind the turn, a slight dip with the step. None in calm mode.
   const still = calm();
   const speed = Math.hypot(me.vx, me.vz) / SPEED;
-  h.lag = damp_(h.lag ?? 0, still ? 0 : clamp(me.spin * 0.011, -0.05, 0.05), 12, dt);
-  h.step = (h.step ?? 0) + moving * speed * 11;
+  held.lag = damp_(held.lag ?? 0, still ? 0 : clamp(me.spin * 0.011, -0.05, 0.05), 12, dt);
+  held.step = (held.step ?? 0) + moving * speed * 11;
   const sway = still ? 0 : speed * 0.007;
-  const s = h.swing;
+  const s = held.swing;
   const arc = Math.sin(Math.min(1, (1 - s) * 1.7) * Math.PI) * (s > 0 ? 1 : 0);
-  const dip = h.change > 0.55 ? (1 - h.change) / 0.45 : h.change / 0.55;
+  const dip = held.change > 0.55 ? (1 - held.change) / 0.45 : held.change / 0.55;
   const load = rag && me.cool > 0.12 && me.cool < 0.58 ? Math.sin(((me.cool - 0.12) / 0.46) * Math.PI) : 0;
-  h.root.position.set(
-    (rag ? 0.11 : tack ? 0.13 : 0.17) + Math.sin(h.step) * sway - h.lag - arc * 0.2,
-    -0.155 - Math.abs(Math.cos(h.step)) * sway - dip * 0.24 - load * 0.055 + h.kick * (rag ? 0.02 : 0.008) + arc * 0.06,
-    -0.36 + h.kick * (rag ? 0.15 : tack ? 0.055 : 0) - arc * 0.2,
+  held.root.position.set(
+    (rag ? 0.11 : tack ? 0.13 : 0.17) + Math.sin(held.step) * sway - held.lag - arc * 0.2,
+    -0.155 - Math.abs(Math.cos(held.step)) * sway - dip * 0.24 - load * 0.055 + held.kick * (rag ? 0.02 : 0.008) + arc * 0.06,
+    -0.36 + held.kick * (rag ? 0.15 : tack ? 0.055 : 0) - arc * 0.2,
   );
-  h.root.rotation.set(
-    (still ? 0.4 : 1) * h.kick * (rag ? 0.42 : tack ? 0.12 : 0) - arc * 0.95 + load * 0.28 + dip * -0.5,
-    (rag ? 0.05 : 0.07) - h.lag * 1.5 + arc * 0.75,
+  held.root.rotation.set(
+    (still ? 0.4 : 1) * held.kick * (rag ? 0.42 : tack ? 0.12 : 0) - arc * 0.95 + load * 0.28 + dip * -0.5,
+    (rag ? 0.05 : 0.07) - held.lag * 1.5 + arc * 0.75,
     load * 0.3 + arc * 0.5,
   );
-  h.flash.userData.left = (h.flash.userData.left ?? 0) - dt;
-  h.flash.visible = h.flash.userData.left > 0 && !['hook', 'shuttle', 'steam-lance'].includes(h.now);
-  h.flash.position.set(0, rag ? 0.05 : 0.06, rag ? -0.43 : -0.36);
-  h.flash.scale.setScalar(rag ? 0.42 : 0.2);
+  held.flash.userData.left = (held.flash.userData.left ?? 0) - dt;
+  held.flash.visible = held.flash.userData.left > 0 && !['hook', 'shuttle', 'steam-lance'].includes(held.now);
+  held.flash.position.set(0, rag ? 0.05 : 0.06, rag ? -0.43 : -0.36);
+  held.flash.scale.setScalar(rag ? 0.42 : 0.2);
 }
 
 function drawCards() {
@@ -9031,13 +9101,13 @@ function drawHud(dt) {
 
 // The shape says what it was: a filled wedge for an attack about to come, an open eye for one that woke, strokes for
 // something flying, a gate for a door, a cross for one that fell.
-function drawMark(x, m, px, py, a, s, k) {
-  if (k <= 0) return;
-  const ink = { warn: PALETTE.red, wake: DIP.yellow, throw: DIP.orange, door: PALETTE.blue, fall: PALETTE.foreground }[m.sort];
+function drawMark(x, mark, px, py, angle, size, strength) {
+  if (strength <= 0) return;
+  const ink = { warn: PALETTE.red, wake: DIP.yellow, throw: DIP.orange, door: PALETTE.blue, fall: PALETTE.foreground }[mark.sort];
   x.save();
   x.translate(px, py);
-  x.rotate(a);
-  x.globalAlpha = k;
+  x.rotate(angle);
+  x.globalAlpha = strength;
   for (const [style, wide] of [
     [DARK ? '#000000' : '#ffffff', 7],
     [ink, 3],
@@ -9046,35 +9116,35 @@ function drawMark(x, m, px, py, a, s, k) {
     x.lineWidth = wide;
     x.lineJoin = 'round';
     x.beginPath();
-    if (m.sort === 'warn') {
-      x.moveTo(0, -s);
-      x.lineTo(s * 0.85, s * 0.6);
-      x.lineTo(-s * 0.85, s * 0.6);
+    if (mark.sort === 'warn') {
+      x.moveTo(0, -size);
+      x.lineTo(size * 0.85, size * 0.6);
+      x.lineTo(-size * 0.85, size * 0.6);
       x.closePath();
       x.fill();
       x.stroke();
-    } else if (m.sort === 'wake') {
-      x.ellipse(0, 0, s * 0.95, s * 0.5, 0, 0, 7);
+    } else if (mark.sort === 'wake') {
+      x.ellipse(0, 0, size * 0.95, size * 0.5, 0, 0, 7);
       x.stroke();
       x.beginPath();
-      x.arc(0, 0, s * 0.2, 0, 7);
+      x.arc(0, 0, size * 0.2, 0, 7);
       x.fill();
-    } else if (m.sort === 'throw') {
+    } else if (mark.sort === 'throw') {
       for (const i of [-0.5, 0, 0.5]) {
-        x.moveTo(i * s, -s * 0.6);
-        x.lineTo(i * s, s * (i ? 0.3 : 0.7));
+        x.moveTo(i * size, -size * 0.6);
+        x.lineTo(i * size, size * (i ? 0.3 : 0.7));
       }
       x.stroke();
-    } else if (m.sort === 'door') {
-      x.rect(-s * 0.55, -s * 0.7, s * 1.1, s * 1.4);
-      x.moveTo(0, -s * 0.7);
-      x.lineTo(0, s * 0.7);
+    } else if (mark.sort === 'door') {
+      x.rect(-size * 0.55, -size * 0.7, size * 1.1, size * 1.4);
+      x.moveTo(0, -size * 0.7);
+      x.lineTo(0, size * 0.7);
       x.stroke();
     } else {
-      x.moveTo(-s * 0.4, -s * 0.4);
-      x.lineTo(s * 0.4, s * 0.4);
-      x.moveTo(s * 0.4, -s * 0.4);
-      x.lineTo(-s * 0.4, s * 0.4);
+      x.moveTo(-size * 0.4, -size * 0.4);
+      x.lineTo(size * 0.4, size * 0.4);
+      x.moveTo(size * 0.4, -size * 0.4);
+      x.lineTo(-size * 0.4, size * 0.4);
       x.stroke();
     }
   }
@@ -9103,19 +9173,19 @@ function drawChart(x, w, h) {
   };
   const ink = readable(PALETTE.foreground, NIGHT, 7);
   x.lineWidth = 2;
-  for (let c = 0; c < level.n; c++) {
-    const cx = ox + (c % level.w) * size;
-    const cy = oy + Math.floor(c / level.w) * size;
-    if (level.solid[c]) {
+  for (let cell = 0; cell < level.n; cell++) {
+    const cx = ox + (cell % level.w) * size;
+    const cy = oy + Math.floor(cell / level.w) * size;
+    if (level.solid[cell]) {
       x.fillStyle = tone(PALETTE.foreground, NIGHT, 0.86);
       x.beginPath();
       x.arc(cx + size / 2, cy + size / 2, size * 0.1, 0, 7);
       x.fill();
       continue;
     }
-    if (!seen(c)) continue;
-    const a = level.areas[level.letter[c]];
-    const door = level.door[c];
+    if (!seen(cell)) continue;
+    const a = level.areas[level.letter[cell]];
+    const door = level.door[cell];
     x.fillStyle = tone(DIP[a.dye] ?? PALETTE.foreground, NIGHT, a.machine ? 0.45 : 0.72);
     x.fillRect(cx, cy, size + 0.5, size + 0.5);
     x.strokeStyle = ink;
@@ -9125,7 +9195,7 @@ function drawChart(x, w, h) {
       [level.w, 0, 1, 1, 1],
       [-level.w, 0, 0, 1, 0],
     ])
-      if (level.solid[c + d]) {
+      if (level.solid[cell + d]) {
         x.beginPath();
         x.moveTo(cx + x0 * size, cy + y0 * size);
         x.lineTo(cx + x1 * size, cy + y1 * size);
@@ -9139,7 +9209,7 @@ function drawChart(x, w, h) {
       else x.fillRect(cx, cy + size * 0.35, size, size * 0.3);
       if (card && !round.opening[door]) x.strokeRect(cx + 1, cy + 1, size - 2, size - 2);
     }
-    if (level.exit[c]) {
+    if (level.exit[cell]) {
       x.fillStyle = PALETTE.green;
       x.fillRect(cx + 3, cy + 3, size - 6, size - 6);
     }

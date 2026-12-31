@@ -251,10 +251,10 @@ function hear(name, at = null) {
   for (const [kind, from, to, long, volume, wait = 0] of list) voice(pan, kind, from * pitch, to * pitch, long, volume, now + wait);
 }
 
-function voice(out, kind, from, to, long, volume, t) {
+function voice(out, kind, from, to, long, volume, start) {
   const gain = _audio.createGain();
-  gain.gain.setValueAtTime(volume, t);
-  gain.gain.exponentialRampToValueAtTime(0.0008, t + long);
+  gain.gain.setValueAtTime(volume, start);
+  gain.gain.exponentialRampToValueAtTime(0.0008, start + long);
   gain.connect(out);
   if (kind === 'hiss') {
     if (!_hiss) noise(0.01, 0.0001);
@@ -264,20 +264,20 @@ function voice(out, kind, from, to, long, volume, t) {
     s.loop = true;
     f.type = 'bandpass';
     f.Q.value = 0.7;
-    f.frequency.setValueAtTime(from, t);
-    f.frequency.exponentialRampToValueAtTime(to, t + long);
+    f.frequency.setValueAtTime(from, start);
+    f.frequency.exponentialRampToValueAtTime(to, start + long);
     s.connect(f).connect(gain);
-    s.start(t, Math.random());
-    s.stop(t + long);
+    s.start(start, Math.random());
+    s.stop(start + long);
     return;
   }
   const o = _audio.createOscillator();
   o.type = kind;
-  o.frequency.setValueAtTime(from, t);
-  o.frequency.exponentialRampToValueAtTime(to, t + long);
+  o.frequency.setValueAtTime(from, start);
+  o.frequency.exponentialRampToValueAtTime(to, start + long);
   o.connect(gain);
-  o.start(t);
-  o.stop(t + long);
+  o.start(start);
+  o.stop(start + long);
 }
 
 // The rhythm is the loom's: seven beats, shuttle and beater. Bass and drums come in as danger grows, at a bar's start.
@@ -337,44 +337,44 @@ function loomMusic(danger, on) {
   const now = _audio.currentTime;
   if (LOOM.next < now) LOOM.next = now + 0.05;
   while (LOOM.next < now + 0.18) {
-    const t = LOOM.next;
-    const b = LOOM.beat % 14;
+    const start = LOOM.next;
+    const beat = LOOM.beat % 14;
     const count = Math.floor(LOOM.beat / 14);
     const bar = count % 8;
-    const P = PARTS[FORM[Math.floor(count / 8) % 4]];
-    if (b === 0) LOOM.layer = Math.max(danger, LOOM.layer - 1);
-    const root = 41.2 * P.roots[bar];
+    const part = PARTS[FORM[Math.floor(count / 8) % 4]];
+    if (beat === 0) LOOM.layer = Math.max(danger, LOOM.layer - 1);
+    const root = 41.2 * part.roots[bar];
     const note = ch => root * 2 ** (parseInt(ch, 13) / 12);
-    const v = (kind, f0, f1, len, vol) => voice(LOOM.bus, kind, f0, f1, len, vol, t);
-    if (b === 0 && bar % 2 === 0)
+    const play = (kind, f0, f1, len, vol) => voice(LOOM.bus, kind, f0, f1, len, vol, start);
+    if (beat === 0 && bar % 2 === 0)
       for (const [kind, k, vol] of [
         ['triangle', 2, 0.1],
         ['triangle', 3.01, 0.07],
         ['sine', 4.76, 0.045],
       ])
-        hum(kind, 41.2 * P.roots[bar] * k, LOOMBEAT * 48, vol, t);
-    if (P.shuttle[b] === 'x') v('hiss', 2600, 1300, 0.045, 0.13);
-    if (P.beater[b] === 'x') {
-      v('hiss', 520, 240, 0.09, 0.26);
-      v('triangle', 150, 95, 0.07, 0.13);
+        hum(kind, 41.2 * part.roots[bar] * k, LOOMBEAT * 48, vol, start);
+    if (part.shuttle[beat] === 'x') play('hiss', 2600, 1300, 0.045, 0.13);
+    if (part.beater[beat] === 'x') {
+      play('hiss', 520, 240, 0.09, 0.26);
+      play('triangle', 150, 95, 0.07, 0.13);
     }
-    if (LOOM.layer > 0 && P.bass[b] !== '.') {
-      const f = note(P.bass[b]);
-      voice(LOOM.grit, 'sawtooth', f, f, 0.2, 0.6, t);
-      v('sine', f, f, 0.22, 0.32);
+    if (LOOM.layer > 0 && part.bass[beat] !== '.') {
+      const f = note(part.bass[beat]);
+      voice(LOOM.grit, 'sawtooth', f, f, 0.2, 0.6, start);
+      play('sine', f, f, 0.22, 0.32);
     }
     if (LOOM.layer > 1) {
-      if (P.kick[b] === 'x') v('sine', 130, 40, 0.16, 0.6);
-      if (P.snare[b] === 'x') {
-        v('hiss', 1900, 700, 0.12, 0.42);
-        v('triangle', 210, 140, 0.08, 0.2);
+      if (part.kick[beat] === 'x') play('sine', 130, 40, 0.16, 0.6);
+      if (part.snare[beat] === 'x') {
+        play('hiss', 1900, 700, 0.12, 0.42);
+        play('triangle', 210, 140, 0.08, 0.2);
       }
     }
-    if (LOOM.layer > 1 && bar === 7 && ROLL[b] === 'x') v('hiss', 2300, 900, 0.07, 0.16 + b * 0.015);
-    if (LOOM.layer > 2 && P.comb[b] === 'x') v('hiss', 7200, 5200, 0.03, 0.12);
-    if (LOOM.layer > 2 && bar % 4 > 1 && P.lead[b] !== '.') {
-      const f = note(P.lead[b]) * 4;
-      voice(LOOM.grit, 'square', f, f, 0.24, 0.4, t);
+    if (LOOM.layer > 1 && bar === 7 && ROLL[beat] === 'x') play('hiss', 2300, 900, 0.07, 0.16 + beat * 0.015);
+    if (LOOM.layer > 2 && part.comb[beat] === 'x') play('hiss', 7200, 5200, 0.03, 0.12);
+    if (LOOM.layer > 2 && bar % 4 > 1 && part.lead[beat] !== '.') {
+      const f = note(part.lead[beat]) * 4;
+      voice(LOOM.grit, 'square', f, f, 0.24, 0.4, start);
     }
     LOOM.next += LOOMBEAT;
     LOOM.beat++;

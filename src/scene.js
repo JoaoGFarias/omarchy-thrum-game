@@ -114,50 +114,50 @@ function weave(level) {
   };
 
   // A flat piece from corner o along a and b (their lengths in metres), split small enough for the light to fall well.
-  function sheet(name, o, a, b, n, { dye = PLAIN, mark = 0, step = 0.5, uv = null } = {}) {
+  function sheet(name, corner, a, b, normal, { dye = PLAIN, mark = 0, step = 0.5, uv = null } = {}) {
     const la = a.length();
     const lb = b.length();
     if (la < 1e-3 || lb < 1e-3) return;
-    const na = Math.max(1, Math.round(la / step));
-    const nb = Math.max(1, Math.round(lb / step));
+    const stepsA = Math.max(1, Math.round(la / step));
+    const stepsB = Math.max(1, Math.round(lb / step));
     const to = bolt(name);
     const first = to.n;
-    const da = a.clone().divideScalar(la);
-    const db = b.clone().divideScalar(lb);
-    for (let j = 0; j <= nb; j++)
-      for (let i = 0; i <= na; i++) {
-        p.copy(o)
-          .addScaledVector(a, i / na)
-          .addScaledVector(b, j / nb);
+    const wayA = a.clone().divideScalar(la);
+    const wayB = b.clone().divideScalar(lb);
+    for (let j = 0; j <= stepsB; j++)
+      for (let i = 0; i <= stepsA; i++) {
+        p.copy(corner)
+          .addScaledVector(a, i / stepsA)
+          .addScaledVector(b, j / stepsB);
         // The light is taken a little off the surface and toward its middle, so that it never sits inside a wall.
         q.copy(p)
-          .addScaledVector(n, 0.07)
-          .addScaledVector(da, (0.5 - i / na) * 0.12)
-          .addScaledVector(db, (0.5 - j / nb) * 0.12);
+          .addScaledVector(normal, 0.07)
+          .addScaledVector(wayA, (0.5 - i / stepsA) * 0.12)
+          .addScaledVector(wayB, (0.5 - j / stepsB) * 0.12);
         let hidden = 0;
         for (const s of [-0.42, 0.42])
           for (const t of [-0.42, 0.42])
             if (
               solidAt(
-                p.x + n.x * 0.34 + da.x * s + db.x * t,
-                p.y + n.y * 0.34 + da.y * s + db.y * t,
-                p.z + n.z * 0.34 + da.z * s + db.z * t,
+                p.x + normal.x * 0.34 + wayA.x * s + wayB.x * t,
+                p.y + normal.y * 0.34 + wayA.y * s + wayB.y * t,
+                p.z + normal.z * 0.34 + wayA.z * s + wayB.z * t,
               )
             )
               hidden++;
-        lightAt(level, shutDoors, q.x, q.y, q.z, n, light);
+        lightAt(level, shutDoors, q.x, q.y, q.z, normal, light);
         const [u, v] = uv
           ? uv(p)
-          : Math.abs(n.y) > 0.5
+          : Math.abs(normal.y) > 0.5
             ? [p.x / 4, p.z / 4]
-            : [((Math.abs(n.x) > Math.abs(n.z) ? p.z : p.x) / 4) * (Math.abs(n.x * n.z) > 0.1 ? 1.414 : 1), p.y / 4];
-        to.point(p, n, u, v, dye, mark, light, 1 - hidden * 0.14);
+            : [((Math.abs(normal.x) > Math.abs(normal.z) ? p.z : p.x) / 4) * (Math.abs(normal.x * normal.z) > 0.1 ? 1.414 : 1), p.y / 4];
+        to.point(p, normal, u, v, dye, mark, light, 1 - hidden * 0.14);
       }
-    const flip = q.crossVectors(da, db).dot(n) < 0;
-    for (let j = 0; j < nb; j++)
-      for (let i = 0; i < na; i++) {
-        const k = first + j * (na + 1) + i;
-        const m = k + na + 1;
+    const flip = q.crossVectors(wayA, wayB).dot(normal) < 0;
+    for (let j = 0; j < stepsB; j++)
+      for (let i = 0; i < stepsA; i++) {
+        const k = first + j * (stepsA + 1) + i;
+        const m = k + stepsA + 1;
         if (flip) to.index.push(k, m, k + 1, k + 1, m, m + 1);
         else to.index.push(k, k + 1, m, k + 1, m + 1, m);
       }
@@ -229,24 +229,24 @@ function weave(level) {
         }
     return a;
   };
-  for (let c = 0; c < level.n; c++) {
-    if (level.solid[c]) continue;
-    const x = (c % w) * 2;
-    const z = Math.floor(c / w) * 2;
-    const a = area(c);
-    const look_ = wallOf(c);
-    const floor = level.floor[c];
-    const ceil = level.ceil[c];
+  for (let cell = 0; cell < level.n; cell++) {
+    if (level.solid[cell]) continue;
+    const x = (cell % w) * 2;
+    const z = Math.floor(cell / w) * 2;
+    const room = area(cell);
+    const look_ = wallOf(cell);
+    const floor = level.floor[cell];
+    const ceil = level.ceil[cell];
     const dye = DYED[look_.dye] ?? PLAIN;
     const wall = look_.wall ?? 'brick';
-    sheet(look_.ground ?? 'flags', V3(x, a.machine ? ground(c) : floor, z), V3(2, 0, 0), V3(0, 0, 2), V3(0, 1, 0));
-    if (!a.sky && !(a.machine && area(c + 1)?.sky)) {
-      const over = a.machine ? Math.max(ceil, 0) : ceil;
-      if (!level.areas[level.letter[c]].sky && !(a.machine && [1, -1, w, -w, 2, -2].some(d => area(c + d)?.sky)))
+    sheet(look_.ground ?? 'flags', V3(x, room.machine ? ground(cell) : floor, z), V3(2, 0, 0), V3(0, 0, 2), V3(0, 1, 0));
+    if (!room.sky && !(room.machine && area(cell + 1)?.sky)) {
+      const over = room.machine ? Math.max(ceil, 0) : ceil;
+      if (!level.areas[level.letter[cell]].sky && !(room.machine && [1, -1, w, -w, 2, -2].some(d => area(cell + d)?.sky)))
         sheet(wall === 'brick' || wall === 'plank' ? 'plank' : 'plaster', V3(x, over, z), V3(2, 0, 0), V3(0, 0, 2), V3(0, -1, 0));
     }
-    if (level.cut[c]) {
-      const k = level.cut[c] - 1;
+    if (level.cut[cell]) {
+      const k = level.cut[cell] - 1;
       const n = V3(
         ...[
           [-1, 0, -1],
@@ -257,41 +257,41 @@ function weave(level) {
       ).normalize();
       const s = V3(-n.z, 0, n.x);
       const o = V3(x + 1, 0, z + 1).addScaledVector(s, -Math.SQRT2);
-      panel(o, s.clone().multiplyScalar(2 * Math.SQRT2), n, floor, ceil, wall, dye, floor, ceil, a.sky);
+      panel(o, s.clone().multiplyScalar(2 * Math.SQRT2), n, floor, ceil, wall, dye, floor, ceil, room.sky);
     }
     SIDE.forEach(([dx, dz], side) => {
-      const next = c + dx + dz * w;
-      const n = V3(-dx, 0, -dz);
-      const o = V3(x + (dx > 0 ? 2 : 0), 0, z + (dz > 0 ? 2 : 0));
+      const next = cell + dx + dz * w;
+      const normal = V3(-dx, 0, -dz);
+      const corner = V3(x + (dx > 0 ? 2 : 0), 0, z + (dz > 0 ? 2 : 0));
       const along = dx ? V3(0, 0, 2) : V3(2, 0, 0);
-      if (level.cut[c] && (level.cut[c] - 1 === side || level.cut[c] - 1 === (side + 3) % 4)) return;
+      if (level.cut[cell] && (level.cut[cell] - 1 === side || level.cut[cell] - 1 === (side + 3) % 4)) return;
       if (level.solid[next]) {
-        panel(o, along, n, floor, ceil, wall, dye, floor, ceil, a.sky);
+        panel(corner, along, normal, floor, ceil, wall, dye, floor, ceil, room.sky);
         return;
       }
       if (level.floor[next] > floor + 0.01 && !area(next).machine) {
         const rise = level.floor[next] - floor;
         if (rise <= 0.6) {
-          sheet(look_.ground ?? 'flags', V3(o.x, floor, o.z), along, V3(0, rise, 0), n);
+          sheet(look_.ground ?? 'flags', V3(corner.x, floor, corner.z), along, V3(0, rise, 0), normal);
           box(
             'metal',
-            o.x + along.x / 2 - dx * 0.02,
+            corner.x + along.x / 2 - dx * 0.02,
             level.floor[next] - 0.03,
-            o.z + along.z / 2 - dz * 0.02,
+            corner.z + along.z / 2 - dz * 0.02,
             dx ? 0.06 : 2,
             0.06,
             dx ? 2 : 0.06,
             { dye: DYED.yellow, mark: 0.7 },
           );
-        } else panel(o, along, n, floor, Math.min(level.floor[next], ceil), wall, dye, floor, ceil, true);
+        } else panel(corner, along, normal, floor, Math.min(level.floor[next], ceil), wall, dye, floor, ceil, true);
       }
       if (level.ceil[next] < ceil - 0.01 && !area(next).machine)
-        panel(o, along, n, Math.max(level.ceil[next], floor), ceil, wall, dye, floor, ceil, a.sky);
+        panel(corner, along, normal, Math.max(level.ceil[next], floor), ceil, wall, dye, floor, ceil, room.sky);
     });
     // The way out is edged with light, on the floor and overhead.
-    if (level.exit[c])
+    if (level.exit[cell])
       SIDE.forEach(([dx, dz]) => {
-        const next = c + dx + dz * w;
+        const next = cell + dx + dz * w;
         if (level.solid[next] || level.exit[next]) return;
         for (const [y, high] of [
           [floor + 0.03, 0.06],
@@ -302,18 +302,18 @@ function weave(level) {
           extra(bar);
         }
       });
-    if (level.post[c]) post(x + 1, z + 1, floor, Math.min(ceil, floor + 8));
-    if (a.window) bars(x + 1, z + 1, floor, ceil, area(c + 1) && !area(c + 1).window ? 'x' : 'z');
+    if (level.post[cell]) post(x + 1, z + 1, floor, Math.min(ceil, floor + 8));
+    if (room.window) bars(x + 1, z + 1, floor, ceil, area(cell + 1) && !area(cell + 1).window ? 'x' : 'z');
   }
   // A stretch of wall from height y0 to y1: painted low down, plain above, with a rail between, a skirting and a cornice.
-  function panel(o, along, n, y0, y1, wall, dye, floor, ceil, bare) {
+  function panel(corner, along, normal, y0, y1, wall, dye, floor, ceil, bare) {
     const rail = floor + 1.15;
     const paint = dye !== PLAIN && wall !== 'brick' ? 0.88 : dye !== PLAIN ? 0.5 : 0;
-    const mid = o.clone().addScaledVector(along, 0.5);
+    const mid = corner.clone().addScaledVector(along, 0.5);
     const len = along.length();
     const turn = Math.atan2(-along.z, along.x);
     const piece = (a, b, mark) => {
-      if (b > a + 0.01) sheet(wall, V3(o.x, a, o.z), along, V3(0, b - a, 0), n, { dye, mark });
+      if (b > a + 0.01) sheet(wall, V3(corner.x, a, corner.z), along, V3(0, b - a, 0), normal, { dye, mark });
     };
     if (bare) {
       piece(y0, y1, 0);
@@ -326,13 +326,19 @@ function weave(level) {
     if (y0 <= floor + 0.01) strip('plank', 0.2, floor + 0.1, 0.05);
     if (y1 >= ceil - 0.01 && y1 - y0 > 0.3) strip('plank', 0.18, ceil - 0.09, 0.09);
     function strip(name, high, y, deep, mark = 0) {
-      box(name, mid.x + (n.x * deep) / 2, y, mid.z + (n.z * deep) / 2, len, high, deep, { turn, dye, mark, uv: 0.25, shade: 0.9 });
+      box(name, mid.x + (normal.x * deep) / 2, y, mid.z + (normal.z * deep) / 2, len, high, deep, {
+        turn,
+        dye,
+        mark,
+        uv: 0.25,
+        shade: 0.9,
+      });
     }
   }
   // A cast-iron column with foot, ring and brackets.
   function post(x, z, y0, y1) {
     const high = y1 - y0;
-    const g = new THREE.LatheGeometry(
+    const geometry = new THREE.LatheGeometry(
       [
         [0.3, 0],
         [0.3, 0.12],
@@ -349,7 +355,7 @@ function weave(level) {
       ].map(([r, y]) => new THREE.Vector2(r, y)),
       14,
     );
-    shape('metal', g, at(x, y0, z), { dye: new THREE.Color(HUES.iron), mark: 1, uv: 1 });
+    shape('metal', geometry, at(x, y0, z), { dye: new THREE.Color(HUES.iron), mark: 1, uv: 1 });
     for (let i = 0; i < 4; i++) {
       const t = (i * Math.PI) / 2;
       box('metal', x + Math.cos(t) * 0.36, y1 - 0.32, z + Math.sin(t) * 0.36, 0.06, 0.72, 0.06, {
@@ -370,20 +376,20 @@ function weave(level) {
 
   // Beams, machines and lamps.
   level.zones.forEach(zone => {
-    const a = level.areas[zone.letter];
+    const room = level.areas[zone.letter];
     const xs = zone.cells.map(c => c % w);
     const zs = zone.cells.map(c => Math.floor(c / w));
     const x0 = Math.min(...xs) * 2;
     const x1 = Math.max(...xs) * 2 + 2;
     const z0 = Math.min(...zs) * 2;
     const z1 = Math.max(...zs) * 2 + 2;
-    if (a.beams) {
+    if (room.beams) {
       const wide = x1 - x0 < z1 - z0; // across the shorter way
       for (let t = (wide ? z0 : x0) + 2; t < (wide ? z1 : x1); t += 4) {
         box(
           'plank',
           wide ? (x0 + x1) / 2 : t,
-          a.ceiling - 0.2,
+          room.ceiling - 0.2,
           wide ? t : (z0 + z1) / 2,
           wide ? x1 - x0 : 0.28,
           0.4,
@@ -394,7 +400,7 @@ function weave(level) {
       box(
         'plank',
         wide ? (x0 + x1) / 2 : (x0 + x1) / 2,
-        a.ceiling - 0.34,
+        room.ceiling - 0.34,
         (z0 + z1) / 2,
         wide ? 0.34 : x1 - x0,
         0.3,
@@ -402,11 +408,11 @@ function weave(level) {
         { uv: 0.3, shade: 0.75 },
       );
     }
-    if (a.machine === 'loom') loom(x0, z0, x1, z1, a.floor);
-    if (a.machine === 'bales') bales(x0, z0, x1, z1, zone.cells[0]);
-    if (a.machine === 'furnace') furnace(x0, z0, x1, z1, ground(zone.cells[0]), a.floor);
-    if (a.harm) {
-      const hue = DIP[a.dye] ?? DIP.red;
+    if (room.machine === 'loom') loom(x0, z0, x1, z1, room.floor);
+    if (room.machine === 'bales') bales(x0, z0, x1, z1, zone.cells[0]);
+    if (room.machine === 'furnace') furnace(x0, z0, x1, z1, ground(zone.cells[0]), room.floor);
+    if (room.harm) {
+      const hue = DIP[room.dye] ?? DIP.red;
       const skin = new THREE.MeshBasicMaterial({
         color: new THREE.Color(hue).multiplyScalar(DARK ? 0.75 : 1),
         transparent: true,
@@ -418,13 +424,13 @@ function weave(level) {
         const g = new THREE.PlaneGeometry(2, 2);
         g.rotateX(-Math.PI / 2);
         const m = new THREE.Mesh(g, skin);
-        m.position.set((c % w) * 2 + 1, a.floor + 0.14, Math.floor(c / w) * 2 + 1);
+        m.position.set((c % w) * 2 + 1, room.floor + 0.14, Math.floor(c / w) * 2 + 1);
         pool.add(m);
       }
       extra(pool);
-      mill.pools.push({ letter: zone.letter, pool, cells: zone.cells, y: a.floor, hue });
+      mill.pools.push({ letter: zone.letter, pool, cells: zone.cells, y: room.floor, hue });
     }
-    if (a.sky) yard(zone, x0, z0, x1, z1, a);
+    if (room.sky) yard(zone, x0, z0, x1, z1, room);
   });
   function ground(c) {
     for (const d of [1, -1, w, -w, 2, -2]) if (area(c + d) && !area(c + d).machine && !level.solid[c + d]) return level.floor[c + d];
@@ -494,34 +500,34 @@ function weave(level) {
   }
   // Boxes in one mesh, lit as a whole.
   function parts_(list, dye, own) {
-    const g = new THREE.BufferGeometry();
-    const P = [];
-    const N = [];
-    const U = [];
-    const D = [];
-    const M = [];
+    const geometry = new THREE.BufferGeometry();
+    const places = [];
+    const normals = [];
+    const uvs = [];
+    const dyes = [];
+    const marks = [];
     for (const [x, y, z, sx, sy, sz] of list) {
       const b = new THREE.BoxGeometry(sx, sy, sz).toNonIndexed();
       for (let i = 0; i < b.attributes.position.count; i++) {
-        P.push(b.attributes.position.getX(i) + x, b.attributes.position.getY(i) + y, b.attributes.position.getZ(i) + z);
-        N.push(b.attributes.normal.getX(i), b.attributes.normal.getY(i), b.attributes.normal.getZ(i));
-        U.push(P.at(-3) * 2, P.at(-2) * 2 + P.at(-1));
-        D.push(dye.r, dye.g, dye.b);
-        M.push(0);
+        places.push(b.attributes.position.getX(i) + x, b.attributes.position.getY(i) + y, b.attributes.position.getZ(i) + z);
+        normals.push(b.attributes.normal.getX(i), b.attributes.normal.getY(i), b.attributes.normal.getZ(i));
+        uvs.push(places.at(-3) * 2, places.at(-2) * 2 + places.at(-1));
+        dyes.push(dye.r, dye.g, dye.b);
+        marks.push(0);
       }
     }
     for (const [name, data, size] of [
-      ['position', P, 3],
-      ['normal', N, 3],
-      ['uv', U, 2],
-      ['aDye', D, 3],
-      ['aMark', M, 1],
+      ['position', places, 3],
+      ['normal', normals, 3],
+      ['uv', uvs, 2],
+      ['aDye', dyes, 3],
+      ['aMark', marks, 1],
     ])
-      g.setAttribute(name, new THREE.Float32BufferAttribute(data, size));
+      geometry.setAttribute(name, new THREE.Float32BufferAttribute(data, size));
     const m = woven(SKINS.metal, 'prop');
     m.uniforms.uLit = { value: own.iLit };
     m.uniforms.uWay = { value: own.iWay };
-    return new THREE.Mesh(g, m);
+    return new THREE.Mesh(geometry, m);
   }
   // A boiler: riveted iron with a fire behind its bars, on the sides that can be seen.
   function furnace(x0, z0, x1, z1, y0, y1) {
@@ -590,19 +596,19 @@ function weave(level) {
     const panes = [];
     const cell = new THREE.PlaneGeometry(0.36, 0.5);
     const own = new Set(zone.cells);
-    for (const c of zone.cells)
+    for (const cell of zone.cells)
       SIDE.forEach(([dx, dz]) => {
-        const next = c + dx + dz * w;
+        const next = cell + dx + dz * w;
         if (!level.solid[next]) return;
-        const x = ((c % w) + 0.5) * 2 + dx;
-        const z = (Math.floor(c / w) + 0.5) * 2 + dz;
+        const x = ((cell % w) + 0.5) * 2 + dx;
+        const z = (Math.floor(cell / w) + 0.5) * 2 + dz;
         const turn = Math.atan2(-dx, -dz);
         box('flags', x, top + 0.1, z, dx ? 0.7 : 2.02, 0.24, dx ? 2.02 : 0.7, { uv: 0.25 });
-        if (((c % w) + Math.floor(c / w)) % 2) return;
+        if (((cell % w) + Math.floor(cell / w)) % 2) return;
         for (const y of [5.2, 8.4]) {
           box('flags', x - dx * 0.05, y - 0.95, z - dz * 0.05, dx ? 0.22 : 1.45, 0.14, dx ? 1.45 : 0.22, { uv: 0.25 });
           box('brick', x - dx * 0.03, y + 0.98, z - dz * 0.03, dx ? 0.12 : 1.4, 0.24, dx ? 1.4 : 0.12, { uv: 0.4, shade: 1.25 });
-          const dead = dice(c, (y * 10) | 0) < 0.3;
+          const dead = dice(cell, (y * 10) | 0) < 0.3;
           box('metal', x - dx * 0.02, y, z - dz * 0.02, dx ? 0.03 : 1.26, 1.72, dx ? 1.26 : 0.03, {
             dye: new THREE.Color(DARK ? '#0a0a10' : HUES.iron),
             mark: 1,
@@ -610,7 +616,7 @@ function weave(level) {
           if (!dead)
             for (let i = -1; i <= 1; i++)
               for (let j = -1; j <= 1; j++)
-                if (dice(c * 9 + i, (y * 10 + j) | 0) > 0.12)
+                if (dice(cell * 9 + i, (y * 10 + j) | 0) > 0.12)
                   panes.push(at(x - dx * 0.045 + (dx ? 0 : i * 0.4), y + j * 0.55, z - dz * 0.045 + (dx ? i * 0.4 : 0), turn));
         }
       });
@@ -755,13 +761,13 @@ function weave(level) {
   for (const thing of level.decor) decor(thing);
   function decor({ kind, x, y, z, yaw }) {
     const turn = -yaw - Math.PI / 2;
-    const m = at(x, y, z, turn);
+    const matrix = at(x, y, z, turn);
     const put = (name, sx, sy, sz, dx, dy, dz, opts) =>
-      shape(name, new THREE.BoxGeometry(sx, sy, sz), m.clone().multiply(at(dx, dy, dz)), opts);
+      shape(name, new THREE.BoxGeometry(sx, sy, sz), matrix.clone().multiply(at(dx, dy, dz)), opts);
     const wood = { uv: 0.3 };
     const brass = { dye: new THREE.Color(BRASS), mark: 1 };
     if (kind === 'barrel') {
-      for (const [dx, dz, s] of [
+      for (const [dx, dz, size] of [
         [0, 0, 1],
         [0.62, 0.5, 0.82],
       ]) {
@@ -777,17 +783,22 @@ function weave(level) {
               [0.34, 1.1],
               [0.3, 1.06],
               [0, 1.06],
-            ].map(([r, h_]) => new THREE.Vector2(r * s, h_ * s)),
+            ].map(([r, h_]) => new THREE.Vector2(r * size, h_ * size)),
             14,
           ),
           at(x + dx - 0.25, y, z + dz - 0.25),
           { uv: 0.6 },
         );
         for (const h_ of [0.28, 0.82])
-          shape('metal', new THREE.TorusGeometry(0.44 * s, 0.022, 5, 18), at(x + dx - 0.25, y + h_ * s, z + dz - 0.25, 0, Math.PI / 2), {
-            dye: new THREE.Color(HUES.iron),
-            mark: 1,
-          });
+          shape(
+            'metal',
+            new THREE.TorusGeometry(0.44 * size, 0.022, 5, 18),
+            at(x + dx - 0.25, y + h_ * size, z + dz - 0.25, 0, Math.PI / 2),
+            {
+              dye: new THREE.Color(HUES.iron),
+              mark: 1,
+            },
+          );
       }
     }
     // A dummy that is only a dummy: it has no pins.
@@ -833,10 +844,10 @@ function weave(level) {
       put('plank', 1.25, 0.12, 0.52, 0, 2.34, 0.6, wood);
       put('metal', 0.5, 0.34, 0.1, 0, 1.12, 0.37, brass);
       const face = new THREE.Mesh(new THREE.CircleGeometry(0.4, 32), new THREE.MeshBasicMaterial({ map: dial(), fog: false }));
-      face.position.set(0, 1.82, 0.4).applyMatrix4(m);
+      face.position.set(0, 1.82, 0.4).applyMatrix4(matrix);
       face.rotation.y = turn + Math.PI;
       extra(face);
-      shape('metal', new THREE.TorusGeometry(0.42, 0.04, 8, 30), m.clone().multiply(at(0, 1.82, 0.4)), brass);
+      shape('metal', new THREE.TorusGeometry(0.42, 0.04, 8, 30), matrix.clone().multiply(at(0, 1.82, 0.4)), brass);
       for (const s of [-1, 1])
         for (let i = 0; i < 6; i++) {
           put('plank', 0.72, 0.04, 0.12, s * 1.02, 0.9 + i * 0.25, 0.8, wood);
@@ -1028,9 +1039,9 @@ function softDot() {
 }
 
 function dial() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const x = c.getContext('2d');
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const x = canvas.getContext('2d');
   x.fillStyle = tone(PALETTE.foreground, '#ffffff', DARK ? 0.35 : 0.85);
   x.fillRect(0, 0, 256, 256);
   x.strokeStyle = DARK ? PALETTE.background : PALETTE.foreground;
@@ -1053,7 +1064,7 @@ function dial() {
     x.lineTo(128 + Math.sin(t) * len, 128 - Math.cos(t) * len);
     x.stroke();
   }
-  const t = new THREE.CanvasTexture(c);
+  const t = new THREE.CanvasTexture(canvas);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
