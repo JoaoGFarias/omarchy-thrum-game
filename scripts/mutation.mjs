@@ -30,7 +30,8 @@ function change(source, { start, end }, text) {
 const running = new Set();
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { for (const child of running) try { process.kill(-child.pid, 'SIGKILL'); } catch {} process.exit(130); });   // a change may never end by itself
 const run = (cwd, tests, limit) => new Promise(done => {
-  const child = spawn(process.execPath, ['--test', '--test-isolation=none', ...tests], { cwd, stdio: 'ignore', detached: true }); running.add(child);
+  // A change can make a loop that fills the memory: then it is the test that stops, and not the computer.
+  const child = spawn(process.execPath, ['--max-old-space-size=1500', '--test', '--test-isolation=none', ...tests], { cwd, stdio: 'ignore', detached: true }); running.add(child);
   const stop = () => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} }, timer = setTimeout(() => { stop(); done('endless'); }, limit);
   child.on('exit', code => { clearTimeout(timer); running.delete(child); done(code === 0 ? 'unnoticed' : 'failed'); });
 });
