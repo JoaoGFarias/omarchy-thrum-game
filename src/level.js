@@ -4,9 +4,10 @@
 // yaw grows clockwise as seen from above, so south is a quarter turn. No drawing here.
 export const CELL = 2, STEP_UP = 0.6, HEAD = 1.7;
 export const HARDER = ['easy', 'normal', 'hard'], FACES = { east: 0, south: Math.PI / 2, west: Math.PI, north: -Math.PI / 2 };
-export const CARDS = ['comb', 'hook', 'knot'], ITEMS = ['tacks', 'rags', 'liniment', 'liniment-large', 'padding'];
 // Stryker disable all: lists of names and limits, which a test could only repeat
+export const CARDS = ['comb', 'hook', 'knot'], ITEMS = ['tacks', 'rags', 'liniment', 'liniment-large', 'padding'];
 const WALLS = ['brick', 'plank', 'tile', 'plaster', 'iron'], GROUNDS = ['flags', 'boards', 'cobbles', 'iron'], DYES = ['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'magenta', 'accent'];
+const MACHINES = ['loom', 'bales', 'bench'], DECOR = ['clock', 'barrel', 'washing', 'cart', 'shaft'];
 const LIMIT = { size: 96, foes: 150, events: 10 };
 // Stryker restore all
 const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]];
@@ -16,10 +17,9 @@ const number = (low, high) => v => typeof v === 'number' && v >= low && v <= hig
 const among = list => v => list.includes(v), yes = v => v === true;
 const texts = v => !!v && typeof v === 'object' && word(v.en) && Object.values(v).every(word);
 // What each entry may say. A name that isn't here is refused, so a mistyped one never passes unseen.
-const AREA = { floor: number(-20, 20), ceiling: number(-20, 40), light: number(0, 1), wall: among(WALLS), ground: among(GROUNDS), dye: among(DYES), sky: yes, beams: yes, machine: among(['loom', 'bales', 'bench']), window: yes, secret: yes, name: texts };
+const AREA = { floor: number(-20, 20), ceiling: number(-20, 40), light: number(0, 1), wall: among(WALLS), ground: among(GROUNDS), dye: among(DYES), sky: yes, beams: yes, machine: among(MACHINES), window: yes, secret: yes, name: texts };
 const DOOR = { door: among(['plain', 'shut', ...CARDS]), floor: number(-20, 20), height: number(2, 8), secret: yes };
 const EXIT = { exit: yes, floor: number(-20, 20), ceiling: number(-20, 40), light: number(0, 1), wall: among(WALLS), ground: among(GROUNDS), dye: among(DYES) };
-const DECOR = ['clock', 'barrel', 'washing', 'cart', 'shaft'];
 const thingRules = kinds => ({
   start: { start: among(Object.keys(FACES)) },
   enemy: { enemy: among(kinds.foes), from: among(HARDER), face: among(Object.keys(FACES)) },
@@ -45,19 +45,19 @@ export function faults(data, kinds) {
   if (![areas, things].every(o => o && typeof o === 'object') || !Array.isArray(events)) return [...out, { why: 'missing', what: 'lists' }];
 
   for (const [letter, entry] of Object.entries(areas)) {
-    if ('door' in entry) fields(entry, DOOR, ['door'], letter);
-    else if ('exit' in entry) fields(entry, EXIT, ['exit', 'floor', 'ceiling'], letter);
+    if ('door' in entry) fields(entry, DOOR, [], letter);
+    else if ('exit' in entry) fields(entry, EXIT, ['floor', 'ceiling'], letter);
     else { fields(entry, AREA, ['floor', 'ceiling'], letter); if (entry.window !== true && !entry.machine && entry.ceiling - entry.floor < HEAD) bad('low', letter); }
   }
   const sorts = thingRules(kinds);
   for (const [letter, entry] of Object.entries(things)) { const sort = Object.keys(sorts).find(s => s in entry); if (sort) fields(entry, sorts[sort], [], letter); else bad('field', letter); }
 
-  const open = (x, z) => plan[z]?.[x] !== undefined && plan[z][x] !== '#', count = { start: 0, exit: 0, enemy: 0 };
+  const open = (x, z) => plan[z]?.[x] !== '#', count = { start: 0, enemy: 0 }; let ways = false;
   for (let z = 0; z < plan.length; z++) for (let x = 0; x < w; x++) {
     const letter = plan[z][x], mark = marks[z][x], thing = things[mark];
     if (letter !== '#') {
       if (!areas[letter]) bad('letter', letter, x, z);
-      else if (areas[letter].exit) count.exit++;
+      else if (areas[letter].exit) ways = true;
       if (x === 0 || z === 0 || x === w - 1 || z === plan.length - 1) bad('edge', letter, x, z);
     }
     if (mark === '.') continue;
@@ -68,11 +68,11 @@ export function faults(data, kinds) {
     if (thing.cut && SIDES.filter(([a, b], i) => !open(x + a, z + b) && !open(x + SIDES[(i + 1) % 4][0], z + SIDES[(i + 1) % 4][1])).length !== 1) bad('cut', mark, x, z);
   }
   if (count.start !== 1) bad('count', 'start');
-  if (!count.exit) bad('count', 'exit');
+  if (!ways) bad('count', 'exit');
   if (count.enemy > LIMIT.foes) bad('count', 'enemy');
 
   if (events.length > LIMIT.events) bad('count', 'events');
-  const used = new Set(plan.join('')), given = new Set([...marks.join('')].map(mark => things[mark]?.card).filter(Boolean));
+  const used = new Set(plan.join('')), given = new Set([...marks.join('')].map(mark => things[mark]?.card));
   const when = { enter: v => used.has(v) && !areas[v]?.door, take: v => given.has(v), open: v => used.has(v) && !!areas[v]?.door };
   const then = { open: v => used.has(v) && !!areas[v]?.door, wake: v => used.has(v), say: texts };
   events.forEach((event, i) => {
@@ -93,6 +93,7 @@ export function readLevel(data) {
     id: data.id, name: data.name, w, h, n, areas, events, letter: [...plan.join('')], solid: new Uint8Array(n), floor: new Float32Array(n), ceil: new Float32Array(n),
     door: new Int16Array(n).fill(-1), doors: [], zone: new Int16Array(n).fill(-1), zones: [], cut: new Uint8Array(n), post: new Uint8Array(n), exit: new Uint8Array(n), foes: [], goods: [], lamps: [], decor: [], start: null,
   };
+  // Stryker disable next-line EqualityOperator: what is written past the end of a level is lost
   for (let c = 0; c < n; c++) {
     const area = areas[level.letter[c]];
     if (!area) { level.solid[c] = 1; continue; }
@@ -102,7 +103,11 @@ export function readLevel(data) {
   for (let c = 0; c < n; c++) {
     if (level.solid[c] || level.zone[c] >= 0) continue;
     const id = level.zones.length, cells = [c], letter = level.letter[c]; level.zone[c] = id;
-    for (const at of cells) for (const [a, b] of SIDES) { const next = at + a + b * w; if (level.letter[next] === letter && level.zone[next] < 0) { level.zone[next] = id; cells.push(next); } }
+    for (const at of cells) for (const [a, b] of SIDES) {
+      // Stryker disable next-line ArithmeticOperator: the four sides are the same ones backwards
+      const next = at + a + b * w;
+      if (level.letter[next] === letter && level.zone[next] < 0) { level.zone[next] = id; cells.push(next); }
+    }
     const area = areas[letter]; level.zones.push({ letter, cells, secret: !!area.secret && !area.door });
     if (area.door) {
       for (const at of cells) level.door[at] = level.doors.length;

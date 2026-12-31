@@ -28,3 +28,22 @@ test('too little to shoot is found, for the difficulty where it is so', () => {
   const s = solve(level(PLAN, put(m, [[2, 1, 'G'], [3, 1, 'g'], [2, 2, 't'], [3, 2, 'L']]))).supplies[2]; assert.equal(s.stages[0].given, 600 + 240 + 432 * 2); assert.equal(s.stages.at(-1).met, 265);
 });
 test('nobody waits where no player can come, and secrets count for nothing', () => { const l = level(['#########', '#aaaX####', '#S#######', '#s###bb##', '#########'], ['.........', '.@.......', '.........', '.t...r...', '.........']); const s = solve(l); assert.deepEqual(s.supplies[1].stages, [{ given: 600, met: 25 }]); assert.ok(explore(l).list.length > explore(l, { secrets: false }).list.length); });
+
+// ---- Every way a level can go wrong, one at a time
+const row = (cells, marks, events, more) => level(['#'.repeat(cells.length + 2), `#${cells}#`, '#'.repeat(cells.length + 2)], ['.'.repeat(cells.length + 2), `.${marks}.`, '.'.repeat(cells.length + 2)], { events, ...more }), to = letter => [{ open: letter }];
+test('an event happens only when its own cause does', () => {
+  assert.deepEqual(why(row('aabbWX', '@.....', [{ when: { enter: 'b' }, then: to('W') }, { when: { enter: 'h' }, then: to('W') }])), []); assert.deepEqual(why(row('aabbWX', '@.....', [{ when: { enter: 'h' }, then: to('W') }, { when: { enter: 'b' }, then: to('W') }])), []);
+  assert.ok(why(row('aaWaaX', '@..*..', [{ when: { take: 'comb' }, then: to('W') }])).includes('no way out')); assert.ok(why(row('aaWaaX', '@..*..', [{ when: { open: 'S' }, then: to('W') }])).includes('no way out')); assert.ok(why(row('aaWaaX', '@..*..', [{ when: { open: 'S' }, then: to('W') }, { when: { enter: 'a' }, then: [{ say: { en: 'x' } }] }])).includes('no way out'));
+  assert.ok(why(row('aaWaaX', '@.....', [{ when: { enter: 'a' }, then: [{ say: { en: 'x' } }] }, { when: { take: 'comb' }, then: to('W') }])).includes('no way out')); assert.ok(why(row('aaWaaX', '@.....', [{ when: { enter: 'a' }, then: to('S') }, { when: { open: 'W' }, then: to('W') }])).includes('no way out'));
+});
+test('columns, ledges and low ceilings stop the solver as they stop a player', () => {
+  assert.ok(why(row('aaaaX', '@.i..', [])).includes('no way out')); assert.ok(why(row('aahaX', '@....', [])).includes('no way out')); const low = { areas: { l: { floor: 1, ceiling: 2.6, window: true } } }; assert.ok(why(row('aulaX', '@....', [], low)).includes('no way out')); assert.deepEqual(why(row('aulaX', '@....', [], { areas: { l: { floor: 1, ceiling: 3, window: true } } })), []);
+});
+test('the states are counted exactly: where you stand times what you hold', () => {
+  const l = row('aaCaX', '@*...', []), { list, from } = explore(l); assert.deepEqual(list, [[8, 0], [9, 1], [10, 1], [8, 1], [11, 1], [12, 1]]); assert.deepEqual(from[1], [0, 2, 3]); const s = solve(l); assert.deepEqual([s.ok, s.states, s.steps, s.secrets], [true, 6, 4, 0]);
+  const two = solve(level(['######', '#aaaX#', '#S####', '#ss###', '######'], ['......', '.@....', '......', '...i..', '......'])); assert.deepEqual([two.faults, two.secrets], [[], 1]);
+});
+test('supplies are counted stage by stage, and by difficulty', () => {
+  const l = row('aaaaaaCaaX', '@*tJr.....', [], { things: { J: { item: 'tacks', from: 'hard' }, r: { enemy: 'remnant' } } }), s = solve(l).supplies; assert.deepEqual(s.map(x => x.stages), [840, 840, 1080].map(n => [{ given: 600, met: 0 }, { given: n, met: 25 }])); assert.deepEqual(s.map(x => x.least), [840 / 25, 840 / 25, 1080 / 25]);
+  const poor = row('aaaaaaaaaX', '@ppppppppp'.slice(0, 9) + '.', []); assert.deepEqual(solve(poor).faults.map(f => f.why), ['too little ammunition', 'too little ammunition', 'too little ammunition']);
+});

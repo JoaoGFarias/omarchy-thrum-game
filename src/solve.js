@@ -10,9 +10,9 @@ export const SUPPLY = [2.5, 2, 1.6];                     // the damage a level m
 // The states of a level, as bits: one for each card and each event. opts.without: a card to leave where it is.
 // opts.secrets false: secret doors stay shut.
 export function explore(level, { without = null, secrets = true } = {}) {
-  const { w, n, events } = level, cards = level.goods.filter(g => g.sort === 'card' && g.what !== without), bit = i => 1 << i, event = i => 1 << (cards.length + i);
+  const { w, events } = level, cards = level.goods.filter(g => g.sort === 'card' && g.what !== without), bit = i => 1 << i, event = i => 1 << (cards.length + i);
   const cardAt = new Map(cards.map((g, i) => [g.cell, i])), opens = new Map();      // door letter: the bits that open it
-  events.forEach((e, i) => { for (const act of e.then) if (act.open) opens.set(act.open, (opens.get(act.open) ?? 0) | event(i)); });
+  events.forEach((e, i) => { for (const act of e.then) opens.set(act.open, (opens.get(act.open) ?? 0) | event(i)); });
   const passes = (c, bits) => {
     const door = level.doors[level.door[c]]; if (!door) return true;
     if (door.secret && !secrets) return false;
@@ -21,15 +21,17 @@ export function explore(level, { without = null, secrets = true } = {}) {
   // What happens by itself on reaching a cell.
   const settle = (c, bits) => {
     const letter = level.letter[c], took = cardAt.has(c) ? cards[cardAt.get(c)].what : null; if (took) bits |= bit(cardAt.get(c));
-    for (let before = -1; before !== bits;) { before = bits; events.forEach((e, i) => { if (e.when.enter === letter || (took && e.when.take === took) || e.when.open === letter || events.some((other, k) => bits & event(k) && other.then.some(act => act.open && act.open === e.when.open))) bits |= event(i); }); }
+    for (let before = -1; before !== bits;) { before = bits; events.forEach((e, i) => { if (e.when.enter === letter || e.when.take === took || e.when.open && (e.when.open === letter || events.some((other, k) => bits & event(k) && other.then.some(act => act.open === e.when.open)))) bits |= event(i); }); }
     return bits;
   };
-  const first = settle(level.start.cell, 0), key = (c, bits) => bits * n + c, states = new Map([[key(level.start.cell, first), 0]]), list = [[level.start.cell, first]], from = [[]];
+  const first = settle(level.start.cell, 0), key = (c, bits) => `${c} ${bits}`, states = new Map([[key(level.start.cell, first), 0]]), list = [[level.start.cell, first]], from = [[]];
   for (let at = 0; at < list.length; at++) {
     const [c, bits] = list[at];
     if (level.exit[c]) continue;
     for (const d of [1, w, -1, -w]) {
+      // Stryker disable next-line ArithmeticOperator: the four steps are the same ones backwards
       const next = c + d;
+      // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
       if (level.solid[next] || level.post[next] || level.floor[next] - level.floor[c] > STEP_UP || level.ceil[next] - Math.max(level.floor[next], level.floor[c]) < HEAD || !passes(next, bits)) continue;
       const after = settle(next, bits), k = key(next, after);
       if (!states.has(k)) { states.set(k, list.length); list.push([next, after]); from.push([]); }
@@ -47,7 +49,7 @@ export function solve(level) {
   else {
     // Back from the exit: a state that isn't met on the way is one the player can never leave.
     const good = new Set(ends); for (const i of good) for (const before of from[i]) good.add(before);
-    const trap = list.findIndex((_, i) => !good.has(i)); if (trap >= 0) bad('trap', { x: list[trap][0] % level.w, z: Math.floor(list[trap][0] / level.w) });
+    const trap = list.find((_, i) => !good.has(i)); if (trap) bad('trap', { x: trap[0] % level.w, z: Math.floor(trap[0] / level.w) });
     if (!explore(level, { secrets: false }).list.some(([c]) => level.exit[c])) bad('needs a secret');
     for (const g of cards) if (explore(level, { without: g.what }).list.some(([c]) => level.exit[c])) bad('card not needed', g.what);
   }
@@ -67,13 +69,13 @@ function far(list, from, ends) {
 // Damage handed out against health met, without secrets, stage by stage as the ways open. least: the smallest share at
 // any stage. What the player starts with counts; the hook doesn't.
 function supply(level, { list }, skill) {
-  const at = new Map(); for (const [c, bits] of list) { const n = bits.toString(2).split('1').length - 1; if (!(at.get(c) <= n)) at.set(c, n); }
+  const at = new Map(); for (const [c, bits] of list) { const n = bits.toString(2).split('1').length - 1; at.set(c, Math.min(at.get(c) ?? n, n)); }
   const damage = what => what === 'tacks' ? GIVES.tacks * ARMS[1].damage : what === 'rags' || what === 'rag-gun' ? GIVES.rags * ARMS[2].damage * ARMS[armOf('rag-gun')].spread.length : 0;
   let given = START.tacks * ARMS[1].damage, met = 0, least = Infinity; const stages = [];
   for (let stage = 0; stage <= Math.max(...at.values()); stage++) {
     for (const g of level.goods) if (g.from <= skill && at.get(g.cell) === stage) given += damage(g.what);
     for (const f of level.foes) if (f.from <= skill && (at.get(f.cell) ?? 0) === stage) met += KINDS[f.kind].hp;
-    if (met) least = Math.min(least, given / met);
+    least = Math.min(least, given / met);
     stages.push({ given, met });
   }
   return { least, stages };
