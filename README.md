@@ -4,7 +4,7 @@ A fast first-person maze shooter for [Omarchy](https://omarchy.org) Game Vibes. 
 
 **For adults: blood and violence.** The options can turn the blood to thread. The game is not published yet: this is the first level, and the rest waits until that one feels right.
 
-![A shot from the rag gun in the cloth hall](screenshot.png)
+![The mill yard, with the tack gun in hand](screenshot.png)
 
 - One level, *Clocking On*: a horseshoe round the mill yard, with a locked gate you see first, a card to find and three hidden rooms.
 - Three tools: a bale hook that never runs out, a precise tack gun, and a rag gun for close range.
