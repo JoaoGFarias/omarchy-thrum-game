@@ -158,7 +158,7 @@ export function makeRoom(r, dt) {
     for (const o of [r.me, ...up.slice(i + 1)]) {
       const dx = f.x - o.x, dz = f.z - o.z, d = Math.hypot(dx, dz), room = o === r.me ? ROOM : f.r + o.r;
       // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
-      if (d >= room || d === 0 || Math.abs(f.y - o.y) > 1.5) continue;
+      if (d >= room || Math.abs(f.y - o.y) > 1.5) continue;
       const k = (room - d) / d / (o === r.me ? 1 : 2); walk(r.level, r.doors, f, dx * k, dz * k, dt);
       if (o !== r.me) walk(r.level, r.doors, o, -dx * k, -dz * k, dt);
     }
