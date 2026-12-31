@@ -44,3 +44,8 @@ test('every text of a level is there in every language, in its own punctuation',
   assert.ok(texts.length > 10);
   for (const text of texts) { assert.deepEqual(Object.keys(text).sort(), langs, text.en); assert.deepEqual([...text.zh].filter(c => /\p{Script=Han}/u.test(c) && !simplified.has(c)), [], text.zh); assert.doesNotMatch(text.zh, /[,.!?:;()]/, text.zh); }
 });
+test('every figure, tool and thing to pick up has a name', async () => {
+  const { KINDS } = await import('../src/foes.js'), { ARMS } = await import('../src/arms.js'), { ITEMS, CARDS } = await import('../src/level.js');
+  for (const id of [...Object.keys(KINDS), ...ARMS.map(a => a.id), ...ITEMS, ...CARDS, 'dye']) assert.ok(WORDS.WORDS.en[id], id);
+});
+test('the levels speak Simplified Chinese too', () => { for (const f of fs.readdirSync(new URL('levels/', src))) assert.deepEqual([...read(`levels/${f}`)].filter(c => /\p{Script=Han}/u.test(c) && !simplified.has(c)), [], f); });
