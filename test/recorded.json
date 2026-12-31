@@ -1,258 +1,285 @@
 [
  {
-  "over": "lost",
-  "tally": {
-   "shots": 94,
-   "good": 54,
-   "hits": 54,
-   "kills": 16,
-   "hurt": 136,
-   "goods": 4
-  },
-  "told": {
-   "say": 126.023049,
-   "take": 223.453972,
-   "door": 88.66,
-   "wake": 1574.113566,
-   "shot": 5608.792639,
-   "hit": 2436.718474,
-   "warn": 2590.437826,
-   "throw": 2074.27355,
-   "kill": 863.011223,
-   "stick": 1451.035757,
-   "thread": 76.128805,
-   "leap": 291.96615,
-   "hurt": 642.810994,
-   "swap": 150.167982,
-   "lost": 70.453636
-  },
-  "out": [
-   {
-    "x": 28.798182,
-    "z": 13.073002,
-    "yaw": 2.159655,
-    "hp": 100,
-    "ammo": 41,
-    "seed": 3527672943,
-    "foes": 1191.367439,
-    "room": "0 0 combright2,shutbehind10,shutright12,plainahead18,plainahead26"
-   },
-   {
-    "x": 14.624536,
-    "z": 31.21015,
-    "yaw": 0.753772,
-    "hp": 78,
-    "ammo": 48,
-    "seed": 2704013682,
-    "foes": 1116.83953,
-    "room": "0 3 plainahead7,plainbehind10,shutleft20,combleft24,shutleft32"
-   },
-   {
-    "x": 16.049133,
-    "z": 35.643369,
-    "yaw": 0.679315,
-    "hp": 64,
-    "ammo": 27,
-    "seed": 4193144610,
-    "foes": 1077.545253,
-    "room": "4 4 plainahead2,plainbehind15,shutleft25,combleft27,shutleft34"
-   },
-   {
-    "x": 24.348184,
-    "z": 43.64,
-    "yaw": 0.387783,
-    "hp": 23,
-    "ammo": 1,
-    "seed": 3986168419,
-    "foes": 1002.914712,
-    "room": "2 1 "
-   }
-  ]
- },
- {
   "over": null,
   "tally": {
-   "shots": 170,
-   "good": 64,
-   "hits": 64,
-   "kills": 20,
-   "hurt": 66,
+   "shots": 134,
+   "good": 74,
+   "hits": 74,
+   "kills": 22,
+   "hurt": 36,
    "goods": 7
   },
   "told": {
-   "say": 135.290113,
-   "take": 476.313038,
+   "say": 135.512776,
+   "take": 431.079582,
    "door": 230.235666,
-   "wake": 1729.446521,
-   "shot": 8895.090127,
-   "warn": 3506.207517,
-   "hit": 3104.31423,
-   "throw": 2431.724794,
-   "stick": 2075.703759,
-   "kill": 1254.760306,
-   "thread": 76,
-   "leap": 270.212693,
-   "hurt": 421.457261,
-   "empty": 768.532505
+   "wake": 1918.148678,
+   "shot": 7169.30873,
+   "hit": 3678.10718,
+   "warn": 2913.329894,
+   "throw": 2220.350401,
+   "kill": 1487.554888,
+   "stick": 1575.401193,
+   "leap": 451.513795,
+   "hurt": 171.779567,
+   "swap": 83.511853
   },
   "out": [
    {
-    "x": 21.686322,
-    "z": 19.440472,
-    "yaw": 0.325719,
+    "x": 17.063002,
+    "z": 14.331668,
+    "yaw": 0.713523,
     "hp": 100,
-    "ammo": 37,
-    "seed": 2327942795,
-    "foes": 1131.520214,
-    "room": "1 2 plainbehind9,shutbehind10,combleft11,plainright18,shutahead19"
+    "ammo": 43,
+    "seed": 1703683430,
+    "foes": 1192.482078,
+    "room": "2 1 shutleft3,plainright8,combleft11,shutleft22,plainright23"
    },
    {
-    "x": 21.487707,
-    "z": 34.19547,
-    "yaw": 2.570671,
+    "x": 21.33528,
+    "z": 35.124048,
+    "yaw": 1.264353,
     "hp": 100,
-    "ammo": 64,
-    "seed": 2767954874,
-    "foes": 1126.084919,
-    "room": "0 1 plainahead4,plainright16,shutright24,combbehind24,shutbehind29"
+    "ammo": 41,
+    "seed": 3591614140,
+    "foes": 1092.908418,
+    "room": "0 2 plainright4,plainbehind16,shutbehind25,combbehind25,shutleft30"
    },
    {
-    "x": 22.581597,
-    "z": 39.254454,
-    "yaw": 2.371732,
-    "hp": 82,
-    "ammo": 39,
-    "seed": 1688530825,
-    "foes": 1015.429718,
-    "room": "2 2 plainright5,plainahead9"
+    "x": 19.64,
+    "z": 46.52,
+    "yaw": -0.701739,
+    "hp": 100,
+    "ammo": 24,
+    "seed": 41212308,
+    "foes": 1016.530212,
+    "room": "0 0 "
    },
    {
-    "x": 23.449402,
-    "z": 54.263363,
-    "yaw": -2.410424,
-    "hp": 82,
-    "ammo": 39,
-    "seed": 353341988,
-    "foes": 960.280653,
-    "room": "4 3 plainright2,plainahead9"
+    "x": 18.36,
+    "z": 46.681165,
+    "yaw": 1.497388,
+    "hp": 100,
+    "ammo": 28,
+    "seed": 3497367743,
+    "foes": 988.085541,
+    "room": "1 1 "
    },
    {
-    "x": 20.245606,
-    "z": 55.261137,
-    "yaw": -1.326591,
-    "hp": 46,
-    "ammo": 23,
-    "seed": 1601860728,
-    "foes": 839.757347,
-    "room": "2 1 plainright5,plainahead8"
+    "x": 15.430569,
+    "z": 51.934228,
+    "yaw": -0.548032,
+    "hp": 100,
+    "ammo": 31,
+    "seed": 2794014576,
+    "foes": 896.422947,
+    "room": "1 2 plainahead6,plainahead10"
    },
    {
-    "x": 48.236698,
-    "z": 54.458951,
-    "yaw": 0.393505,
-    "hp": 46,
-    "ammo": 0,
-    "seed": 2481884886,
-    "foes": 789.936154,
-    "room": "0 2 plainbehind23"
+    "x": 39.539896,
+    "z": 46.197457,
+    "yaw": -3.093732,
+    "hp": 78,
+    "ammo": 28,
+    "seed": 642742778,
+    "foes": 801.446154,
+    "room": "1 2 plainahead16"
    },
    {
-    "x": 45.279971,
-    "z": 52.533954,
-    "yaw": -0.605442,
-    "hp": 34,
-    "ammo": 0,
-    "seed": 514860379,
-    "foes": 733.243399,
-    "room": "1 1 plainbehind20"
+    "x": 37.036769,
+    "z": 44.279776,
+    "yaw": -2.55954,
+    "hp": 78,
+    "ammo": 16,
+    "seed": 1842472921,
+    "foes": 743.823708,
+    "room": "1 1 plainleft15"
    }
   ]
  },
  {
   "over": null,
   "tally": {
-   "shots": 67,
-   "good": 44,
-   "hits": 44,
-   "kills": 16,
-   "hurt": 6,
-   "goods": 12
+   "shots": 153,
+   "good": 67,
+   "hits": 68,
+   "kills": 30,
+   "hurt": 88,
+   "goods": 6
   },
   "told": {
-   "say": 201.557664,
-   "take": 832.347109,
-   "door": 540.269198,
-   "wake": 1172.362629,
-   "shot": 7383.17878,
-   "hit": 1950.199391,
-   "warn": 1904.460119,
-   "throw": 1557.913572,
-   "kill": 1020.391782,
-   "stick": 1295.842764,
-   "swap": 571.602673,
-   "thread": 97.940363,
-   "hurt": 98.542251
+   "say": 201.561386,
+   "take": 375.775378,
+   "door": 318.820352,
+   "wake": 1929.250233,
+   "shot": 8139.270463,
+   "warn": 4036.237977,
+   "hit": 2805.090098,
+   "throw": 3384.951968,
+   "hurt": 526.75478,
+   "kill": 1883.038324,
+   "stick": 3064.061606,
+   "thread": 248.241818,
+   "leap": 300.090493,
+   "swap": 195.778984
   },
   "out": [
    {
-    "x": 22.65911,
-    "z": 44.676531,
-    "yaw": -1.973779,
-    "hp": 100,
-    "ammo": 70,
-    "seed": 1256095043,
-    "foes": 862.333136,
-    "room": "0 2 plainleft4,plainahead9"
+    "x": 28.796318,
+    "z": 13.106072,
+    "yaw": 2.214462,
+    "hp": 88,
+    "ammo": 42,
+    "seed": 120306100,
+    "foes": 1133.28061,
+    "room": "3 0 combright2,shutbehind10,shutright12,plainahead18,plainahead26"
    },
    {
-    "x": 19.871619,
-    "z": 41.290816,
-    "yaw": 1.383581,
-    "hp": 100,
-    "ammo": 68,
-    "seed": 2072178004,
-    "foes": 684.173236,
-    "room": "4 1 plainbehind5,plainahead6"
+    "x": 23.628565,
+    "z": 32.602309,
+    "yaw": -1.065,
+    "hp": 88,
+    "ammo": 63,
+    "seed": 3151602056,
+    "foes": 1123.491907,
+    "room": "0 1 plainbehind7,plainleft16,combahead22,shutleft23,shutahead27"
    },
    {
-    "x": 33.843546,
-    "z": 48.970607,
-    "yaw": -0.014194,
+    "x": 30.24737,
+    "z": 39.197784,
+    "yaw": 0.378841,
+    "hp": 88,
+    "ammo": 33,
+    "seed": 3377061644,
+    "foes": 1009.428768,
+    "room": "5 3 plainright15"
+   },
+   {
+    "x": 36.362684,
+    "z": 41.898172,
+    "yaw": -0.315103,
+    "hp": 76,
+    "ammo": 0,
+    "seed": 1029720752,
+    "foes": 911.354446,
+    "room": "2 3 plainbehind16"
+   },
+   {
+    "x": 57.416535,
+    "z": 19.840757,
+    "yaw": 3.119577,
+    "hp": 30,
+    "ammo": 0,
+    "seed": 2575216577,
+    "foes": 800.34706,
+    "room": "3 3 plainleft10,shutahead16"
+   },
+   {
+    "x": 37.054256,
+    "z": 25.540546,
+    "yaw": 1.947573,
+    "hp": 30,
+    "ammo": 8,
+    "seed": 416368479,
+    "foes": 792.162909,
+    "room": "5 0 shutbehind15,combright17,plainahead22,plainright24,shutright25"
+   },
+   {
+    "x": 37.092594,
+    "z": 34.575751,
+    "yaw": 2.693248,
+    "hp": 27,
+    "ammo": 0,
+    "seed": 2872193662,
+    "foes": 784.385352,
+    "room": "0 0 plainahead19,shutright24,combright25,plainright28,shutright31"
+   }
+  ]
+ },
+ {
+  "over": null,
+  "tally": {
+   "shots": 59,
+   "good": 33,
+   "hits": 34,
+   "kills": 12,
+   "hurt": 0,
+   "goods": 9
+  },
+  "told": {
+   "say": 123.37863,
+   "take": 636.260223,
+   "door": 254.115666,
+   "wake": 1103.490373,
+   "shot": 7204.486366,
+   "hit": 1718.265445,
+   "kill": 906.964472,
+   "warn": 1462.18309,
+   "throw": 935.965861,
+   "stick": 687.833384,
+   "swap": 1428.81238,
+   "thread": 173.403855
+  },
+  "out": [
+   {
+    "x": 22.607543,
+    "z": 33.506419,
+    "yaw": 1.72006,
     "hp": 100,
     "ammo": 74,
-    "seed": 3016143359,
-    "foes": 597.937173,
-    "room": "0 1 plainbehind10"
+    "seed": 3031295959,
+    "foes": 886.998915,
+    "room": "0 2 plainahead6,plainright16,shutbehind23,combbehind23,shutbehind28"
    },
    {
-    "x": 43.309167,
-    "z": 47.016359,
-    "yaw": -0.007599,
+    "x": 35.36876,
+    "z": 42.031193,
+    "yaw": 1.876085,
     "hp": 100,
-    "ammo": 94,
-    "seed": 3016143359,
-    "foes": 597.885314,
-    "room": "0 1 plainbehind19"
+    "ammo": 52,
+    "seed": 1383977437,
+    "foes": 782.667067,
+    "room": "0 3 plainahead15"
    },
    {
-    "x": 57.139081,
-    "z": 19.550979,
-    "yaw": -0.767233,
+    "x": 41.127808,
+    "z": 54.598869,
+    "yaw": -2.255528,
     "hp": 100,
-    "ammo": 94,
-    "seed": 1353672237,
-    "foes": 544.301287,
-    "room": "0 3 plainright10,shutbehind16"
+    "ammo": 50,
+    "seed": 4024049911,
+    "foes": 745.23954,
+    "room": "0 2 plainahead16"
    },
    {
-    "x": 57.601667,
-    "z": 36.859858,
-    "yaw": -0.938178,
-    "hp": 94,
-    "ammo": 112,
-    "seed": 466071779,
-    "foes": 511.906174,
-    "room": "0 4 plainahead9"
+    "x": 26.940512,
+    "z": 55.121766,
+    "yaw": -2.523515,
+    "hp": 100,
+    "ammo": 66,
+    "seed": 2504613783,
+    "foes": 682.777282,
+    "room": "0 1 plainahead3"
+   },
+   {
+    "x": 28.642707,
+    "z": 50.155463,
+    "yaw": -0.906596,
+    "hp": 100,
+    "ammo": 106,
+    "seed": 3008567059,
+    "foes": 647.38743,
+    "room": "0 0 plainbehind5"
+   },
+   {
+    "x": 59.604546,
+    "z": 30.837969,
+    "yaw": -1.990318,
+    "hp": 100,
+    "ammo": 104,
+    "seed": 2752802271,
+    "foes": 634.096569,
+    "room": "0 1 plainright2"
    }
   ]
  }

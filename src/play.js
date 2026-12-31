@@ -1,5 +1,5 @@
 // ---- Playing: input, screens, and showing what the rules say happened ------------------------------------------------
-const LEVELS = ['@json levels/clocking-on.json'], SHIFTS = LEVELS.map(readLevel), SKILLS = ['easy', 'normal', 'hard'], local = text => text[LANG] ?? text.en;
+const LEVELS = ['@json levels/clocking-on.json', '@json levels/carding-room.json', '@json levels/weaving-shed.json', '@json levels/dye-house.json', '@json levels/boilers.json'], SHIFTS = LEVELS.map(readLevel), SKILLS = ['easy', 'normal', 'hard'], local = text => text[LANG] ?? text.en;
 for (const [key, value] of Object.entries({ gore: 'full', angle: 90, turn: 1, mouse: 1, help: 2, auto: false, pace: 1, marks: 'marks', music: true, keys: 'both' })) comfort[key] ??= value;
 let stage = 0, onward = false, round = null, level = null, skill = saved.get('skill', 1), from = null, kept = null, time60 = 0, spin = 0, chart = false, triggerFree = false, chartInk = null;
 const playing_ = () => round, before = { x: 0, z: 0, yaw: 0, foes: [] }, view = { x: 0, y: 0, z: 0, yaw: 0 }, wants = { pick: 0, next: false, use: false, back: false };

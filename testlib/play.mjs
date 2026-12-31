@@ -4,9 +4,11 @@ import { readLevel } from '../src/level.js';
 import { playOut } from './bot.js';
 
 const [file = 'src/levels/clocking-on.json', count = 20, only = 'all'] = process.argv.slice(2), level = readLevel(JSON.parse(fs.readFileSync(file, 'utf8')));
+// What a player has when a later level begins: BARE=1 starts with only the hook and the tack gun.
+const gear = file.includes('clocking-on') || process.env.BARE ? null : { arms: file.includes('carding') ? [0, 1, 2] : [0, 1, 2, 3], ammo: { tacks: 100, rags: 16, bobbins: file.includes('carding') ? 0 : 80 }, pad: 25 };
 const mid = list => list.sort((a, b) => a - b)[list.length >> 1] ?? 0, add = (sum, more) => { for (const [k, v] of Object.entries(more)) sum[k] = (sum[k] ?? 0) + v; return sum; };
 for (const skill of only === 'all' ? [0, 1, 2] : [Number(only)]) {
-  const all = []; for (let seed = 1; seed <= count; seed++) all.push(playOut(level, skill, seed));
+  const all = []; for (let seed = 1; seed <= count; seed++) all.push(playOut(level, skill, seed, { gear }));
   const won = all.filter(a => a.won), lost = all.filter(a => a.over === 'lost'), late = all.filter(a => !a.over), n = all.length;
   console.log(JSON.stringify({
     skill: ['easy', 'normal', 'hard'][skill], rounds: n, won: `${Math.round(won.length / n * 100)}%`, unfinished: late.length, seconds: Math.round(mid(won.map(a => a.t))), foes: all[0].r.foes.length, kills: mid(won.map(a => a.kills)),

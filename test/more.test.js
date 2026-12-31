@@ -64,6 +64,7 @@ test('dye scalds twice a second until it is let out', () => {
 });
 test('a way that leads only through dye is no way, unless the dye can be let out first', () => {
   const through = plan => explore(level(plan, put(dots(plan), [[1, 1, '@']]), POOL)).list.some(([c]) => plan.join('')[c] === 'X'); assert.ok(!through(['#########', '#aappqqX#', '#########'])); assert.ok(through(['#########', '#qaappaX#', '#########']));
+  const plan = ['#########', '#aappqqX#', '#########']; assert.ok(!explore(level(plan, put(dots(plan), [[1, 1, '@']]), { areas: POOL.areas })).list.some(([c]) => plan.join('')[c] === 'X'), 'dye that nothing lets out');
 });
 test('a door that opens when somebody falls can be opened once you can reach them', () => {
   const plan = ['###########', '#aaaaaaWaX#', '###########'], made = (marks, cause) => level(plan, put(dots(plan), [[1, 1, '@'], ...marks]), { things: { ...THINGS, t: { item: 'tacks' } }, events: [{ when: { [cause]: 'dummy' }, then: [{ open: 'W' }] }] });
