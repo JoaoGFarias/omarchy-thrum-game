@@ -41,13 +41,13 @@ function loomMusic(danger, on) {
   const now = _audio.currentTime; if (LOOM.next < now) LOOM.next = now + 0.05;
   while (LOOM.next < now + 0.18) {
     const t = LOOM.next, b = LOOM.beat % 14, count = Math.floor(LOOM.beat / 14), bar = count % 8, P = PARTS[FORM[Math.floor(count / 8) % 4]]; if (b === 0) LOOM.layer = Math.max(danger, LOOM.layer - 1); const root = 41.2 * P.roots[bar], note = ch => root * 2 ** (parseInt(ch, 13) / 12), v = (kind, f0, f1, len, vol) => voice(LOOM.bus, kind, f0, f1, len, vol, t);
-    if (b === 0 && bar % 2 === 0) for (const [kind, k, vol] of [['triangle', 2, 0.1], ['triangle', 3.01, 0.07], ['sine', 4.76, 0.045]]) hum(kind, 41.2 * P.roots[bar] * k, LOOMBEAT * 30, vol, t);
+    if (b === 0 && bar % 2 === 0) for (const [kind, k, vol] of [['triangle', 2, 0.1], ['triangle', 3.01, 0.07], ['sine', 4.76, 0.045]]) hum(kind, 41.2 * P.roots[bar] * k, LOOMBEAT * 48, vol, t);
     if (P.shuttle[b] === 'x') v('hiss', 2600, 1300, 0.045, 0.13); if (P.beater[b] === 'x') { v('hiss', 520, 240, 0.09, 0.26); v('triangle', 150, 95, 0.07, 0.13); }
     if (LOOM.layer > 0 && P.bass[b] !== '.') { const f = note(P.bass[b]); voice(LOOM.grit, 'sawtooth', f, f, 0.2, 0.6, t); v('sine', f, f, 0.22, 0.32); }
     if (LOOM.layer > 1) { if (P.kick[b] === 'x') v('sine', 130, 40, 0.16, 0.6); if (P.snare[b] === 'x') { v('hiss', 1900, 700, 0.12, 0.42); v('triangle', 210, 140, 0.08, 0.2); } }
     if (LOOM.layer > 1 && bar === 7 && ROLL[b] === 'x') v('hiss', 2300, 900, 0.07, 0.16 + b * 0.015);
     if (LOOM.layer > 2 && P.comb[b] === 'x') v('hiss', 7200, 5200, 0.03, 0.12);
-    if (LOOM.layer > 2 && bar % 4 > 1 && P.lead[b] !== '.') { const f = note(P.lead[b]) * 4; voice(LOOM.grit, 'square', f, f, 0.24, 0.24, t); }
+    if (LOOM.layer > 2 && bar % 4 > 1 && P.lead[b] !== '.') { const f = note(P.lead[b]) * 4; voice(LOOM.grit, 'square', f, f, 0.24, 0.4, t); }
     LOOM.next += LOOMBEAT; LOOM.beat++;
   }
 }

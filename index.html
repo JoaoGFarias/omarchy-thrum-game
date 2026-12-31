@@ -1070,6 +1070,7 @@ function onTarget(r, extra = HELP[r.how.help]) {
   for (const f of r.foes) {
     if (f.mode === 'dead') continue;
     const d = Math.hypot(f.x - me.x, f.z - me.z), off = Math.abs(turnTo(me.yaw, Math.atan2(f.z - me.z, f.x - me.x))), room = Math.atan2(f.r, d) + extra;
+    // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
     if (d > SHOT || off > room || off >= least || !clear(r.level, r.doors, from, chest(f))) continue;
     best = f; least = off;
   }
@@ -1099,20 +1100,22 @@ function fire(r, out) {
   if (r.tally.hits > before) r.tally.good++;
 }
 function swing(r, arm, shot, out) {
+  // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
   const { me } = r, near = r.foes.filter(f => f.mode !== 'dead' && Math.hypot(f.x - me.x, f.z - me.z) - f.r < arm.reach - 0.4 && Math.abs(f.y - me.y) < 1.3 && Math.abs(turnTo(me.yaw, Math.atan2(f.z - me.z, f.x - me.x))) < arm.arc && clear(r.level, r.doors, { x: me.x, y: me.y + 1.2, z: me.z }, chest(f)));
   for (const f of near) { r.tally.hits++; const c = chest(f); shot.ends.push({ ...c, n: null, what: 'foe' }); hurtFoe(r, f, arm.damage, null, [Math.cos(me.yaw) * arm.push, Math.sin(me.yaw) * arm.push], out); }
   if (near.length) return;
   const wall = ray(r.level, r.doors, me.x, me.y + 1.3, me.z, Math.cos(me.yaw), 0, Math.sin(me.yaw), arm.reach - 0.6);
   if (wall.what) shot.ends.push({ x: wall.x, y: wall.y, z: wall.z, n: [wall.nx, wall.ny, wall.nz], what: wall.what });
 }
-// The first foe a line meets before far, as an upright cylinder, and how far away.
+// The first foe a line meets before far, as an upright cylinder, and how far away. A line that goes by has no such
+// point: the root of a negative number, which is less and more than nothing.
 function firstFoe(r, o, d, far) {
   let best = null, t = far; const flat = d[0] ** 2 + d[2] ** 2;
   for (const f of r.foes) {
     if (f.mode === 'dead') continue;
     const px = o.x - f.x, pz = o.z - f.z, half = px * d[0] + pz * d[2], root = half * half - flat * (px * px + pz * pz - f.r * f.r);
-    if (root < 0) continue;
     const at = Math.max(0, (-half - Math.sqrt(root)) / flat), y = o.y + d[1] * at;
+    // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
     if (half < 0 && at < t && y > f.y - 0.1 && y < f.y + KINDS[f.kind].tall + 0.1) { best = f; t = at; }
   }
   return [best, t];
@@ -2044,13 +2047,13 @@ function loomMusic(danger, on) {
   const now = _audio.currentTime; if (LOOM.next < now) LOOM.next = now + 0.05;
   while (LOOM.next < now + 0.18) {
     const t = LOOM.next, b = LOOM.beat % 14, count = Math.floor(LOOM.beat / 14), bar = count % 8, P = PARTS[FORM[Math.floor(count / 8) % 4]]; if (b === 0) LOOM.layer = Math.max(danger, LOOM.layer - 1); const root = 41.2 * P.roots[bar], note = ch => root * 2 ** (parseInt(ch, 13) / 12), v = (kind, f0, f1, len, vol) => voice(LOOM.bus, kind, f0, f1, len, vol, t);
-    if (b === 0 && bar % 2 === 0) for (const [kind, k, vol] of [['triangle', 2, 0.1], ['triangle', 3.01, 0.07], ['sine', 4.76, 0.045]]) hum(kind, 41.2 * P.roots[bar] * k, LOOMBEAT * 30, vol, t);
+    if (b === 0 && bar % 2 === 0) for (const [kind, k, vol] of [['triangle', 2, 0.1], ['triangle', 3.01, 0.07], ['sine', 4.76, 0.045]]) hum(kind, 41.2 * P.roots[bar] * k, LOOMBEAT * 48, vol, t);
     if (P.shuttle[b] === 'x') v('hiss', 2600, 1300, 0.045, 0.13); if (P.beater[b] === 'x') { v('hiss', 520, 240, 0.09, 0.26); v('triangle', 150, 95, 0.07, 0.13); }
     if (LOOM.layer > 0 && P.bass[b] !== '.') { const f = note(P.bass[b]); voice(LOOM.grit, 'sawtooth', f, f, 0.2, 0.6, t); v('sine', f, f, 0.22, 0.32); }
     if (LOOM.layer > 1) { if (P.kick[b] === 'x') v('sine', 130, 40, 0.16, 0.6); if (P.snare[b] === 'x') { v('hiss', 1900, 700, 0.12, 0.42); v('triangle', 210, 140, 0.08, 0.2); } }
     if (LOOM.layer > 1 && bar === 7 && ROLL[b] === 'x') v('hiss', 2300, 900, 0.07, 0.16 + b * 0.015);
     if (LOOM.layer > 2 && P.comb[b] === 'x') v('hiss', 7200, 5200, 0.03, 0.12);
-    if (LOOM.layer > 2 && bar % 4 > 1 && P.lead[b] !== '.') { const f = note(P.lead[b]) * 4; voice(LOOM.grit, 'square', f, f, 0.24, 0.24, t); }
+    if (LOOM.layer > 2 && bar % 4 > 1 && P.lead[b] !== '.') { const f = note(P.lead[b]) * 4; voice(LOOM.grit, 'square', f, f, 0.24, 0.4, t); }
     LOOM.next += LOOMBEAT; LOOM.beat++;
   }
 }

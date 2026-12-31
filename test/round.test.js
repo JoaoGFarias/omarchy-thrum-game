@@ -34,6 +34,20 @@ test('a line passes over, behind and beside whoever isn’t in it', () => { cons
 test('tools change by number or in turn, and only those you have', () => { const r = room([[1, 3, '@']]); assert.equal(play(r, { pick: 1 })[0].arm, 'hook'); assert.equal(play(r, { pick: 3 }).length, 0); assert.equal(play(r, { pick: 1 }).length, 0); play(r, { next: true }); assert.equal(ARMS[r.me.arm].id, 'tack-gun'); play(r, { next: true }); assert.equal(r.me.arm, 0); });
 test('it can fire by itself when it is on someone', () => { const r = room([[1, 3, '@'], [9, 3, 'r']], { auto: true }); assert.ok(kindsOf(play(r)).includes('shot')); const h = room([[1, 3, '@'], [9, 3, 'r']], { auto: true }); h.me.arm = 0; assert.ok(!kindsOf(play(h)).includes('shot')); h.foes[0].x = h.me.x + 1.5; assert.ok(kindsOf(play(h)).includes('shot')); });
 
+test('the hook reaches 2.3 m and a foe’s width, on one height, and shoves what it hits', () => {
+  const swing = (dx, dy = 0, up = 0, yaw = 0, x = 9) => { const r = room([[4, 3, '@'], [6, 3, 'p']]), f = r.foes[0]; Object.assign(r.me, { x, y: up, yaw, arm: 0 }); Object.assign(f, { x: x + Math.cos(yaw) * dx, z: r.me.z + Math.sin(yaw) * dx, y: up + dy }); const out = []; fire(r, out); return { r, f, shot: out[0], hit: out.find(e => e.type === 'hit') }; };
+  assert.ok(swing(2.7).hit); assert.ok(!swing(2.9).hit); assert.ok(swing(2, 1.2).hit); assert.ok(!swing(2, 1.4).hit); assert.ok(swing(2, 0, 2).hit);
+  const { r, f, shot, hit } = swing(2, 0, 0, Math.PI / 2); assert.deepEqual(shot.ends, [{ ...chest(f), n: null, what: 'foe' }]); near(hit.push[0], 0, 1e-9); near(hit.push[1], 3.5, 1e-9); near(swing(2).hit.push[0], 3.5, 1e-9); assert.deepEqual([r.tally.shots, r.tally.hits, r.tally.good], [1, 1, 1]); assert.deepEqual(r.me.ammo, { tacks: 50, rags: 0 });
+  assert.equal(swing(1.3, 0, 0, 0, 28.2).shot.ends.length, 1); const wall = swing(-5, 0, 0, 0, 28.2).shot.ends; assert.equal(wall.length, 1); assert.deepEqual([wall[0].n[0], wall[0].n[1], wall[0].what], [-1, 0, 'wall']); assert.equal(swing(-5, 0, 0, 0, 27.6).shot.ends.length, 0);
+});
+test('a tack ends where it should, and hits only at the height of the figure', () => {
+  const shoot = (y, yaw = 0) => { const r = room([[1, 3, '@'], [6, 3, 'p']], { help: 0 }), out = []; r.foes[0].y = y; r.me.yaw = yaw; fire(r, out); return out; };
+  const end = shoot(0)[0].ends[0]; assert.deepEqual([end.what, end.n], ['foe', null]); near(end.x, 12.5, 0.02); const south = shoot(0, Math.PI / 2)[0].ends[0]; near(south.z, 16, 1e-6); near(south.x, 3, 1e-6); assert.deepEqual(south.n.map(v => v + 0), [0, 0, -1]);
+  const over = y => { const r = room([[1, 3, '@'], [6, 3, 'p'], [11, 3, 'p']], { help: 0 }), out = [], [a, b] = r.foes; [a.x, b.x] = [b.x, a.x]; b.y = y; fire(r, out); return out.find(e => e.type === 'hit').id === b.id; }; assert.deepEqual([over(0), over(1.35), over(1.75)], [true, true, false]);
+});
+test('nobody is aimed at beyond 60 m, and of two in one line the first is meant', () => { const wide = ['#'.repeat(40), `#${'a'.repeat(37)}X#`, '#'.repeat(40)], far = x => onTarget(room([[1, 1, '@'], [x, 1, 'r']], {}, {}, wide)); assert.ok(far(30)); assert.equal(far(35), null); assert.equal(onTarget(room([[1, 1, '@'], [5, 1, 'r'], [9, 1, 'o']], {}, {}, wide)).kind, 'remnant'); });
+test('the last tack is followed by a click', () => { const r = room([[1, 3, '@']]); r.me.ammo.tacks = 1; assert.deepEqual(kindsOf(play(r, { fire: true }, 40)), ['shot', 'empty']); });
+
 // ---- The Seconds
 test('a figure that sees you wakes, shows its attack, throws, and the pins hurt', () => { const r = room([[1, 3, '@'], [7, 3, 'r']]), woke = until(r, 'wake'); assert.equal(woke.kind, 'remnant'); const warned = until(r, 'warn'), t = r.t; assert.equal(warned.lasts, 0.5); until(r, 'throw'); near(r.t - t, 0.5, 0.03); assert.equal(until(r, 'hurt').damage, 12); assert.equal(r.me.hp, 88); });
 test('a sidestep is enough to let pins go by', () => { const r = room([[1, 3, '@'], [7, 3, 'r']]); until(r, 'throw'); const out = play(r, { side: 1 }, 20); out.push(...play(r, {}, 170)); assert.ok(!kindsOf(out).includes('hurt')); assert.ok(kindsOf(out).includes('stick')); });

@@ -23,6 +23,7 @@ export function onTarget(r, extra = HELP[r.how.help]) {
   for (const f of r.foes) {
     if (f.mode === 'dead') continue;
     const d = Math.hypot(f.x - me.x, f.z - me.z), off = Math.abs(turnTo(me.yaw, Math.atan2(f.z - me.z, f.x - me.x))), room = Math.atan2(f.r, d) + extra;
+    // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
     if (d > SHOT || off > room || off >= least || !clear(r.level, r.doors, from, chest(f))) continue;
     best = f; least = off;
   }
@@ -52,20 +53,22 @@ export function fire(r, out) {
   if (r.tally.hits > before) r.tally.good++;
 }
 function swing(r, arm, shot, out) {
+  // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
   const { me } = r, near = r.foes.filter(f => f.mode !== 'dead' && Math.hypot(f.x - me.x, f.z - me.z) - f.r < arm.reach - 0.4 && Math.abs(f.y - me.y) < 1.3 && Math.abs(turnTo(me.yaw, Math.atan2(f.z - me.z, f.x - me.x))) < arm.arc && clear(r.level, r.doors, { x: me.x, y: me.y + 1.2, z: me.z }, chest(f)));
   for (const f of near) { r.tally.hits++; const c = chest(f); shot.ends.push({ ...c, n: null, what: 'foe' }); hurtFoe(r, f, arm.damage, null, [Math.cos(me.yaw) * arm.push, Math.sin(me.yaw) * arm.push], out); }
   if (near.length) return;
   const wall = ray(r.level, r.doors, me.x, me.y + 1.3, me.z, Math.cos(me.yaw), 0, Math.sin(me.yaw), arm.reach - 0.6);
   if (wall.what) shot.ends.push({ x: wall.x, y: wall.y, z: wall.z, n: [wall.nx, wall.ny, wall.nz], what: wall.what });
 }
-// The first foe a line meets before far, as an upright cylinder, and how far away.
+// The first foe a line meets before far, as an upright cylinder, and how far away. A line that goes by has no such
+// point: the root of a negative number, which is less and more than nothing.
 function firstFoe(r, o, d, far) {
   let best = null, t = far; const flat = d[0] ** 2 + d[2] ** 2;
   for (const f of r.foes) {
     if (f.mode === 'dead') continue;
     const px = o.x - f.x, pz = o.z - f.z, half = px * d[0] + pz * d[2], root = half * half - flat * (px * px + pz * pz - f.r * f.r);
-    if (root < 0) continue;
     const at = Math.max(0, (-half - Math.sqrt(root)) / flat), y = o.y + d[1] * at;
+    // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
     if (half < 0 && at < t && y > f.y - 0.1 && y < f.y + KINDS[f.kind].tall + 0.1) { best = f; t = at; }
   }
   return [best, t];
