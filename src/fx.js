@@ -11,7 +11,7 @@ function buildFx() {
     vertexShader: `attribute float size, soft; attribute vec3 color, v; varying vec3 vC; varying float vFar, vSoft, vLong; varying vec2 vWay; uniform float uTall;
       void main() {
         vC = color; vSoft = soft; vec4 p = modelViewMatrix * vec4(position, 1.0), q = modelViewMatrix * vec4(position + v * 0.03, 1.0); vFar = -p.z; vec2 way = q.xy / max(0.2, -q.z) - p.xy / max(0.2, -p.z); float len = length(way) * max(0.2, -p.z);
-        vLong = soft > 0.5 ? 1.0 : 1.0 + min(2.6, len / max(0.01, size)); vWay = len > 0.0001 ? normalize(way) : vec2(1.0, 0.0); gl_PointSize = clamp(size * uTall / max(0.2, -p.z), 0.0, mix(16.0, 150.0, soft)) * vLong; gl_Position = projectionMatrix * p;
+        vLong = soft > 0.5 ? 1.0 : 1.0 + min(2.6, len / max(0.01, size)); vWay = len > 0.0001 ? normalize(way) : vec2(1.0, 0.0); gl_PointSize = clamp(size * uTall / max(0.2, -p.z), 0.0, mix(9.0, 150.0, soft) * uTall / 648.0) * vLong; gl_Position = projectionMatrix * p;
       }`,
     fragmentShader: `varying vec3 vC; varying float vFar, vSoft, vLong; varying vec2 vWay; uniform vec3 uMist; uniform vec2 uFar;
       void main() {
@@ -44,11 +44,11 @@ function splat() {
   for (let i = 0; i < 34; i++) { const t = dice(i, 4) * Math.PI * 2, far = 70 + dice(i, 5) * 48; drop(128 + Math.cos(t) * far, 128 + Math.sin(t) * far, 1.5 + dice(i, 6) * 5); x.lineWidth = 2 + dice(i, 7) * 3; if (i % 3 === 0) { x.beginPath(); x.moveTo(128 + Math.cos(t) * 50, 128 + Math.sin(t) * 50); x.lineTo(128 + Math.cos(t) * far, 128 + Math.sin(t) * far); x.stroke(); } }
   return new THREE.CanvasTexture(c);
 }
-const loose = () => Math.random() - 0.5;
+const FRESH = tone(PALETTE.red, '#b00018', 0.6), loose = () => Math.random() - 0.5;
 // n drops from a point, thrown along (dx, dy, dz) and spread.
 function spray(x, y, z, [dx, dy, dz], n, { color = null, size = 0.055, spread = 3, life = 0.9, heavy = 13, wet = true } = {}) {
-  const d = fx.drops, hues = gory() ? [BLOOD, GORE, PALETTE.red] : [PALETTE.yellow, LINEN, PALETTE.cyan]; if (calm()) n = Math.ceil(n / 2);
-  for (let k = 0; k < n; k++) { const i = d.next = (d.next + 1) % DROPS, j = i * 3, far = Math.random(); d.at[j] = x; d.at[j + 1] = y; d.at[j + 2] = z; d.v[j] = dx * (0.3 + far) + loose() * spread; d.v[j + 1] = dy * (0.3 + far) + loose() * spread + 1; d.v[j + 2] = dz * (0.3 + far) + loose() * spread; d.life[i] = life * (0.6 + Math.random() * 0.8); d.size[i] = size * (0.5 + Math.random()); d.heavy[i] = heavy; d.soft[i] = heavy <= 1 ? 1 : 0; d.wet[i] = wet && color === null ? 1 : 0; _c.set(color ?? hues[k % 3]); _c.toArray(d.color, j); }
+  const d = fx.drops, hues = gory() ? [BLOOD, GORE, FRESH] : [PALETTE.yellow, LINEN, PALETTE.cyan]; if (calm()) n = Math.ceil(n / 2);
+  for (let k = 0; k < n; k++) { const i = d.next = (d.next + 1) % DROPS, j = i * 3, far = Math.random(); d.at[j] = x; d.at[j + 1] = y; d.at[j + 2] = z; d.v[j] = dx * (0.3 + far) + loose() * spread; d.v[j + 1] = dy * (0.3 + far) + loose() * spread + 1; d.v[j + 2] = dz * (0.3 + far) + loose() * spread; d.life[i] = life * (0.6 + Math.random() * 0.8); d.size[i] = size * (heavy <= 1 ? 1 : 0.65) * (0.4 + Math.random() ** 2 * 1.3); d.heavy[i] = heavy; d.soft[i] = heavy <= 1 ? 1 : 0; d.wet[i] = wet && color === null ? 1 : 0; _c.set(color ?? hues[k % 3]); _c.toArray(d.color, j); }
 }
 function stain(x, y, z, n, size, { slow = 0, color = null } = {}) {
   const s = fx.stains, i = s.next = (s.next + 1) % STAINS; _o.position.set(x + n.x * 0.015, y + n.y * 0.015, z + n.z * 0.015); _v.copy(_o.position).add(n); _o.up.set(0, Math.abs(n.y) > 0.9 ? 0 : 1, Math.abs(n.y) > 0.9 ? 1 : 0); _o.lookAt(_v); _o.rotateZ(Math.random() * 6.28); _o.scale.set(size, size * (0.8 + Math.random() * 0.4), 1); _o.updateMatrix(); s.mesh.setMatrixAt(i, _o.matrix); s.mesh.instanceMatrix.needsUpdate = true;

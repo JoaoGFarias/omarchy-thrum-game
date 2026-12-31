@@ -19,16 +19,19 @@ export function begin(level, how, seed) {
     foes: level.foes.filter(there).map(newFoe), goods: level.goods.filter(there).map((g, i) => ({ id: i, sort: g.sort, what: g.what, x: g.x, y: g.y, z: g.z, gone: false })),
     tally: { shots: 0, good: 0, hits: 0, kills: 0, hurt: 0, goods: 0 },
   };
-  look(r, []);
+  mapped(r);
   return r;
 }
 // What isn't kept, because it follows from the rest: the map to the player.
 const MAPS = new WeakMap();
-function look(r, out) {
-  const { level, me } = r, here = cellOf(level, me.x, me.z), open = r.doors.reduce((n, d) => n * 2 + (d >= AJAR ? 1 : 0), 0), zone = level.zone[here];
+function mapped(r) {
+  const { level, me } = r, open = r.doors.reduce((n, d) => n * 2 + (d >= AJAR ? 1 : 0), 0);
   const kept = MAPS.get(r) ?? { map: new Uint16Array(level.n) };
   const stand = footing(level, r.doors, me.x, me.z); if (kept.here !== stand || kept.open !== open) { flood(level, r.doors, stand, false, kept.map); kept.here = stand; kept.open = open; MAPS.set(r, kept); }
   r.map = kept.map;
+}
+function look(r, out) {
+  mapped(r); const { level, me } = r, here = cellOf(level, me.x, me.z), zone = level.zone[here];
   if (!r.seen[zone]) {
     r.seen[zone] = true;
     if (level.zones[zone].secret) { r.found++; out.push({ type: 'secret', x: me.x, y: me.y, z: me.z }); }

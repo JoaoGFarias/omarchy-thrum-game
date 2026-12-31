@@ -101,7 +101,7 @@ function woven(skin, kind = 'wall') {
           vLit = uLit; vWay = uWay;
         #endif
         #ifdef CROWD
-          vLit = iLit; vWay = iWay; vState = iState; vDye = iState.z > 1.5 ? vDye.brg : iState.z > 0.5 ? mix(vDye.gbr, vDye, 0.25) : vDye;   // the same patches in other colours
+          vLit = iLit; vWay = iWay; vState = iState; float strong = smoothstep(0.12, 0.3, max(vDye.r, max(vDye.g, vDye.b)) - min(vDye.r, min(vDye.g, vDye.b))); vDye = mix(vDye, iState.z > 1.5 ? vDye.brg : iState.z > 0.5 ? vDye.gbr : vDye, strong);   // the same patches in other colours, the linen as it is
         #endif
         gl_Position = projectionMatrix * viewMatrix * at;
         #ifdef HAND

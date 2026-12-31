@@ -84,3 +84,4 @@ test('a kept round that can’t be true is refused', () => {
   const nan = fresh(); nan.t = NaN; assert.equal(resume(l, nan), null);
 });
 test('chance is even, and comes from the seed', () => { const r = { seed: 1 }, all = Array.from({ length: 4000 }, () => chance(r)); near(all.reduce((a, b) => a + b) / 4000, 0.5, 0.02); assert.ok(all.every(v => v >= 0 && v < 1)); assert.equal(chance({ seed: 1 }), all[0]); assert.equal(begin(level(HALL, put(none, [[1, 1, '@']])), {}, 7).how.skill, 1); assert.equal(armOf('hook'), 0); assert.ok(KINDS.remnant.hp < KINDS.piecer.hp); });
+test('what is said where you begin is said at the first step, once', () => { const r = room([[1, 3, '@']], {}, { events: [{ when: { enter: 'a' }, then: [{ say: { en: 'Hello.' } }] }] }); assert.deepEqual(kindsOf(play(r, {}, 30)).filter(t => t === 'say'), ['say']); });
