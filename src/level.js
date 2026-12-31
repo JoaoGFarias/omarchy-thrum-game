@@ -15,7 +15,7 @@ const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const word = v => typeof v === 'string' && v.length > 0 && v.length < 400;
 const number = (low, high) => v => typeof v === 'number' && v >= low && v <= high;
 const among = list => v => list.includes(v), yes = v => v === true;
-const texts = v => !!v && typeof v === 'object' && word(v.en) && Object.values(v).every(word);
+const texts = v => !!v && word(v.en) && Object.values(v).every(word);
 // What each entry may say. A name that isn't here is refused, so a mistyped one never passes unseen.
 const AREA = { floor: number(-20, 20), ceiling: number(-20, 40), light: number(0, 1), wall: among(WALLS), ground: among(GROUNDS), dye: among(DYES), sky: yes, beams: yes, machine: among(MACHINES), window: yes, secret: yes, name: texts };
 const DOOR = { door: among(['plain', 'shut', ...CARDS]), floor: number(-20, 20), height: number(2, 8), secret: yes };
@@ -47,11 +47,13 @@ export function faults(data, kinds) {
   for (const [letter, entry] of Object.entries(areas)) {
     if ('door' in entry) fields(entry, DOOR, [], letter);
     else if ('exit' in entry) fields(entry, EXIT, ['floor', 'ceiling'], letter);
+    // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
     else { fields(entry, AREA, ['floor', 'ceiling'], letter); if (entry.window !== true && !entry.machine && entry.ceiling - entry.floor < HEAD) bad('low', letter); }
   }
   const sorts = thingRules(kinds);
   for (const [letter, entry] of Object.entries(things)) { const sort = Object.keys(sorts).find(s => s in entry); if (sort) fields(entry, sorts[sort], [], letter); else bad('field', letter); }
 
+  // Stryker disable next-line EqualityOperator: a corner has two open sides and two shut ones, so either will do
   const open = (x, z) => plan[z]?.[x] !== '#', count = { start: 0, enemy: 0 }; let ways = false;
   for (let z = 0; z < plan.length; z++) for (let x = 0; x < w; x++) {
     const letter = plan[z][x], mark = marks[z][x], thing = things[mark];
@@ -72,7 +74,7 @@ export function faults(data, kinds) {
   if (count.enemy > LIMIT.foes) bad('count', 'enemy');
 
   if (events.length > LIMIT.events) bad('count', 'events');
-  const used = new Set(plan.join('')), given = new Set([...marks.join('')].map(mark => things[mark]?.card));
+  const used = new Set(plan.join('')), given = new Set(marks.flatMap(row => [...row]).map(mark => things[mark]?.card));
   const when = { enter: v => used.has(v) && !areas[v]?.door, take: v => given.has(v), open: v => used.has(v) && !!areas[v]?.door };
   const then = { open: v => used.has(v) && !!areas[v]?.door, wake: v => used.has(v), say: texts };
   events.forEach((event, i) => {

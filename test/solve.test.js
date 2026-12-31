@@ -40,8 +40,9 @@ test('columns, ledges and low ceilings stop the solver as they stop a player', (
   assert.ok(why(row('aaaaX', '@.i..', [])).includes('no way out')); assert.ok(why(row('aahaX', '@....', [])).includes('no way out')); const low = { areas: { l: { floor: 1, ceiling: 2.6, window: true } } }; assert.ok(why(row('aulaX', '@....', [], low)).includes('no way out')); assert.deepEqual(why(row('aulaX', '@....', [], { areas: { l: { floor: 1, ceiling: 3, window: true } } })), []);
 });
 test('the states are counted exactly: where you stand times what you hold', () => {
+  assert.deepEqual(explore(row('aaX', '@..', [])).list, [[6, 0], [7, 0], [8, 0]]); assert.deepEqual(explore(row('aXa', '@..', [])).list, [[6, 0], [7, 0]]);
   const l = row('aaCaX', '@*...', []), { list, from } = explore(l); assert.deepEqual(list, [[8, 0], [9, 1], [10, 1], [8, 1], [11, 1], [12, 1]]); assert.deepEqual(from[1], [0, 2, 3]); const s = solve(l); assert.deepEqual([s.ok, s.states, s.steps, s.secrets], [true, 6, 4, 0]);
-  const two = solve(level(['######', '#aaaX#', '#S####', '#ss###', '######'], ['......', '.@....', '......', '...i..', '......'])); assert.deepEqual([two.faults, two.secrets], [[], 1]);
+  const two = solve(level(['######', '#aaaX#', '#S####', '#ss###', '######'], ['......', '.@....', '......', '..i...', '......'])); assert.deepEqual([two.faults, two.secrets], [[], 1]);
 });
 test('supplies are counted stage by stage, and by difficulty', () => {
   const l = row('aaaaaaCaaX', '@*tJr.....', [], { things: { J: { item: 'tacks', from: 'hard' }, r: { enemy: 'remnant' } } }), s = solve(l).supplies; assert.deepEqual(s.map(x => x.stages), [840, 840, 1080].map(n => [{ given: 600, met: 0 }, { given: n, met: 25 }])); assert.deepEqual(s.map(x => x.least), [840 / 25, 840 / 25, 1080 / 25]);
