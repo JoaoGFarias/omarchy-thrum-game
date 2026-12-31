@@ -13,7 +13,7 @@ const DIP = Object.fromEntries(['red', 'orange', 'yellow', 'green', 'cyan', 'blu
 const _dim = DARK ? '#000000' : '#ffffff', NIGHT = DARK ? tone(PALETTE.background, '#000000', 0.25) : tone(PALETTE.background, '#ffffff', 0.2);
 const HUES = {
   brick: tone(tone(PALETTE.red, PALETTE.orange, 0.55), DARK ? tone(PALETTE.muted, '#5a2418', 0.55) : '#f4efe8', DARK ? 0.55 : 0.5), mortar: tone(PALETTE.foreground, DARK ? PALETTE.background : '#ffffff', 0.62),
-  plank: tone(tone(PALETTE.orange, PALETTE.yellow, 0.5), DARK ? PALETTE.muted : '#f2ead8', DARK ? 0.4 : 0.52), tile: tone(PALETTE.foreground, DARK ? '#ffffff' : '#ffffff', DARK ? 0.12 : 0.72), plaster: tone(PALETTE.foreground, DARK ? PALETTE.yellow : '#ffffff', DARK ? 0.25 : 0.7),
+  plank: tone(tone(PALETTE.orange, PALETTE.yellow, 0.5), DARK ? tone(PALETTE.muted, '#76583a', 0.6) : '#f2ead8', DARK ? 0.62 : 0.52), tile: tone(PALETTE.foreground, DARK ? '#ffffff' : '#ffffff', DARK ? 0.12 : 0.72), plaster: tone(PALETTE.foreground, DARK ? PALETTE.yellow : '#ffffff', DARK ? 0.25 : 0.7),
   flags: tone(PALETTE.foreground, DARK ? PALETTE.muted : '#ffffff', DARK ? 0.45 : 0.5), cobbles: tone(tone(PALETTE.blue, PALETTE.foreground, 0.72), DARK ? PALETTE.muted : '#ffffff', 0.4), iron: tone(PALETTE.muted, DARK ? PALETTE.foreground : '#30323c', DARK ? 0.35 : 0.55),
 };
 const BLOOD = tone(PALETTE.red, '#7a0010', 0.55), GORE = tone(PALETTE.red, '#3a0008', 0.62), BRASS = tone(PALETTE.yellow, PALETTE.orange, 0.35), LINEN = DARK ? tone(PALETTE.foreground, PALETTE.yellow, 0.3) : tone(PALETTE.foreground, PALETTE.yellow, 0.35);

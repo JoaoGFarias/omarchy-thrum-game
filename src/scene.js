@@ -86,6 +86,8 @@ function weave(level) {
       }
       if (level.ceil[next] < ceil - 0.01 && !area(next).machine) panel(o, along, n, Math.max(level.ceil[next], floor), ceil, wall, dye, floor, ceil, a.sky);
     });
+    // The way out is edged with light, on the floor and overhead.
+    if (level.exit[c]) SIDE.forEach(([dx, dz]) => { const next = c + dx + dz * w; if (level.solid[next] || level.exit[next]) return; for (const [y, high] of [[floor + 0.03, 0.06], [ceil - 0.12, 0.24]]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(dx ? 0.12 : 2, high, dx ? 2 : 0.12), glowing(DIP.green, DARK ? 1.7 : 1)); bar.position.set(x + 1 + dx, y, z + 1 + dz); extra(bar); } });
     if (level.post[c]) post(x + 1, z + 1, floor, Math.min(ceil, floor + 8));
     if (a.window) bars(x + 1, z + 1, floor, ceil, area(c + 1) && !area(c + 1).window ? 'x' : 'z');
   }
