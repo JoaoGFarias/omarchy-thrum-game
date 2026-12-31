@@ -354,8 +354,7 @@ function clearFx() {
 
 const _spinQ = new THREE.Quaternion();
 const SHOTLIGHT = new THREE.Color(PALETTE.red).multiplyScalar(DARK ? 2.4 : 0.5);
-function moveFx(dt, r) {
-  const drops = fx.drops;
+function moveDrops(dt, drops) {
   const { level } = mill;
   for (let i = 0; i < DROPS; i++) {
     if (drops.life[i] <= 0) {
@@ -381,6 +380,9 @@ function moveFx(dt, r) {
   const { mesh } = drops;
   for (const name of ['position', 'color', 'size', 'soft', 'v']) mesh.geometry.attributes[name].needsUpdate = true;
   mesh.material.uniforms.uTall.value = innerHeight * renderer.getPixelRatio() * 0.9;
+}
+
+function spreadStains(dt) {
   for (const g of fx.stains.grow) {
     g.t = Math.min(1, g.t + dt / g.slow);
     const k = 0.15 + 0.85 * Math.sqrt(g.t);
@@ -388,14 +390,20 @@ function moveFx(dt, r) {
     fx.stains.mesh.instanceMatrix.needsUpdate = true;
   }
   fx.stains.grow = fx.stains.grow.filter(g => g.t < 1);
+}
+
+function fadeTrails(dt) {
   for (const t of fx.trails)
     if (t.userData.left > 0) {
       t.userData.left -= dt;
       t.material.opacity = Math.max(0, t.userData.left / t.userData.whole) * 0.8;
       if (t.userData.left <= 0) t.visible = false;
     }
-  for (const l of fx.lamps) l.left -= dt;
-  fx.lamps = fx.lamps.filter(l => l.left > 0);
+}
+
+// What has been torn off falls, bounces and comes to rest.
+function tumbleWrecks(dt) {
+  const { level } = mill;
   for (const list of fx.wrecks.values())
     for (const piece of list) {
       if (piece.still) continue;
@@ -423,7 +431,10 @@ function moveFx(dt, r) {
       } else if (gory() && Math.random() < dt * 14) spray(piece.at.x, piece.at.y, piece.at.z, [0, 0, 0], 1, { size: 0.045, spread: 0.6 });
       piece.turn.premultiply(_spinQ.setFromAxisAngle(vector_.copy(piece.spin).normalize(), piece.spin.length() * dt));
     }
-  // Moving lights: guns, and shots in the air.
+}
+
+// Moving lights: guns, and shots in the air.
+function shineLamps(r) {
   const near = [
     ...fx.lamps.map(l => ({ ...l, k: l.left / l.whole })),
     ...r.shots.slice(-4).map(s => ({ x: s.x, y: s.y, z: s.z, color: SHOTLIGHT, far: 4.5, k: 1 })),
@@ -437,6 +448,9 @@ function moveFx(dt, r) {
     lights.at[i].set(l.x, l.y, l.z, l.far);
     lights.glow[i].set(l.color.r * l.k, l.color.g * l.k, l.color.b * l.k);
   }
+}
+
+function drawDarts(r) {
   const count = Math.min(40, r.shots.length);
   fx.darts.count = count;
   for (let i = 0; i < count; i++) {
@@ -455,6 +469,10 @@ function moveFx(dt, r) {
     s.visible = i < count;
     if (i < count) s.position.set(r.shots[i].x, r.shots[i].y, r.shots[i].z);
   });
+}
+
+// Lint in the air, always round the player.
+function driftLint(dt) {
   const eye = camera.position;
   const p = fx.lint.geometry.attributes.position;
   const time = shared_.uTime.value;
@@ -470,4 +488,17 @@ function moveFx(dt, r) {
       );
     p.needsUpdate = true;
   }
+}
+
+function moveFx(dt, r) {
+  const drops = fx.drops;
+  moveDrops(dt, drops);
+  spreadStains(dt);
+  fadeTrails(dt);
+  for (const l of fx.lamps) l.left -= dt;
+  fx.lamps = fx.lamps.filter(l => l.left > 0);
+  tumbleWrecks(dt);
+  shineLamps(r);
+  drawDarts(r);
+  driftLint(dt);
 }

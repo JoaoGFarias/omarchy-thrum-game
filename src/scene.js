@@ -102,7 +102,7 @@ function weave(level) {
   const bolts = {};
   const bolt = name => (bolts[name] ??= new Bolt());
   const root = new THREE.Group();
-  const { w, h } = level;
+  const { w } = level;
   const light = { color: new THREE.Color(), way: V3() };
   const p = V3();
   const q = V3();
@@ -595,7 +595,6 @@ function weave(level) {
     const pane = glowing(DARK ? tone(DIP.yellow, DIP.orange, 0.3) : tone(PALETTE.blue, '#ffffff', 0.45), DARK ? 1.25 : 0.9);
     const panes = [];
     const cell = new THREE.PlaneGeometry(0.36, 0.5);
-    const own = new Set(zone.cells);
     for (const cell of zone.cells)
       SIDE.forEach(([dx, dz]) => {
         const next = cell + dx + dz * w;

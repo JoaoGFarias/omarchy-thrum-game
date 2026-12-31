@@ -288,6 +288,25 @@ function go(round, foe, way, speed, dt) {
   return walk(round.level, round.doors, foe, Math.cos(way) * speed * dt, Math.sin(way) * speed * dt, dt);
 }
 
+// One tick of a leap: it strikes once, and stops at a wall if it rolls.
+function leapOn(round, foe, dt, out, kind, distance, way, goal) {
+  if (go(round, foe, foe.yaw, kind.leap, dt) && kind.lasts) foe.left = 0; // what rolls stops at a wall
+  // Stryker disable EqualityOperator,ArrayDeclaration: neither the very edge nor what is in aim matters, only that it struck
+  if (!foe.aim && distance < (kind.hits ?? kind.far) && Math.abs(turnTo(foe.yaw, way)) < 0.9 && Math.abs(goal.y - foe.y) < 1.2) {
+    foe.aim = [0];
+    land(round, foe, goal, kind.damage, out);
+    if (kind.lasts) foe.left = 0;
+  }
+  // Stryker restore EqualityOperator,ArrayDeclaration
+  // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
+  if (foe.left <= 0) {
+    foe.mode = 'rest';
+    foe.left = kind.rest;
+    foe.aim = null;
+  }
+}
+
+// Stryker restore EqualityOperator
 export function stepFoe(round, foe, dt, out) {
   const kind = KINDS[foe.kind];
   const skill = SKILL[round.how.skill];
@@ -330,21 +349,7 @@ export function stepFoe(round, foe, dt, out) {
   }
   // Stryker restore EqualityOperator
   if (foe.mode === 'leap') {
-    if (go(round, foe, foe.yaw, kind.leap, dt) && kind.lasts) foe.left = 0; // what rolls stops at a wall
-    // Stryker disable EqualityOperator,ArrayDeclaration: neither the very edge nor what is in aim matters, only that it struck
-    if (!foe.aim && distance < (kind.hits ?? kind.far) && Math.abs(turnTo(foe.yaw, way)) < 0.9 && Math.abs(goal.y - foe.y) < 1.2) {
-      foe.aim = [0];
-      land(round, foe, goal, kind.damage, out);
-      if (kind.lasts) foe.left = 0;
-    }
-    // Stryker restore EqualityOperator,ArrayDeclaration
-    // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (foe.left <= 0) {
-      foe.mode = 'rest';
-      foe.left = kind.rest;
-      foe.aim = null;
-    }
-    // Stryker restore EqualityOperator
+    leapOn(round, foe, dt, out, kind, distance, way, goal);
     return;
   }
   if (foe.mode === 'warn') {

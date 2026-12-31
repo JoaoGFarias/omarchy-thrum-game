@@ -557,11 +557,58 @@ function mark(sort, at, seconds, word) {
 
 const _muzzle = V3();
 const _aimAt = V3();
-function react(event) {
-  const mood = moods[event.id];
-  const foe = round.foes[event.id];
+function flashAtMuzzle(rag) {
+  camera.localToWorld(_muzzle.set(rag ? 0.13 : 0.15, -0.13, rag ? -0.75 : -0.72));
+  hands.flash.visible = true;
+  hands.flash.userData.left = rag ? 0.075 : 0.045;
+  hands.flash.material.rotation = Math.random() * 6;
+  flare(
+    _muzzle.x,
+    _muzzle.y,
+    _muzzle.z,
+    tone(DIP.yellow, DIP.orange, 0.4),
+    rag ? (DARK ? 9 : 2) : DARK ? 4.5 : 1.1,
+    rag ? 13 : 8,
+    rag ? 0.12 : 0.07,
+  );
+}
+
+// Where each piece of the shot went, and what it struck.
+function drawShotEnds(event, rag) {
   const { me } = round;
-  if (event.type === 'shot') {
+  for (const end of event.ends) {
+    trail(_muzzle, _aimAt.set(end.x, end.y, end.z), rag ? 0.02 : 0.011, rag ? 0.09 : 0.06);
+    if (!end.n || !end.what) continue;
+    const d = [end.x - me.x, end.y - me.y - EYE, end.z - me.z];
+    const len = Math.hypot(...d);
+    if (!rag)
+      pin(
+        end.x,
+        end.y,
+        end.z,
+        d.map(v => v / len),
+      );
+    spray(
+      end.x,
+      end.y,
+      end.z,
+      end.n.map(v => v * 2.2),
+      rag ? 3 : 5,
+      {
+        color: rag ? [DIP.red, DIP.cyan, DIP.yellow][Math.floor(Math.random() * 3)] : tone(PALETTE.foreground, '#ffffff', 0.3),
+        size: rag ? 0.05 : 0.026,
+        life: 0.4,
+        spread: 1.6,
+      },
+    );
+    if (!rag) hear('stick', end);
+  }
+}
+
+const REACTIONS = {
+  shot(event) {
+    const { me } = round;
+
     hands.kick = 1;
     hands.swing = event.arm === 'hook' ? 1 : 0;
     hear(`shot ${event.arm}`);
@@ -608,46 +655,8 @@ function react(event) {
       return;
     }
     const rag = event.arm === 'rag-gun';
-    camera.localToWorld(_muzzle.set(rag ? 0.13 : 0.15, -0.13, rag ? -0.75 : -0.72));
-    hands.flash.visible = true;
-    hands.flash.userData.left = rag ? 0.075 : 0.045;
-    hands.flash.material.rotation = Math.random() * 6;
-    flare(
-      _muzzle.x,
-      _muzzle.y,
-      _muzzle.z,
-      tone(DIP.yellow, DIP.orange, 0.4),
-      rag ? (DARK ? 9 : 2) : DARK ? 4.5 : 1.1,
-      rag ? 13 : 8,
-      rag ? 0.12 : 0.07,
-    );
-    for (const end of event.ends) {
-      trail(_muzzle, _aimAt.set(end.x, end.y, end.z), rag ? 0.02 : 0.011, rag ? 0.09 : 0.06);
-      if (!end.n || !end.what) continue;
-      const d = [end.x - me.x, end.y - me.y - EYE, end.z - me.z];
-      const len = Math.hypot(...d);
-      if (!rag)
-        pin(
-          end.x,
-          end.y,
-          end.z,
-          d.map(v => v / len),
-        );
-      spray(
-        end.x,
-        end.y,
-        end.z,
-        end.n.map(v => v * 2.2),
-        rag ? 3 : 5,
-        {
-          color: rag ? [DIP.red, DIP.cyan, DIP.yellow][Math.floor(Math.random() * 3)] : tone(PALETTE.foreground, '#ffffff', 0.3),
-          size: rag ? 0.05 : 0.026,
-          life: 0.4,
-          spread: 1.6,
-        },
-      );
-      if (!rag) hear('stick', end);
-    }
+    flashAtMuzzle(rag);
+    drawShotEnds(event, rag);
     if (rag)
       spray(_muzzle.x, _muzzle.y, _muzzle.z, [Math.cos(me.yaw) * 7, 0.6, Math.sin(me.yaw) * 7], 14, {
         color: tone(PALETTE.foreground, NIGHT, 0.4),
@@ -656,7 +665,12 @@ function react(event) {
         heavy: 1,
         spread: 2.4,
       });
-  } else if (event.type === 'hit' || event.type === 'kill') {
+  },
+  hit(event) {
+    const mood = moods[event.id];
+    const foe = round.foes[event.id];
+    const { me } = round;
+
     const high = foe.y + KINDS[foe.kind].tall * 0.66;
     const push = event.push;
     const power = event.type === 'kill' ? 40 : event.damage;
@@ -687,40 +701,57 @@ function react(event) {
         for (let i = 0; i < 5; i++) stain(foe.x + loose() * 2.2, foe.y, foe.z + loose() * 2.2, V3(0, 1, 0), 0.7 + Math.random() * 1.2);
     }
     if (gory()) mood.pool = 0.55;
-  } else if (event.type === 'wake') {
+  },
+  kill(event) {
+    REACTIONS.hit(event);
+  },
+  wake(event) {
     hear(`wake ${event.kind}`, event);
     mark('wake', event, 0.9, 'heardWake');
-  } else if (event.type === 'warn') {
+  },
+  warn(event) {
     hear(`warn ${event.kind}`, event);
     mark('warn', event, event.lasts, 'heardWarn');
-  } else if (event.type === 'throw') {
+  },
+  throw(event) {
+    const mood = moods[event.id];
+
     mood.act = 1;
     hear('throw', event);
     mark('throw', event, 0.6, 'heardThrow');
-  } else if (event.type === 'leap') {
+  },
+  leap(event) {
+    const mood = moods[event.id];
+
     mood.act = 1;
     hear('leap', event);
     mark('warn', event, event.kind === 'bolt' ? 1 : 0.3, event.kind === 'shearman' ? 'heardLeap' : 'heardWarn');
     if (event.kind === 'bolt') hear('roll', event);
-  } else if (event.type === 'flare') {
+  },
+  flare(event) {
     hear('flare', event);
     mark('fall', event, 0.5);
     const high = event.y + 0.4;
     flare(event.x, high, event.z, tone(DIP.orange, DIP.yellow, 0.4), DARK ? 7 : 1.6, 11, 0.22);
     spray(event.x, high, event.z, [0, 2.4, 0], 26, { color: DIP.orange, size: 0.13, life: 0.5, heavy: -1, spread: 7, wet: false });
     spray(event.x, high, event.z, [0, 1.5, 0], 12, { color: DIP.yellow, size: 0.07, life: 0.4, heavy: 0, spread: 9, wet: false });
-  } else if (event.type === 'drain') {
+  },
+  drain(event) {
     hear('drain');
     const p = mill.pools.find(o => o.letter === event.letter);
     const c = p?.cells[p.cells.length >> 1];
     if (p) tell(say('drained', { side: sideOf({ x: ((c % level.w) + 0.5) * 2, z: (Math.floor(c / level.w) + 0.5) * 2 }) }));
-  } else if (event.type === 'thread') {
+  },
+  thread(event) {
+    const mood = moods[event.id];
+
     mood.act = 1;
     hear('thread', event);
     mark('throw', event, 0.4, 'heardThread');
     trail(V3(...event.from), V3(...event.to), 0.035, 0.18);
     spray(...event.to, [0, 1, 0], 6, { color: PALETTE.red, size: 0.03, life: 0.3 });
-  } else if (event.type === 'stick') {
+  },
+  stick(event) {
     hear('stick', event);
     spray(
       event.x,
@@ -730,23 +761,31 @@ function react(event) {
       5,
       { color: DIP.orange, size: 0.03, life: 0.3, spread: 1.5 },
     );
-  } else if (event.type === 'hurt') {
+  },
+  hurt(event) {
+    const { me } = round;
+
     hear('hurt');
     hud.hurt = 1;
     hud.from = { x: event.x, z: event.z };
     hud.arrow = 1;
     if (gory())
       spray(me.x + Math.cos(me.yaw) * 0.5, me.y + EYE - 0.35, me.z + Math.sin(me.yaw) * 0.5, [0, 1, 0], 10, { size: 0.03, spread: 2 });
-  } else if (event.type === 'lost') hear('lost');
-  else if (event.type === 'door') {
+  },
+  lost() {
+    hear('lost');
+  },
+  door(event) {
     hear('door', event);
     mark('door', event, 1, event.secret ? null : 'heardDoor');
-  } else if (event.type === 'locked') {
+  },
+  locked(event) {
     hear('locked', event);
     const text = event.kind === 'shut' ? say('stuck') : say('needs', { what: cardName(event.kind) });
     herald(text, 2.6);
     urge(text);
-  } else if (event.type === 'take') {
+  },
+  take(event) {
     hear(event.sort === 'item' ? 'item' : event.sort);
     const o = mill.goods.find(g => round.goods[g.id].gone && g.holder.visible);
     for (const g of mill.goods) if (round.goods[g.id].gone) g.holder.visible = false;
@@ -774,20 +813,32 @@ function react(event) {
         saved.set('state', kept);
       }
     }
-  } else if (event.type === 'empty') {
+  },
+  empty(event) {
     hear('empty');
     const text = say('noAmmo', { what: say(event.what) });
     herald(text);
     urge(text);
-  } else if (event.type === 'swap') {
+  },
+  swap() {
     hear('swap');
     hands.change = 1;
-  } else if (event.type === 'secret') {
+  },
+  secret() {
     hear('secret');
     herald(say('mend'), 2.6);
     tell(say('mend'));
-  } else if (event.type === 'say') says(local(event.text));
-  else if (event.type === 'won') hear('won');
+  },
+  say(event) {
+    says(local(event.text));
+  },
+  won() {
+    hear('won');
+  },
+};
+
+function react(event) {
+  REACTIONS[event.type]?.(event);
 }
 
 // The room in words, for the key that reads it out.
@@ -998,6 +1049,24 @@ function drawCrowd(dt, k) {
   fx.blobs.instanceMatrix.needsUpdate = true;
 }
 
+// The light on the hands is that of the place, never quite dark.
+function lightHands(held) {
+  const { me } = round;
+  lightAt(level, round.doors, me.x, me.y + 1.3, me.z, null, _bright);
+  held.own.iLit.lerp(_bright.color.multiplyScalar(1.15), 0.12);
+  held.own.iLit.r = Math.max(held.own.iLit.r, 0.3);
+  held.own.iLit.g = Math.max(held.own.iLit.g, 0.3);
+  held.own.iLit.b = Math.max(held.own.iLit.b, 0.3);
+  held.own.iWay.set(-0.2, 0.55, 0.25).applyAxisAngle(V3(0, 1, 0), -view.yaw - Math.PI / 2);
+}
+
+function drawFlash(dt, held, rag) {
+  held.flash.userData.left = (held.flash.userData.left ?? 0) - dt;
+  held.flash.visible = held.flash.userData.left > 0 && !['hook', 'shuttle', 'steam-lance'].includes(held.now);
+  held.flash.position.set(0, rag ? 0.05 : 0.06, rag ? -0.43 : -0.36);
+  held.flash.scale.setScalar(rag ? 0.42 : 0.2);
+}
+
 function drawHands(dt, moving) {
   const { me } = round;
   const id = ARMS[me.arm].id;
@@ -1017,12 +1086,7 @@ function drawHands(dt, moving) {
   held.change = Math.max(0, held.change - dt * 4.5);
   held.kick = damp_(held.kick, 0, rag ? 6.5 : 17, moving);
   held.swing = Math.max(0, held.swing - moving * 3.4);
-  lightAt(level, round.doors, me.x, me.y + 1.3, me.z, null, _bright);
-  held.own.iLit.lerp(_bright.color.multiplyScalar(1.15), 0.12);
-  held.own.iLit.r = Math.max(held.own.iLit.r, 0.3);
-  held.own.iLit.g = Math.max(held.own.iLit.g, 0.3);
-  held.own.iLit.b = Math.max(held.own.iLit.b, 0.3);
-  held.own.iWay.set(-0.2, 0.55, 0.25).applyAxisAngle(V3(0, 1, 0), -view.yaw - Math.PI / 2);
+  lightHands(held);
   // Little movement: a slow lag behind the turn, a slight dip with the step. None in calm mode.
   const still = calm();
   const speed = Math.hypot(me.vx, me.vz) / SPEED;
@@ -1043,10 +1107,7 @@ function drawHands(dt, moving) {
     (rag ? 0.05 : 0.07) - held.lag * 1.5 + arc * 0.75,
     load * 0.3 + arc * 0.5,
   );
-  held.flash.userData.left = (held.flash.userData.left ?? 0) - dt;
-  held.flash.visible = held.flash.userData.left > 0 && !['hook', 'shuttle', 'steam-lance'].includes(held.now);
-  held.flash.position.set(0, rag ? 0.05 : 0.06, rag ? -0.43 : -0.36);
-  held.flash.scale.setScalar(rag ? 0.42 : 0.2);
+  drawFlash(dt, held, rag);
 }
 
 function drawCards() {
@@ -1064,7 +1125,8 @@ function drawCards() {
 }
 
 let toolsShown = '';
-function drawHud(dt) {
+// The plates along the edge: health, padding, ammunition, place, and how many are cut.
+function showPlates() {
   const { me } = round;
   const arm = ARMS[me.arm];
   put_('hp', String(me.hp));
@@ -1081,6 +1143,10 @@ function drawHud(dt) {
   );
   put_('place', placeName());
   put_('cut', say('of', { n: round.tally.kills, all: round.foes.length }));
+}
+
+function showTools() {
+  const { me } = round;
   const tools = `${me.arms} ${me.arm}`;
   if (tools !== toolsShown) {
     toolsShown = tools;
@@ -1095,6 +1161,10 @@ function drawHud(dt) {
       }),
     );
   }
+}
+
+// What the door ahead asks for.
+function showTip() {
   const door = state === 'playing' ? doorAhead(round) : -1;
   const tip = door >= 0 && !level.doors[door].secret ? 'opens' : '';
   if (drawHud.tip !== tip) {
@@ -1102,6 +1172,10 @@ function drawHud(dt) {
     if (tip) fill($('tip'), 'opens', { key: `{${keyFor('use')}}` });
     else $('tip').textContent = '';
   }
+}
+
+// Lines that are said, one after the other.
+function showSaying(dt) {
   if (state === 'playing') {
     says.left -= dt;
     if (says.left <= 0) {
@@ -1110,18 +1184,10 @@ function drawHud(dt) {
       says.left = next ? 2.2 + next.length * 0.055 : 0;
     }
   }
-  const x = clock_;
-  const w = innerWidth;
-  const h = innerHeight;
-  x.clearRect(0, 0, w, h);
-  if (state !== 'playing' && state !== 'paused') return;
-  if (chart) {
-    drawChart(x, w, h);
-    return;
-  }
-  hud.hit = Math.max(0, hud.hit - dt * 5);
-  hud.hurt = Math.max(0, hud.hurt - dt * 2.2);
-  hud.arrow = Math.max(0, hud.arrow - dt * 1.1);
+}
+
+function drawWound(x, w, h) {
+  const { me } = round;
   const red = Math.max(hud.hurt * (calm() ? 0.3 : 0.55), me.hp <= 30 ? 0.28 : 0);
   if (red > 0.01) {
     const g = x.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.42, w / 2, h / 2, Math.hypot(w, h) * 0.55);
@@ -1135,7 +1201,10 @@ function drawHud(dt) {
     x.fillStyle = g;
     x.fillRect(0, 0, w, h);
   }
-  // The aim: a dot and four strokes that close when it would hit someone, with a dark edge for bright walls.
+}
+
+// The aim: a dot and four strokes that close when it would hit someone, with a dark edge for bright walls.
+function drawAim(x, w, h) {
   const target = state === 'playing' && onTarget(round);
   const gap = target ? 5 : 9 + hands.kick * 6;
   for (const [style, wide] of [
@@ -1159,6 +1228,10 @@ function drawHud(dt) {
     x.arc(w / 2, h / 2, wide / 2, 0, 7);
     x.fill();
   }
+}
+
+// Four strokes round the aim when a shot has hit.
+function drawHit(x, w, h) {
   if (hud.hit > 0) {
     const d = 13 + (1 - hud.hit) * 5;
     const big = hud.hit > 1 ? 10 : 7;
@@ -1174,7 +1247,10 @@ function drawHud(dt) {
     x.stroke();
     x.globalAlpha = 1;
   }
-  // Marks for sounds, on a ring round the middle: above is ahead, below is behind. Near ones are bigger.
+}
+
+// Marks for sounds, on a ring round the middle: above is ahead, below is behind. Near ones are bigger.
+function drawMarks(dt, w, h, x) {
   const ring_ = Math.min(w, h) * 0.33;
   for (const m of marks) {
     m.left -= state === 'playing' ? dt : 0;
@@ -1184,6 +1260,11 @@ function drawHud(dt) {
     drawMark(x, m, w / 2 + Math.sin(a) * ring_, h / 2 - Math.cos(a) * ring_, a, size, clamp((m.left / m.whole) * 2, 0, 1));
   }
   while (marks.length && marks[0].left <= 0) marks.shift();
+  return ring_;
+}
+
+// An arc toward whoever hurt the player.
+function drawHurtFrom(x, w, h, ring_) {
   if (hud.arrow > 0) {
     const a = Math.atan2(hud.from.z - view.z, hud.from.x - view.x) - view.yaw - Math.PI / 2;
     x.globalAlpha = Math.min(1, hud.arrow * 1.5);
@@ -1194,6 +1275,30 @@ function drawHud(dt) {
     x.stroke();
     x.globalAlpha = 1;
   }
+}
+
+function drawHud(dt) {
+  showPlates();
+  showTools();
+  showTip();
+  showSaying(dt);
+  const x = clock_;
+  const w = innerWidth;
+  const h = innerHeight;
+  x.clearRect(0, 0, w, h);
+  if (state !== 'playing' && state !== 'paused') return;
+  if (chart) {
+    drawChart(x, w, h);
+    return;
+  }
+  hud.hit = Math.max(0, hud.hit - dt * 5);
+  hud.hurt = Math.max(0, hud.hurt - dt * 2.2);
+  hud.arrow = Math.max(0, hud.arrow - dt * 1.1);
+  drawWound(x, w, h);
+  drawAim(x, w, h);
+  drawHit(x, w, h);
+  const ring_ = drawMarks(dt, w, h, x);
+  drawHurtFrom(x, w, h, ring_);
 }
 
 // The shape says what it was: a filled wedge for an attack about to come, an open eye for one that woke, strokes for
