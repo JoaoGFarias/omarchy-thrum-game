@@ -18,7 +18,7 @@ The story is in [docs/STORY.md](docs/STORY.md) and the way through in [docs/WALK
 ## Install
 
 ```bash
-omarchy games vibes install https://github.com/JoaoGFarias/omarchy-thrum-game.git
+omarchy games vibes install https://github.com/lantern-row-games/omarchy-thrum-game.git
 ```
 
 It then appears in Game Vibes as **Thrum**.

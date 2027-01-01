@@ -12,7 +12,7 @@ The goal: from the gate lodge go into the mill yard, find the comb card upstairs
 
 ## Install and start
 
-Needs Omarchy. Install it with `omarchy games vibes install https://github.com/JoaoGFarias/omarchy-thrum-game.git`. Then start it from the app launcher (Game Vibes) or with `omarchy games vibes launch thrum`.
+Needs Omarchy. Install it with `omarchy games vibes install https://github.com/lantern-row-games/omarchy-thrum-game.git`. Then start it from the app launcher (Game Vibes) or with `omarchy games vibes launch thrum`.
 
 - **Options:** press **O** on the title, pause or end screen. There you set **Language**, **Movement** (As the system says, Less, Full), **Glow** (only with a dark theme), **Sound**, **Violence** (Blood, Thread only), **View angle** (70° to 110°), **Turning by key**, **Mouse speed**, **Aim help** (None to Strong), **Fire by itself**, **Game speed** (60%, 80%, 100%), **Sound marks** (Marks, Marks and words, Off), **Music**, **Keys for** (Both hands, Left hand, Right hand) and **Log**. **Esc** goes back. Changing the language reloads the game.
 - **Log:** Options, then **Log**, then **Show** or **Save as a file**.
