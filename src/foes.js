@@ -139,12 +139,29 @@ export const KINDS = {
   },
 };
 
-// By difficulty: how much their hits hurt, how long they warn, how fast shots fly, how many may start an attack in half a second.
+// By difficulty: how much their hits hurt, how long they warn, how fast shots fly, how many may start an attack in half a second,
+// how fast they walk, and whose foes and goods stand in the level (0 to 2: easy, normal, hard). Kept rounds and best times know a
+// difficulty by its place here, so the easiest and the hardest, which came later, stand at the end.
 export const SKILL = [
-  { hurt: 0.5, warn: 1.35, flies: 0.85, starts: 2 },
-  { hurt: 1, warn: 1, flies: 1.1, starts: 3 },
-  { hurt: 1.2, warn: 0.8, flies: 1.3, starts: 5 },
+  { hurt: 0.5, warn: 1.35, flies: 0.85, starts: 2, quick: 1, crew: 0 },
+  { hurt: 1, warn: 1, flies: 1.1, starts: 3, quick: 1, crew: 1 },
+  { hurt: 1.2, warn: 0.8, flies: 1.3, starts: 5, quick: 1, crew: 2 },
+  { hurt: 0.25, warn: 1.7, flies: 0.7, starts: 1, quick: 0.85, crew: 0 },
+  { hurt: 1.35, warn: 0.72, flies: 1.4, starts: 6, quick: 1.08, crew: 2 },
 ];
+// Where a figure can be hit, as it stands and walks. head and heart are balls: [metres before its middle, height, radius]. Below legs
+// are its legs, further out than wide its arms, and above neck is nothing but the head. A kind that isn't here is the same all over.
+export const BODY = {
+  remnant: { head: [0.15, 1.74, 0.24], heart: [0.06, 1.32, 0.17], legs: 0.85, wide: 0.26, neck: 1.58 },
+  overlooker: { head: [0.08, 2.24, 0.27], heart: [0.04, 1.68, 0.17], legs: 0.95, wide: 0.24, neck: 2.05 },
+  shearman: { head: [0.73, 1.15, 0.24], heart: [0.3, 1.05, 0.2], legs: 0.6, wide: 0.38, neck: 1.4 },
+  dummy: { heart: [0.03, 1.45, 0.18], legs: 0.85, wide: 0.28, neck: 1.95 },
+  carder: { head: [0.25, 1.84, 0.25], heart: [0.06, 1.4, 0.2], legs: 0.85, wide: 0.42, neck: 1.75 },
+  foreman: { head: [0.15, 2.85, 0.38], heart: [0.05, 2.05, 0.26], legs: 1.2, wide: 0.4, neck: 2.5 },
+};
+
+// How much of the damage a hit there does.
+export const WORTH = { head: 2.5, heart: 1.5, body: 1, arms: 0.6, legs: 0.6 };
 export const EYE = 1.6;
 export const SEES = 26;
 export const HEARS = 13;
@@ -205,8 +222,8 @@ export function notice(foe, out, delay) {
   told(out, 'wake', foe);
 }
 
-// Damage to a foe. by: the foe that did it, or null for the player. push: a shove, as [x, z] in m/s.
-export function hurtFoe(round, foe, damage, by, push, out) {
+// Damage to a foe. by: the foe that did it, or null for the player. push: a shove, as [x, z] in m/s. more: what else to tell.
+export function hurtFoe(round, foe, damage, by, push, out, more = {}) {
   foe.hp -= damage;
   foe.sore += damage;
   foe.vx += push[0];
@@ -217,7 +234,7 @@ export function hurtFoe(round, foe, damage, by, push, out) {
     foe.left = 0;
     foe.yaw = push[0] || push[1] ? Math.atan2(-push[1], -push[0]) : foe.yaw;
     if (!by) round.tally.kills++;
-    told(out, 'kill', foe, { torn: foe.torn, push, mine: !by });
+    told(out, 'kill', foe, { torn: foe.torn, push, mine: !by, ...more });
     if (KINDS[foe.kind].burns) burst_(round, foe, by, out);
     return;
   }
@@ -234,7 +251,7 @@ export function hurtFoe(round, foe, damage, by, push, out) {
     foe.left = FLINCH;
     foe.cool = Math.max(foe.cool, FLINCH + 0.45);
   }
-  told(out, 'hit', foe, { damage, flinch, push });
+  told(out, 'hit', foe, { damage, flinch, push, ...more });
 }
 
 // Lint goes up in a flash, and lights the lint next to it.
@@ -383,7 +400,7 @@ export function stepFoe(round, foe, dt, out) {
     if (chance(round) < dt * 0.8) foe.drift = -foe.drift;
     // Stryker restore EqualityOperator
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (go(round, foe, way + (distance < 3 ? Math.PI : foe.drift * 1.6), kind.speed * 0.6, dt)) foe.drift = -foe.drift;
+    if (go(round, foe, way + (distance < 3 ? Math.PI : foe.drift * 1.6), kind.speed * skill.quick * 0.6, dt)) foe.drift = -foe.drift;
     // Stryker restore EqualityOperator
     head(foe, way, dt);
     return;
@@ -404,7 +421,7 @@ export function stepFoe(round, foe, dt, out) {
     to = Math.atan2((Math.floor(next / round.level.w) + 0.5) * 2 - foe.z, ((next % round.level.w) + 0.5) * 2 - foe.x);
   }
   head(foe, to, dt);
-  go(round, foe, to, kind.speed, dt);
+  go(round, foe, to, kind.speed * skill.quick, dt);
 }
 
 // An attack that has been announced. It ends in a shot, a pulled thread or a leap.

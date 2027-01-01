@@ -1,4 +1,5 @@
-// Lets the bot play a level many times: node testlib/play.mjs [level] [rounds] [skill 0-2, or all]
+// Lets the bot play a level many times: node testlib/play.mjs [level] [rounds] [skill 0-4, or all]
+// AIM=keys, heart or head: the player aims up and down, and how. Without it the game does.
 import fs from 'node:fs';
 import { readLevel } from '../src/level.js';
 import { playOut } from './bot.js';
@@ -20,16 +21,16 @@ const add = (sum, more) => {
   return sum;
 };
 
-for (const skill of only === 'all' ? [0, 1, 2] : [Number(only)]) {
+for (const skill of only === 'all' ? [3, 0, 1, 2, 4] : [Number(only)]) {
   const all = [];
-  for (let seed = 1; seed <= count; seed++) all.push(playOut(level, skill, seed, { gear }));
+  for (let seed = 1; seed <= count; seed++) all.push(playOut(level, skill, seed, { gear, free: !!process.env.AIM, aim: process.env.AIM }));
   const won = all.filter(a => a.won);
   const lost = all.filter(a => a.over === 'lost');
   const late = all.filter(a => !a.over);
   const n = all.length;
   console.log(
     JSON.stringify({
-      skill: ['easy', 'normal', 'hard'][skill],
+      skill: ['easy', 'normal', 'hard', 'gentle', 'merciless'][skill],
       rounds: n,
       won: `${Math.round((won.length / n) * 100)}%`,
       unfinished: late.length,
@@ -37,6 +38,7 @@ for (const skill of only === 'all' ? [0, 1, 2] : [Number(only)]) {
       foes: all[0].r.foes.length,
       kills: mid(won.map(a => a.kills)),
       hitRate: `${Math.round((all.reduce((s, a) => s + a.r.tally.good, 0) / all.reduce((s, a) => s + a.r.tally.shots, 0)) * 100)}%`,
+      fineRate: `${Math.round((all.reduce((s, a) => s + a.r.tally.fine, 0) / all.reduce((s, a) => s + a.r.tally.hits, 0)) * 100)}%`,
       leastHealth: mid(won.map(a => a.least)),
       endHealth: mid(won.map(a => a.r.me.hp)),
       tacksLeft: mid(won.map(a => a.left.tacks)),

@@ -3,21 +3,38 @@
 // same input always give the same round. keep turns a round into plain data, resume takes it back after checking it.
 import { cellOf } from './level.js';
 import { walk, flood, clear, footing, AJAR } from './space.js';
-import { KINDS, EYE, HEARS, newFoe, notice, hurtMe, stepFoe, stepShots, makeRoom, turnTo } from './foes.js';
-import { ARMS, START, HOLDS, GIVES, armOf, fire, onTarget } from './arms.js';
+import { KINDS, SKILL, EYE, HEARS, newFoe, notice, hurtMe, stepFoe, stepShots, makeRoom, turnTo } from './foes.js';
+import { ARMS, START, HOLDS, GIVES, armOf, fire, onTarget, beyond } from './arms.js';
 
 export const DT = 1 / 60;
 export const SPEED = 10;
 export const REACH = 2.6;
-export const IDLE = { ahead: 0, side: 0, turn: 0, spin: 0, fire: false, use: false, pick: 0, next: false, back: false };
+// How far up and down you can look, in radians. After SETTLE seconds without it, the game may look at the right height for you.
+export const LOOK = 1.3;
+export const SETTLE = 0.7;
+export const IDLE = {
+  ahead: 0,
+  side: 0,
+  turn: 0,
+  spin: 0,
+  rise: 0,
+  tilt: 0,
+  settle: false,
+  fire: false,
+  use: false,
+  pick: 0,
+  next: false,
+  back: false,
+};
 
-// how: { skill: 0 to 2, help: 0 to 3, auto: fire by itself when on a target, turn: speed of turning by key }
+// how: { skill: a place in SKILL, help: 0 to 3, auto: fire by itself when on a target, turn: speed of turning by key,
+//   free: you aim up and down, and it counts which part you hit; without it the game aims at the chest }
 // gear: { arms, ammo, pad } brought along from the level before.
 export function begin(level, how, seed) {
   const { x, y, z, yaw } = level.start;
-  const rules = { skill: 1, help: 2, auto: false, turn: 1, gear: null, ...how };
+  const rules = { skill: 1, help: 2, auto: false, turn: 1, free: false, gear: null, ...how };
   const { gear } = rules;
-  const there = o => o.from <= rules.skill;
+  const there = o => o.from <= SKILL[rules.skill].crew;
   const round = {
     level,
     id: level.id,
@@ -34,6 +51,10 @@ export function begin(level, how, seed) {
       y,
       z,
       yaw,
+      pitch: 0,
+      level: 0,
+      lift: 0,
+      chosen: false,
       r: 0.36,
       vx: 0,
       vz: 0,
@@ -59,7 +80,7 @@ export function begin(level, how, seed) {
     drained: [],
     foes: level.foes.filter(there).map(newFoe),
     goods: level.goods.filter(there).map((g, i) => ({ id: i, sort: g.sort, what: g.what, x: g.x, y: g.y, z: g.z, gone: false })),
-    tally: { shots: 0, good: 0, hits: 0, kills: 0, hurt: 0, goods: 0 },
+    tally: { shots: 0, good: 0, hits: 0, fine: 0, kills: 0, hurt: 0, goods: 0 },
   };
   mapped(round);
   return round;
@@ -202,6 +223,27 @@ function swap(round, n, out) {
   out.push({ type: 'swap', arm: ARMS[n].id, x: me.x, y: me.y, z: me.z });
 }
 
+// Looking up and down. By key it starts slowly, like turning. Whoever plays without a mouse has no hand free for it all the time:
+// then, with any aim help, the view settles by itself on the middle of a foe, and level when there is none. Where the player has
+// put it on a foe, on the head for instance, it stays for as long as it is on that height.
+function lookUp(round, input, target) {
+  const { me, how } = round;
+  const moved = input.rise !== 0 || input.tilt !== 0;
+  me.level = moved ? 0 : me.level + DT;
+  if (moved) me.chosen = true;
+  me.lift = input.rise === 0 ? 0 : me.lift + DT;
+  me.pitch += input.tilt + input.rise * (0.7 + 1.1 * Math.min(1, me.lift / 0.28)) * how.turn * DT;
+  // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
+  if (input.settle && how.help && me.level > SETTLE) {
+    // Stryker restore EqualityOperator
+    const d = target && Math.hypot(target.x - me.x, target.z - me.z);
+    if (!target || beyond(me, target, d)) me.chosen = false;
+    const want = me.chosen ? me.pitch : target ? Math.atan2(target.y + KINDS[target.kind].tall * 0.5 - me.y - EYE, d) : 0;
+    me.pitch += (want - me.pitch) * (1 - Math.exp(-DT * 7));
+  }
+  me.pitch = Math.max(-LOOK, Math.min(LOOK, me.pitch));
+}
+
 export function step(round, input) {
   const out = [];
   const { me, level, how } = round;
@@ -214,7 +256,7 @@ export function step(round, input) {
 
   // Stryker restore EqualityOperator
   // Turning by key starts slowly, for aiming, and speeds up; it slows down over a foe as well.
-  const target = onTarget(round);
+  const target = onTarget(round, undefined, true);
   const held = input.turn !== 0;
   me.held = held ? me.held + DT : 0;
   const want = input.turn * (1.7 + 2.3 * Math.min(1, me.held / 0.28)) * how.turn * (target ? 1 - 0.16 * how.help : 1);
@@ -226,6 +268,8 @@ export function step(round, input) {
   const whirl = Math.min(me.whirl, (Math.PI * DT) / 0.16);
   me.whirl -= whirl;
   me.yaw = turnTo(0, me.yaw + me.spin * DT + input.spin + whirl);
+
+  if (how.free) lookUp(round, input, target);
 
   // Walking: full speed at once in every direction, and no faster slantwise.
   const len = Math.max(1, Math.hypot(input.ahead, input.side));
@@ -251,7 +295,10 @@ export function step(round, input) {
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
   if (
     input.fire ||
-    (how.auto && target && (!ARMS[me.arm].reach || Math.hypot(target.x - me.x, target.z - me.z) < ARMS[me.arm].reach - 0.3))
+    (how.auto &&
+      target &&
+      (!how.free || onTarget(round)) &&
+      (!ARMS[me.arm].reach || Math.hypot(target.x - me.x, target.z - me.z) < ARMS[me.arm].reach - 0.3))
   )
     fire(round, out);
   else me.dry = false;
@@ -329,9 +376,16 @@ export function around(round) {
 // Stryker restore ArithmeticOperator
 export const keep = round => JSON.parse(JSON.stringify({ ...round, level: undefined, map: undefined }));
 // Takes a kept round back, or null if anything about it can't be: it may be old, cut off or changed by hand.
-export function resume(level, data) {
+export function resume(level, kept) {
   try {
-    if (data.id !== level.id || data.over !== null) return null;
+    if (kept.id !== level.id || kept.over !== null) return null;
+    // Rounds kept by an older version know nothing of looking up and down.
+    const data = {
+      ...kept,
+      how: { free: false, ...kept.how },
+      me: { pitch: 0, level: 0, lift: 0, chosen: false, ...kept.me },
+      tally: { fine: 0, ...kept.tally },
+    };
     const fresh = begin(level, data.how, data.seed);
     const same = (a, b) => {
       if (a === null) return true;

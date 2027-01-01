@@ -28,16 +28,19 @@
     ],
     "src/foes.js": [
       "test/round.test.js",
+      "test/aim.test.js",
       "test/recorded.test.js",
       "test/more.test.js"
     ],
     "src/arms.js": [
       "test/round.test.js",
+      "test/aim.test.js",
       "test/recorded.test.js",
       "test/more.test.js"
     ],
     "src/round.js": [
       "test/round.test.js",
+      "test/aim.test.js",
       "test/recorded.test.js",
       "test/more.test.js"
     ],

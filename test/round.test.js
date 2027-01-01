@@ -1096,7 +1096,7 @@ test('a round begins like this', () => {
   const { me, foes, goods, ...rest } = keep(r);
   assert.deepEqual(rest, {
     id: 'test/room',
-    how: { skill: 1, help: 2, auto: false, turn: 1, gear: null },
+    how: { skill: 1, help: 2, auto: false, turn: 1, free: false, gear: null },
     t: 0,
     tick: 0,
     seed: 5,
@@ -1111,13 +1111,17 @@ test('a round begins like this', () => {
     seen: [false, false],
     found: 0,
     drained: [],
-    tally: { shots: 0, good: 0, hits: 0, kills: 0, hurt: 0, goods: 0 },
+    tally: { shots: 0, good: 0, hits: 0, fine: 0, kills: 0, hurt: 0, goods: 0 },
   });
   assert.deepEqual(me, {
     x: 3,
     y: 0,
     z: 7,
     yaw: 0,
+    pitch: 0,
+    level: 0,
+    lift: 0,
+    chosen: false,
     r: 0.36,
     vx: 0,
     vz: 0,

@@ -1,4 +1,4 @@
-// Three rounds as they went when they were recorded, to the last digit. Any change to how things move, see, aim or
+// Five rounds as they went when they were recorded, to the last digit. Any change to how things move, see, aim or
 // hurt shows up here. If it was meant: RECORD=1 node --test test/recorded.test.js writes them anew.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,12 +13,14 @@ const PLAYED = [
   [{ skill: 2, help: 2 }, 11, 4200],
   [{ skill: 1, help: 0, turn: 1.4 }, 6, 4200],
   [{ skill: 0, help: 3, auto: true, turn: 0.7 }, 3, 3600],
+  [{ skill: 4, help: 2, free: true }, 9, 3000],
+  [{ skill: 3, help: 0, free: true }, 4, 3000, 'heart'],
 ];
 const short = v => Number(v.toFixed(6));
 const sum = list => short(list.reduce((n, v) => n * 0.9 + v, 0));
-function play([how, seed, steps]) {
+function play([how, seed, steps, aim]) {
   const r = begin(level, how, seed);
-  const next = bot(r, { seed });
+  const next = bot(r, { seed, aim });
   const out = [];
   const told = {};
   for (let i = 1; i <= steps && !r.over; i++) {
@@ -32,6 +34,7 @@ function play([how, seed, steps]) {
         x: short(r.me.x),
         z: short(r.me.z),
         yaw: short(r.me.yaw),
+        ...(how.free ? { pitch: short(r.me.pitch) } : {}),
         hp: r.me.hp,
         ammo: r.me.ammo.tacks,
         seed: r.seed,

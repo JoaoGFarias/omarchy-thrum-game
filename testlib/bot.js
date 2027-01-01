@@ -3,15 +3,18 @@
 import { cellOf } from '../src/level.js';
 import { flood, downhill, clear } from '../src/space.js';
 import { begin, step, DT, IDLE } from '../src/round.js';
-import { EYE, chest, turnTo, KINDS } from '../src/foes.js';
+import { EYE, BODY, chest, turnTo, KINDS } from '../src/foes.js';
 import { ARMS } from '../src/arms.js';
 
 const LATE = 21; // steps between seeing and doing: 0.35 s
-export function bot(r, { shake = 0.15, seed = 1 } = {}) {
+// aim: how it looks up and down, if the round leaves that to the player. 'keys' never does, so the view settles by itself.
+// 'heart' goes for the middle of the chest, and 'head' for the head, as unsteadily as it turns.
+export function bot(r, { shake = 0.15, seed = 1, aim = 'keys' } = {}) {
   let luck = (seed * 7919) >>> 0;
   const rnd = () => (luck = (Math.imul(luck ^ (luck >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0) / 4294967296;
   const past = [];
   let wobble = 0;
+  let sway = 0;
   let side = 1;
   let goalMap = null;
   let goalKey = '';
@@ -129,7 +132,7 @@ export function bot(r, { shake = 0.15, seed = 1 } = {}) {
   return () => {
     visited.add(spot(at(r.me.x, r.me.z)));
     const { me } = r;
-    const input = { ...IDLE };
+    const input = { ...IDLE, settle: aim === 'keys' };
     const own = at(me.x, me.z);
     if (level.door[own] < 0 || r.doors[level.door[own]] === 1) home = own;
     const from = { x: me.x, y: me.y + EYE, z: me.z };
@@ -253,14 +256,22 @@ export function bot(r, { shake = 0.15, seed = 1 } = {}) {
       input.side = s > 0.38 ? 1 : s < -0.38 ? -1 : 0;
       if (!foe && Math.abs(d) > 0.9) input.ahead = input.side = 0;
     }
+    if (r.how.free && aim !== 'keys') {
+      // the same unsteady hand, half as much: figures are higher than they are wide
+      if (r.tick % 12 === 5) sway = (rnd() + rnd() + rnd() - 1.5) * shake;
+      const body = foe && BODY[foe.kind];
+      const high = foe && (body?.[aim]?.[1] ?? body?.heart[1] ?? KINDS[foe.kind].tall / 2);
+      const want = foe ? Math.atan2(r.foes[foe.id].y + high - me.y - EYE, foe.d) + sway * Math.min(1.6, 5 / foe.d + 0.6) : 0;
+      if (Math.abs(want - me.pitch) > 0.03) input.rise = Math.sign(want - me.pitch);
+    }
     if (r.tick % 15 === 0) input.use = true;
     return input;
   };
 }
 
 // Plays one round to its end, at most limit seconds.
-export function playOut(level, skill, seed, { limit = 900, gear = null, ...opts } = {}) {
-  const r = begin(level, { skill, help: 2, gear }, seed);
+export function playOut(level, skill, seed, { limit = 900, gear = null, free = false, help = 2, ...opts } = {}) {
+  const r = begin(level, { skill, help, gear, free }, seed);
   const next = bot(r, { ...opts, seed });
   const hits = {};
   let least = 100;
