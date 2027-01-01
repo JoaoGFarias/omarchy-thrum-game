@@ -14,7 +14,7 @@ The goal: from the gate lodge go into the mill yard, find the comb card upstairs
 
 Needs Omarchy. Install it with `omarchy games vibes install https://github.com/lantern-row-games/omarchy-thrum-game.git`. Then start it from the app launcher (Game Vibes) or with `omarchy games vibes launch thrum`.
 
-- **Options:** press **O** on the title, pause or end screen. There you set **Language**, **Movement** (As the system says, Less, Full), **Glow** (only with a dark theme), **Sound**, **Violence** (Blood, Thread only), **View angle** (70° to 110°), **Turning by key**, **Mouse speed**, **Aim help** (None to Strong), **Fire by itself**, **Game speed** (60%, 80%, 100%), **Sound marks** (Marks, Marks and words, Off), **Music**, **Keys for** (Both hands, Left hand, Right hand) and **Log**. **Esc** goes back. Changing the language reloads the game.
+- **Options:** press **O** on the title, pause or end screen. There you set **Language**, **Movement** (As the system says, Less, Full), **Glow** (only with a dark theme), **Sound**, **Violence** (Blood, Thread only), **View angle** (70° to 110°), **Turning by key**, **Mouse speed**, **Aiming up and down** (Yourself, The game does it), **Up and down swapped**, **Aim help** (None to Strong), **Fire by itself**, **Game speed** (60%, 80%, 100%), **Sound marks** (Marks, Marks and words, Off), **Music**, **Keys for** (Both hands, Left hand, Right hand) and **Log**. **Esc** goes back. Changing the language reloads the game.
 - **Log:** Options, then **Log**, then **Show** or **Save as a file**.
 - If a letter key opens something belonging to Game Vibes itself, the keyboard is not inside the game. Note it, then click once in the game.
 
@@ -23,6 +23,7 @@ Needs Omarchy. Install it with `omarchy games vibes install https://github.com/l
 | Walk | ↑ ↓, W S | W S | I K |
 | Turn | ← → | A D | J L |
 | Sidestep | Z X, A D | Q E | U O |
+| Look up and down | Page Up, Page Down, R F | T G | Page Up, Page Down |
 | Use the tool in your hand | Space / Enter | Space | Space / Enter |
 | Open a door | E | F | H |
 | Next tool (or 1 to 6) | C | R | N |
@@ -123,7 +124,7 @@ Gamepad (Xbox names): left stick = walk and sidestep, right stick or cross = tur
 **Known gaps:**
 - The game cannot be followed without sight: attacks are only drawn and sounded.
 - Turning and firing at once is always needed on Hard.
-- The marks show direction, not height.
+- The marks show direction, not height. Without a mouse the view settles by itself on whoever is ahead; **Aiming up and down: The game does it** takes the height away altogether.
 
 ## How to report a finding
 

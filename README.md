@@ -9,7 +9,8 @@ A fast first-person maze shooter for [Omarchy](https://omarchy.org) Game Vibes. 
 - Five shifts, each with one idea: a locked gate you see first, lint that burns, bolts of cloth that roll down the lanes between looms, pools of scalding dye to let out, and a fight round a furnace.
 - Six tools: a bale hook that never runs out, tack gun, rag gun, bobbin gun, a shuttle that goes through a whole line and comes back, and a steam lance.
 - Eight kinds of enemy. Each shows its attack before it strikes. Hit by another kind, they turn on each other.
-- Three hidden rooms in every shift, three difficulties, and you keep your tools from shift to shift. Your place is kept when you leave, and at every card you find.
+- You aim up and down as well. A hit to the head does two and a half times the damage and the middle of the chest one and a half times. Arms and legs take little more than half.
+- Three hidden rooms in every shift, five difficulties from Gentle to Merciless, and you keep your tools from shift to shift. Your place is kept when you leave, and at every card you find.
 
 The story is in [docs/STORY.md](docs/STORY.md) and the way through in [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md). Both give everything away.
 
@@ -30,6 +31,7 @@ It then appears in Game Vibes as **Thrum**.
 | Walk | ↑ ↓, W S | W S | I K |
 | Turn | ← → | A D | J L |
 | Sidestep | Z X, A D | Q E | U O |
+| Look up and down | Page Up, Page Down, R F | T G | Page Up, Page Down |
 | Use what is in your hand | Space or Enter | Space | Space or Enter |
 | Open a door | E | F | H |
 | Next tool (or 1 to 6) | C | R | N |
@@ -39,9 +41,9 @@ It then appears in Game Vibes as **Thrum**.
 
 Choose the set under **Keys for** in the options. The arrows, Space and Enter work in every set. In all of them, Esc or P pauses, O opens the options when paused or on the title, M turns the sound on or off, and ? shows the keys.
 
-With a mouse, click in the picture to turn and fire with it. The wheel changes tools, and Esc lets the mouse go.
+With a mouse, click in the picture to look and fire with it. The wheel changes tools, and Esc lets the mouse go.
 
-With a gamepad, the left stick walks and sidesteps, and the right stick or the cross turns. A or the right trigger fires, X opens doors, Y changes tools, B turns round, the bumpers sidestep, the left trigger shows the chart, Start pauses. On the title, pause, end and options screens the stick or the cross goes from button to button, A presses and B goes back.
+With a gamepad, the left stick walks and sidesteps, and the right stick turns and looks up and down. The cross turns too. A or the right trigger fires, X opens doors, Y changes tools, B turns round, the bumpers sidestep, the left trigger shows the chart, Start pauses. On the title, pause, end and options screens the stick or the cross goes from button to button, A presses and B goes back.
 
 One HTML file drawn with three.js, with nothing to download. It follows your Omarchy theme.
 
@@ -49,7 +51,9 @@ Every key and every gamepad button can be changed, in the options (`O`) under Co
 
 ## Rules
 
-- Height is aimed for you. How much else the game helps with aiming is up to you, and it can also fire by itself.
+- You aim up and down yourself. Without a mouse the view settles by itself on whoever is ahead of you, unless you put it somewhere on them. The options can also hand the height to the game, as it was in the first version: then every hit counts as one to the body.
+- A ring round the aim says that you are on the head or the middle of the chest. Lint and rolls of cloth are the same all over, and dummies have no head.
+- The aim help bends a near miss onto the body, never onto the head. It can be turned off, and the game can also fire by itself.
 - Padding takes a third of every hit while it lasts. Liniment heals.
 - A fault in the pattern of a wall is a mend: open it.
 - Dye scalds as long as you stand in it. A valve lets it out.
@@ -59,6 +63,7 @@ Every key and every gamepad button can be changed, in the options (`O`) under Co
 ## For everyone
 
 - English, Portuguese, Spanish, French, German and Chinese (Simplified). It follows your system, or choose in the options. The translations were made by an AI and no native speaker has checked them yet, so corrections are welcome.
+- Every enemy has its own steps, its own cry when hit and its own death, and Hester is heard too. Two dots on the ring are steps behind you.
 - Every sound that matters also shows as a mark round the middle of the view: above is ahead, below is behind. The options can add words.
 - Playable by keyboard alone, with one hand, with a gamepad, or with a mouse. Game speed can go down to 60%.
 - One key reads out the room: your health, who is in sight, doors and goods, with side and distance. It is still a game of quick looks, and we don't expect it can be played by ear.

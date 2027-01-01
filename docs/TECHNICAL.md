@@ -8,8 +8,8 @@
 | --- | --- |
 | `src/level.js` | Reads a level and says what is wrong with it |
 | `src/space.js` | Moving, walls, rays, hearing, distance maps |
-| `src/foes.js` | The eight kinds of enemy: numbers in `KINDS`, difficulty in `SKILL` |
-| `src/arms.js` | The six tools, ammunition, aim help |
+| `src/foes.js` | The eight kinds of enemy: numbers in `KINDS`, where they can be hit in `BODY`, what that is worth in `WORTH`, difficulty in `SKILL` |
+| `src/arms.js` | The six tools, ammunition, aim help, which part of a figure a shot meets |
 | `src/round.js` | A round: `begin`, `step`, `keep`, `resume`, and what the level's events do |
 | `src/solve.js` | Proves that a level can be finished and has enough ammunition |
 | `src/cloth.js`, `figures.js`, `scene.js`, `fx.js` | Textures, figures and tools, the building, blood and light |
@@ -18,6 +18,18 @@
 | `src/words.js`, `src/shared/` | Texts, and what all these games share |
 
 The first six draw nothing and touch no page. They take 60 fixed steps a second from seeded dice, so a round can be repeated exactly. `step` returns events (`shot`, `kill`, `warn`, `flare`, `drain`, …), and the page turns them into pictures and sound.
+
+## Aiming
+
+With `how.free`, `me.pitch` is where you look, up being more. A shot follows that line. `partMet` says what it meets: the head and the middle of the chest are balls that move with the way a figure faces, and the rest is told apart by height and by how far from the middle the line passes. Beside the head there is nothing to hit. Where the balls are was measured on the drawn figures, over a whole step.
+
+Without `how.free` the game aims at the chest and every part is worth the same. The first three recorded rounds were played that way before there was any other, and still repeat.
+
+`SKILL` is in the order the difficulties were added, since kept rounds and best times know them by number. `HARDNESS` in `play.js` is the order they are shown in.
+
+## Sound
+
+A noise is a list of parts in `NOISES`. A part that is a vowel is a voice: a rough buzz through the two strongest tones of that vowel. Steps come from `footsteps` in `play.js`, at the moment a foot comes down in the picture: your own, and the nearest three.
 
 ## Levels
 
@@ -30,17 +42,17 @@ An event has one cause: `enter` an area, `take` a card, `open` a door, or a kind
 ## Proof and balance
 
 - `npm run proof` searches every state of cards, doors and events. It reports any place from which the exit cannot be reached. It also compares the ammunition within reach with the health of the enemies met.
-- `npm run bot -- src/levels/boilers.json 24 1` plays 24 rounds on Normal. The bot presses the same keys as a person, reacts 0.35 s late and aims unsteadily. It is not a person, so its numbers only compare one version with another.
+- `npm run bot -- src/levels/boilers.json 24 1` plays 24 rounds on Normal. The bot presses the same keys as a person, reacts 0.35 s late and aims unsteadily. `AIM=keys`, `AIM=heart` or `AIM=head` before the command lets it aim up and down. It is not a person, so its numbers only compare one version with another.
 
-Rounds won out of 24, on 2026-12-31:
+Rounds won out of 24 with `AIM=keys`, on 2027-01-01:
 
-| Shift | Easy | Normal | Hard |
-| --- | --- | --- | --- |
-| Clocking On | 24 | 23 | 14 |
-| Carding Room | 24 | 24 | 21 |
-| Weaving Shed | 24 | 24 | 14 |
-| Dye House | 24 | 24 | 21 |
-| Boilers | 24 | 22 | 15 |
+| Shift | Gentle | Easy | Normal | Hard | Merciless |
+| --- | --- | --- | --- | --- | --- |
+| Clocking On | 24 | 24 | 23 | 14 | 9 |
+| Carding Room | 24 | 24 | 24 | 21 | 16 |
+| Weaving Shed | 24 | 24 | 22 | 14 | 14 |
+| Dye House | 24 | 24 | 24 | 20 | 14 |
+| Boilers | 24 | 24 | 21 | 13 | 14 |
 
 Later shifts were played with the tools a player brings along. Started with only the first two tools, the bot won at least half of its rounds on Normal.
 
@@ -50,7 +62,7 @@ Later shifts were played with the tools a player brings along. Started with only
 
 ## Tests
 
-- `npm test`: unit tests, three recorded rounds that must repeat to the last digit, and every level solved and played by the bot.
+- `npm test`: unit tests, five recorded rounds that must repeat to the last digit, and every level solved and played by the bot.
 - `npm run coverage`: 100% of the rules.
 - `npm run mutation`: changes the rules in small ways and counts the changes no test notices.
 - `npm run browser`: plays the page in a headless browser.
