@@ -1,6 +1,5 @@
 // Every noise the game asks for exists, and is made of parts that can be played.
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from '../testlib/soft.js';
 import fs from 'node:fs';
 import { KINDS } from '../src/foes.js';
 import { ARMS } from '../src/arms.js';

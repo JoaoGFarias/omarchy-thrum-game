@@ -1,6 +1,5 @@
 // Aiming up and down, which part of a figure a shot meets, and what that is worth.
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from '../testlib/soft.js';
 import { begin, step, keep, resume, IDLE, DT, LOOK, SETTLE } from '../src/round.js';
 import { KINDS, BODY, WORTH, SKILL, EYE, stepFoe } from '../src/foes.js';
 import { ARMS, HELP, armOf, onTarget, beyond, partMet, lookedAt, fire } from '../src/arms.js';

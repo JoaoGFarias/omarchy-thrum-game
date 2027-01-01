@@ -1,6 +1,5 @@
 // The Seconds, tools and tricks that come after the first level.
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from '../testlib/soft.js';
 import { begin, step, keep, resume, IDLE, DT } from '../src/round.js';
 import { KINDS, chest, hurtFoe } from '../src/foes.js';
 import { ARMS, START, armOf, fire } from '../src/arms.js';

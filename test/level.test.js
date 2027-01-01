@@ -1,5 +1,4 @@
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from '../testlib/soft.js';
 import fs from 'node:fs';
 import { faults, readLevel, cellOf } from '../src/level.js';
 import { data, level, kinds, ROOM, blank, put } from '../testlib/levels.js';

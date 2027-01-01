@@ -1,7 +1,6 @@
 // All levels of the game: each can be finished, has enough to shoot, says everything in six languages, and is played
 // to its end by the bot.
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from '../testlib/soft.js';
 import fs from 'node:fs';
 import { readLevel } from '../src/level.js';
 import { solve } from '../src/solve.js';

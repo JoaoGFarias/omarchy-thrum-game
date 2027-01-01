@@ -1,5 +1,4 @@
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from '../testlib/soft.js';
 import { walk, ray, clear, flood, downhill, footing, FAR } from '../src/space.js';
 import { cellOf } from '../src/level.js';
 import { level, ROOM, blank, put } from '../testlib/levels.js';

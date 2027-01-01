@@ -1,7 +1,6 @@
 // Five rounds as they went when they were recorded, to the last digit. Any change to how things move, see, aim or
 // hurt shows up here. If it was meant: RECORD=1 node --test test/recorded.test.js writes them anew.
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from '../testlib/soft.js';
 import fs from 'node:fs';
 import { begin, step, around, IDLE } from '../src/round.js';
 import { readLevel } from '../src/level.js';

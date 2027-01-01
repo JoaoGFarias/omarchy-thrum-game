@@ -1,5 +1,4 @@
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from '../testlib/soft.js';
 import fs from 'node:fs';
 import { begin, step, keep, resume, around, doorAhead, IDLE, DT } from '../src/round.js';
 import { KINDS, EYE, chance, turnTo, notice, newFoe, hurtFoe, hurtMe, stepFoe, stepShots, makeRoom, chest } from '../src/foes.js';
