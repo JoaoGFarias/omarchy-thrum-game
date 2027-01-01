@@ -1,7 +1,12 @@
 // ---- Space: walking, seeing and hearing on the grid -----------------------------------------------------------------
 // doors holds how far each door is open, 0 to 1. A cell without a door has the number -1, and no such door is shut. Nothing here changes the level.
+import { grid } from './shared/grid.js';
 import { CELL, STEP_UP, HEAD, cellOf } from './level.js';
 
+// Stryker disable ObjectLiteral: as wide as it would be anyway
+const cells = grid({ cell: CELL });
+
+// Stryker restore ObjectLiteral
 export const POST = 0.3;
 export const PANEL = 0.12;
 export const AJAR = 0.6; // a column's radius, half a door's thickness, and how open a door must be to let anyone through
@@ -20,13 +25,10 @@ const inCut = (level, c, x, z) => {
 // Moves body { x, y, z, r } by (dx, dz), sliding along whatever is in the way. y is the height of its feet: steps up
 // to STEP_UP are walked, higher ones are walls, and it falls where the floor is lower. Says whether something stopped it.
 export function walk(level, doors, body, dx, dz, dt) {
-  const parts = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.2));
   let bumped = false;
-  for (let i = 0; i < parts; i++) {
-    body.x += dx / parts;
-    body.z += dz / parts;
+  cells.walk(body, dx, dz, () => {
     if (settle(level, doors, body)) bumped = true;
-  }
+  });
   const ground = level.floor[cellOf(level, body.x, body.z)];
   if (body.y <= ground) {
     body.y = ground;
@@ -39,41 +41,15 @@ export function walk(level, doors, body, dx, dz, dt) {
 }
 
 function settle(level, doors, body) {
-  const { w } = level;
-  const cx = Math.floor(body.x / CELL);
-  const cz = Math.floor(body.z / CELL);
   let hit = false;
-  // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-  const push = (px, pz, reach) => {
-    const dx = body.x - px;
-    const dz = body.z - pz;
-    const d = Math.hypot(dx, dz);
-    if (d >= reach || d === 0) return;
-    body.x = px + (dx / d) * reach;
-    body.z = pz + (dz / d) * reach;
-    hit = true;
+  const box = (...sides) => {
+    if (cells.fromBox(body, ...sides)) hit = true;
   };
-  // Stryker restore EqualityOperator
-  const box = (x0, z0, x1, z1) => push(Math.min(x1, Math.max(x0, body.x)), Math.min(z1, Math.max(z0, body.z)), body.r);
-  // Straight neighbours before corners, so that sliding along a wall never catches on the join of two cells.
-  for (const [a, b] of [
-    [0, 0],
-    [1, 0],
-    [-1, 0],
-    [0, 1],
-    [0, -1],
-    [1, 1],
-    [1, -1],
-    [-1, 1],
-    [-1, -1],
-  ]) {
-    const cell = (cz + b) * w + cx + a;
-    const x = (cx + a) * CELL;
-    const z = (cz + b) * CELL;
+  cells.near(level.w, body, (cell, x, z, here) => {
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
     if (level.solid[cell] || level.floor[cell] - body.y > STEP_UP || level.ceil[cell] - Math.max(body.y, level.floor[cell]) < HEAD) {
       box(x, z, x + CELL, z + CELL);
-      continue;
+      return;
     }
     // Stryker restore EqualityOperator
     if (shut(level, doors, cell)) {
@@ -81,9 +57,9 @@ function settle(level, doors, body) {
       if (level.doors[level.door[cell]].along === 'x') box(x + m - PANEL, z, x + m + PANEL, z + CELL);
       else box(x, z + m - PANEL, x + CELL, z + m + PANEL);
     }
-    if (level.post[cell]) push(x + CELL / 2, z + CELL / 2, body.r + POST);
+    if (level.post[cell] && cells.fromPoint(body, x + CELL / 2, z + CELL / 2, body.r + POST)) hit = true;
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (level.cut[cell] && !a && !b) {
+    if (level.cut[cell] && here) {
       const deep = body.r - inCut(level, cell, body.x, body.z);
       const n = SLANT[level.cut[cell]];
       if (deep > 0) {
@@ -92,7 +68,7 @@ function settle(level, doors, body) {
         hit = true;
       }
     }
-  }
+  });
   // Stryker restore EqualityOperator
   return hit;
 }
@@ -205,25 +181,16 @@ export function footing(level, doors, x, z) {
 // Stryker restore EqualityOperator
 // How many cells everyone has to walk to reach one cell, for the whole level at once: 65535 where there is no way.
 // With sound, height doesn't matter, so it goes through windows too; doors that are shut stop both.
-export const FAR = 65535;
+export const FAR = cells.far;
 export function flood(level, doors, from, sound = false, out = new Uint16Array(level.n)) {
-  out.fill(FAR);
-  out[from] = 0;
   const { w, floor, ceil, solid, post } = level;
-  const queue = [from];
-  for (const c of queue)
-    for (const step of [1, w, -1, -w]) {
-      // Stryker disable ArithmeticOperator: the four steps are the same ones backwards
-      const next = c + step;
-      // Stryker restore ArithmeticOperator
-      if (solid[next] || out[next] !== FAR || shut(level, doors, next)) continue;
-      // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-      if (!sound && (post[next] || floor[c] - floor[next] > STEP_UP || ceil[next] - Math.max(floor[next], floor[c]) < HEAD)) continue;
-      // Stryker restore EqualityOperator
-      out[next] = out[c] + 1;
-      queue.push(next);
-    }
-  return out;
+  const closed = (next, c) =>
+    solid[next] ||
+    shut(level, doors, next) ||
+    // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
+    (!sound && (post[next] || floor[c] - floor[next] > STEP_UP || ceil[next] - Math.max(floor[next], floor[c]) < HEAD));
+  // Stryker restore EqualityOperator
+  return cells.flood(w, from, closed, out);
 }
 
 // The neighbouring cell to walk to next, by such a map. Corners are cut only where both cells beside them are free too.

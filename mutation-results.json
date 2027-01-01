@@ -1,4 +1,24 @@
 {
+  "src/shared/grid.js": {
+    "changes": 82,
+    "failed": 80,
+    "endless": 2,
+    "unnoticed": 0,
+    "limits": 0,
+    "ignored": 4,
+    "fingerprint": "9d3c04ee3a94",
+    "date": "2027-01-01"
+  },
+  "src/space.js": {
+    "changes": 348,
+    "failed": 339,
+    "endless": 8,
+    "unnoticed": 1,
+    "limits": 0,
+    "ignored": 41,
+    "fingerprint": "ee225da09081",
+    "date": "2027-01-01"
+  },
   "src/foes.js": {
     "changes": 589,
     "failed": 554,

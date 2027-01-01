@@ -7,6 +7,7 @@
 | File | What it does |
 | --- | --- |
 | `src/level.js` | Reads a level and says what is wrong with it |
+| `src/shared/grid.js` | Walking in cells, sliding along what stands there, and finding the way. Shared with the other game in rooms. `grid({...})` takes whatever a game wants different: never change the file itself for one game |
 | `src/space.js` | Moving, walls, rays, hearing, distance maps |
 | `src/foes.js` | The eight kinds of enemy: numbers in `KINDS`, where they can be hit in `BODY`, what that is worth in `WORTH`, difficulty in `SKILL` |
 | `src/arms.js` | The six tools, ammunition, aim help, which part of a figure a shot meets |
