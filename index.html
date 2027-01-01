@@ -3799,9 +3799,10 @@ function partsOn(round, o, d, far) {
   const met = [];
   for (const foe of round.foes) {
     const hit = foe.mode !== 'dead' && partMet(foe, o, d);
-    // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
+    // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
     if (hit && hit[1] < far) met.push([foe, hit[1], hit[0]]);
   }
+  // Stryker restore EqualityOperator
   return met.sort((a, b) => a[1] - b[1]);
 }
 
@@ -3856,9 +3857,10 @@ function fire(round, out) {
       for (const [foe, t, part = 'body'] of arm.through ? met : met.slice(0, 1)) {
         end(t, foe);
         if (!struck.has(foe)) struck.set(foe, []);
-        // Stryker disable next-line EqualityOperator: what is worth as much as the body is the body
+        // Stryker disable EqualityOperator: what is worth as much as the body is the body
         struck.get(foe).push({ part: bent && WORTH[part] > 1 ? 'body' : part, high: from.y + d[1] * t });
       }
+      // Stryker restore EqualityOperator
       if (arm.through || !met.length) end(wall.t, null);
     }
     if (arm.through && struck.size) me.ammo[arm.uses]++;

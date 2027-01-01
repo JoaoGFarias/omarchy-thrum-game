@@ -9,7 +9,7 @@ import { level, put } from '../testlib/levels.js';
 const HALL = ['################', ...Array(6).fill(`#${'a'.repeat(14)}#`), `#${'a'.repeat(13)}X#`, '################'];
 const near = (a, b, d = 1e-9) => assert.ok(Math.abs(a - b) <= d, `${a} is not ${b}`);
 // A remnant 8 m ahead that looks at you and does nothing, unless another kind or place is asked for.
-function facing({ kind = 'remnant', far = 8, how = {}, arm = 'tack-gun' } = {}) {
+function facing({ kind = 'remnant', far = 8, how = {}, arm = 'tack-gun', hall = HALL } = {}) {
   const marks = put(
     HALL.map(r => '.'.repeat(r.length)),
     [
@@ -17,7 +17,7 @@ function facing({ kind = 'remnant', far = 8, how = {}, arm = 'tack-gun' } = {}) 
       [5, 3, 'r'],
     ],
   );
-  const r = begin(level(HALL, marks), { skill: 1, help: 0, free: true, ...how }, 5);
+  const r = begin(level(hall, marks), { skill: 1, help: 0, free: true, ...how }, 5);
   const f = r.foes[0];
   Object.assign(f, { kind, r: KINDS[kind].r, hp: 5000, x: r.me.x + far, z: r.me.z, yaw: Math.PI, mode: 'rest', left: 1e9 });
   r.me.arms = ARMS.map((_, i) => i);
@@ -371,7 +371,7 @@ test('without a mouse the view settles on whoever is ahead, or level, after a mo
   assert.equal(beyond(r.me, f, 8), 0);
   for (const [how, input] of [
     [{ help: 0 }, { settle: true }],
-    [{ help: 2 }, { settle: false }],
+    [{ help: 2 }, {}],
   ]) {
     const still = facing({ how }).r;
     still.me.pitch = 0.5;
@@ -386,12 +386,13 @@ test('without a mouse the view settles on whoever is ahead, or level, after a mo
 });
 
 test('a foe on another height is found by settling', () => {
-  const { r, f } = facing({ how: { help: 2 } });
+  const { r, f } = facing({ how: { help: 2 }, hall: HALL.map(row => row.replaceAll('a', 'u')) }); // a floor at 0.5
   for (let i = 0; i < 200; i++) {
-    f.y = 1;
+    f.y = 1.5;
     play(r, { settle: true });
   }
-  f.y = 1;
+  f.y = 1.5;
+  near(r.me.y, 0.5);
   assert.equal(beyond(r.me, f, 8), 0);
   near(r.me.pitch, Math.atan2(1 + KINDS.remnant.tall / 2 - EYE, 8), 1e-3);
 });
@@ -454,7 +455,7 @@ test('a round kept before there was looking up and down can still be played', ()
   delete old.tally.fine;
   const back = resume(r.level, old);
   assert.equal(back.how.free, false);
-  assert.deepEqual([back.me.pitch, back.me.level, back.me.lift, back.tally.fine], [0, 0, 0, 0]);
+  assert.deepEqual([back.me.pitch, back.me.level, back.me.lift, back.me.chosen, back.tally.fine], [0, 0, 0, false, 0]);
   assert.equal(back.me.x, r.me.x);
   const now = facing().r;
   play(now, { tilt: 0.3, rise: 1 }, 3);

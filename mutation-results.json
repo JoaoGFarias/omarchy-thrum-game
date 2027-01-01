@@ -1,4 +1,34 @@
 {
+  "src/foes.js": {
+    "changes": 589,
+    "failed": 554,
+    "endless": 35,
+    "unnoticed": 0,
+    "limits": 0,
+    "ignored": 151,
+    "fingerprint": "2fd028611eb2",
+    "date": "2027-01-01"
+  },
+  "src/arms.js": {
+    "changes": 390,
+    "failed": 372,
+    "endless": 11,
+    "unnoticed": 7,
+    "limits": 0,
+    "ignored": 81,
+    "fingerprint": "e255a8c4065f",
+    "date": "2027-01-01"
+  },
+  "src/round.js": {
+    "changes": 642,
+    "failed": 619,
+    "endless": 20,
+    "unnoticed": 3,
+    "limits": 0,
+    "ignored": 39,
+    "fingerprint": "f351d4dca48b",
+    "date": "2027-01-01"
+  },
   "src/shared/binds.js": {
     "changes": 244,
     "failed": 244,
