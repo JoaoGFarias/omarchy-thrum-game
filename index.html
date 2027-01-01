@@ -36,6 +36,7 @@
   @media (max-width: 900px) { #says { top: 60px; left: 20px; right: 20px; max-width: none; } }
   [hidden] { display: none !important; }
   #title h1 { margin-bottom: 2px; } #title p { margin: 5px 0; } #title .row { margin: 9px 0; }
+  @media (max-height: 480px) { #title h1 { font-size: 58px; } #ticket { margin: 6px auto; border-spacing: 22px 1px; font-size: 16px; } #title p { margin: 2px 0; } #title .row { margin: 5px 0; } #title .row button { padding: 6px 12px; } }
   #help table { margin: 12px auto; border-spacing: 20px 6px; font-size: 18px; text-align: left; }
 </style>
 <!-- three.js 0.180 and its bloom passes, as one global THREE. Game Vibes keeps
@@ -61,6 +62,7 @@
   <h1 data-say="title"></h1>
   <p data-say="goal"></p>
   <div class="row" id="skills" role="group"></div>
+  <p class="dim" id="skill-says" aria-live="polite"></p>
   <div class="row" id="shifts" role="group"></div>
   <p><button id="resume" class="plain" data-say="goOn"></button></p>
   <p><button id="begin" class="plain" data-say="begin"></button><button id="fresh" class="plain" data-say="fresh"></button></p>
@@ -89,6 +91,7 @@
   <table>
     <tr><td class="key" id="key-move"></td><td data-say="kMove"></td></tr>
     <tr><td class="key" id="key-step"></td><td data-say="kStep"></td></tr>
+    <tr><td class="key" id="key-look"></td><td data-say="kLook"></td></tr>
     <tr><td class="key" data-say="space"></td><td data-say="kFire"></td></tr>
     <tr><td class="key" id="key-use"></td><td data-say="kUse"></td></tr>
     <tr><td class="key" id="key-arms"></td><td data-say="kArms"></td></tr>
@@ -122,7 +125,7 @@ const KEY_REPEAT = true;                  // true: a held move key repeats, for 
 
 const ACTIONS = {
   left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp', 'w'], down: ['ArrowDown', 's'], stepLeft: ['z', 'a'], stepRight: ['x', 'd'],
-  action: ['Space', 'Enter'], use: ['e'], next: ['c'], back: ['b'], chart: ['t'], tool1: ['Digit1'], tool2: ['Digit2'], tool3: ['Digit3'], tool4: ['Digit4'], tool5: ['Digit5'], tool6: ['Digit6'],
+  action: ['Space', 'Enter'], use: ['e'], next: ['c'], back: ['b'], chart: ['t'], lookUp: ['PageUp', 'r'], lookDown: ['PageDown', 'f'], tool1: ['Digit1'], tool2: ['Digit2'], tool3: ['Digit3'], tool4: ['Digit4'], tool5: ['Digit5'], tool6: ['Digit6'],
   pause: ['Escape', 'p'], leave: ['q'], mute: ['m'], help: ['/', '?'], options: ['o'], info: ['i'], fresh: ['n'],
 };
 // A gamepad: right trigger fires, X opens, Y changes tools, the shoulders sidestep, B turns round.
@@ -420,7 +423,20 @@ const WORDS = {
     kArms: 'Choose a tool',
     kBack: 'Turn round',
     kChart: 'Chart of the mill',
-    kMouse: 'Click to turn and fire with the mouse, {Esc} lets it go',
+    gentle: 'Gentle',
+    merciless: 'Merciless',
+    gentleSays: 'For the story: few enemies, soft blows and slow shots.',
+    easySays: 'Fewer enemies, and they give you time.',
+    normalSays: 'As it is meant to be.',
+    hardSays: 'More enemies, faster shots and harder blows.',
+    mercilessSays: 'They walk faster, strike together and hit hardest.',
+    kLook: 'Look up and down',
+    kMouse: 'Click to look and fire with the mouse, {Esc} lets it go',
+    optHeight: 'Aiming up and down',
+    heightMine: 'Yourself',
+    heightGame: 'The game does it',
+    optFlip: 'Up and down swapped (mouse, stick)',
+    tFine: 'Hits to head or heart',
     kInfoHere: 'Read out the room',
     hook: 'Bale hook',
     'tack-gun': 'Tack gun',
@@ -546,7 +562,20 @@ const WORDS = {
     kArms: 'Escolher uma ferramenta',
     kBack: 'Dar meia-volta',
     kChart: 'Mapa da tecelagem',
-    kMouse: 'Clique para virar e atirar com o mouse, {Esc} o solta',
+    gentle: 'Suave',
+    merciless: 'Implacável',
+    gentleSays: 'Para a história: poucos inimigos, golpes leves e tiros lentos.',
+    easySays: 'Menos inimigos, e eles dão tempo a você.',
+    normalSays: 'Como foi pensado.',
+    hardSays: 'Mais inimigos, tiros mais rápidos e golpes mais fortes.',
+    mercilessSays: 'Andam mais rápido, atacam juntos e batem mais forte.',
+    kLook: 'Olhar para cima e para baixo',
+    kMouse: 'Clique para olhar e atirar com o mouse, {Esc} o solta',
+    optHeight: 'Mirar para cima e para baixo',
+    heightMine: 'Você mesmo',
+    heightGame: 'O jogo faz isso',
+    optFlip: 'Cima e baixo trocados (mouse, analógico)',
+    tFine: 'Acertos na cabeça ou no coração',
     kInfoHere: 'Ler a sala em voz alta',
     hook: 'Gancho de fardos',
     'tack-gun': 'Pistola de tachas',
@@ -672,7 +701,20 @@ const WORDS = {
     kArms: 'Elegir una herramienta',
     kBack: 'Dar media vuelta',
     kChart: 'Plano de la fábrica',
-    kMouse: 'Haz clic para girar y disparar con el ratón, {Esc} lo suelta',
+    gentle: 'Suave',
+    merciless: 'Implacable',
+    gentleSays: 'Para la historia: pocos enemigos, golpes suaves y disparos lentos.',
+    easySays: 'Menos enemigos, y te dan tiempo.',
+    normalSays: 'Como está pensado.',
+    hardSays: 'Más enemigos, disparos más rápidos y golpes más fuertes.',
+    mercilessSays: 'Andan más rápido, atacan juntos y pegan más fuerte.',
+    kLook: 'Mirar arriba y abajo',
+    kMouse: 'Haz clic para mirar y disparar con el ratón, {Esc} lo suelta',
+    optHeight: 'Apuntar arriba y abajo',
+    heightMine: 'Por tu cuenta',
+    heightGame: 'Lo hace el juego',
+    optFlip: 'Arriba y abajo al revés (ratón, palanca)',
+    tFine: 'Impactos en cabeza o corazón',
     kInfoHere: 'Leer la sala en voz alta',
     hook: 'Gancho de fardos',
     'tack-gun': 'Pistola de tachuelas',
@@ -798,7 +840,20 @@ const WORDS = {
     kArms: 'Choisir un outil',
     kBack: 'Faire demi-tour',
     kChart: 'Plan de la filature',
-    kMouse: 'Cliquez pour tourner et tirer à la souris, {Esc} la libère',
+    gentle: 'Doux',
+    merciless: 'Impitoyable',
+    gentleSays: 'Pour l’histoire : peu d’ennemis, des coups légers et des tirs lents.',
+    easySays: 'Moins d’ennemis, et ils vous laissent du temps.',
+    normalSays: 'Comme le jeu est prévu.',
+    hardSays: 'Plus d’ennemis, des tirs plus rapides et des coups plus forts.',
+    mercilessSays: 'Ils marchent plus vite, attaquent ensemble et frappent plus fort.',
+    kLook: 'Regarder en haut et en bas',
+    kMouse: 'Cliquez pour regarder et tirer à la souris, {Esc} la libère',
+    optHeight: 'Viser en haut et en bas',
+    heightMine: 'Vous-même',
+    heightGame: 'Le jeu s’en charge',
+    optFlip: 'Haut et bas inversés (souris, stick)',
+    tFine: 'Coups à la tête ou au cœur',
     kInfoHere: 'Lire la salle à voix haute',
     hook: 'Crochet à ballots',
     'tack-gun': 'Cloueur',
@@ -924,7 +979,20 @@ const WORDS = {
     kArms: 'Werkzeug wählen',
     kBack: 'Umdrehen',
     kChart: 'Plan der Weberei',
-    kMouse: 'Klicken, um mit der Maus zu drehen und zu schießen, {Esc} gibt sie frei',
+    gentle: 'Sanft',
+    merciless: 'Gnadenlos',
+    gentleSays: 'Für die Geschichte: wenige Gegner, sanfte Schläge und langsame Schüsse.',
+    easySays: 'Weniger Gegner, und sie lassen dir Zeit.',
+    normalSays: 'So ist es gedacht.',
+    hardSays: 'Mehr Gegner, schnellere Schüsse und härtere Schläge.',
+    mercilessSays: 'Sie gehen schneller, greifen zusammen an und treffen am härtesten.',
+    kLook: 'Nach oben und unten sehen',
+    kMouse: 'Klicken, um mit der Maus zu zielen und zu schießen, {Esc} gibt sie frei',
+    optHeight: 'Nach oben und unten zielen',
+    heightMine: 'Selbst',
+    heightGame: 'Das Spiel macht es',
+    optFlip: 'Oben und unten vertauscht (Maus, Stick)',
+    tFine: 'Treffer an Kopf oder Herz',
     kInfoHere: 'Den Raum vorlesen',
     hook: 'Ballenhaken',
     'tack-gun': 'Nagelpistole',
@@ -1050,7 +1118,20 @@ const WORDS = {
     kArms: '选择工具',
     kBack: '向后转身',
     kChart: '织厂地图',
-    kMouse: '点击后用鼠标转向和射击，按 {Esc} 松开鼠标',
+    gentle: '轻松',
+    merciless: '无情',
+    gentleSays: '适合看故事：敌人少，伤害低，飞针慢。',
+    easySays: '敌人较少，也会给你时间。',
+    normalSays: '原本设计的难度。',
+    hardSays: '敌人更多，飞针更快，伤害更高。',
+    mercilessSays: '敌人走得更快，一起进攻，伤害最高。',
+    kLook: '向上和向下看',
+    kMouse: '点击后用鼠标瞄准和射击，按 {Esc} 松开鼠标',
+    optHeight: '上下瞄准',
+    heightMine: '自己瞄准',
+    heightGame: '由游戏瞄准',
+    optFlip: '上下反转（鼠标和摇杆）',
+    tFine: '命中头部或心脏',
     kInfoHere: '朗读房间情况',
     hook: '货包钩',
     'tack-gun': '钉枪',
@@ -3190,12 +3271,29 @@ const KINDS = {
   },
 };
 
-// By difficulty: how much their hits hurt, how long they warn, how fast shots fly, how many may start an attack in half a second.
+// By difficulty: how much their hits hurt, how long they warn, how fast shots fly, how many may start an attack in half a second,
+// how fast they walk, and whose foes and goods stand in the level (0 to 2: easy, normal, hard). Kept rounds and best times know a
+// difficulty by its place here, so the easiest and the hardest, which came later, stand at the end.
 const SKILL = [
-  { hurt: 0.5, warn: 1.35, flies: 0.85, starts: 2 },
-  { hurt: 1, warn: 1, flies: 1.1, starts: 3 },
-  { hurt: 1.2, warn: 0.8, flies: 1.3, starts: 5 },
+  { hurt: 0.5, warn: 1.35, flies: 0.85, starts: 2, quick: 1, crew: 0 },
+  { hurt: 1, warn: 1, flies: 1.1, starts: 3, quick: 1, crew: 1 },
+  { hurt: 1.2, warn: 0.8, flies: 1.3, starts: 5, quick: 1, crew: 2 },
+  { hurt: 0.25, warn: 1.7, flies: 0.7, starts: 1, quick: 0.85, crew: 0 },
+  { hurt: 1.35, warn: 0.72, flies: 1.4, starts: 6, quick: 1.08, crew: 2 },
 ];
+// Where a figure can be hit, as it stands and walks. head and heart are balls: [metres before its middle, height, radius]. Below legs
+// are its legs, further out than wide its arms, and above neck is nothing but the head. A kind that isn't here is the same all over.
+const BODY = {
+  remnant: { head: [0.15, 1.74, 0.24], heart: [0.06, 1.32, 0.17], legs: 0.85, wide: 0.26, neck: 1.58 },
+  overlooker: { head: [0.08, 2.24, 0.27], heart: [0.04, 1.68, 0.17], legs: 0.95, wide: 0.24, neck: 2.05 },
+  shearman: { head: [0.73, 1.15, 0.24], heart: [0.3, 1.05, 0.2], legs: 0.6, wide: 0.38, neck: 1.4 },
+  dummy: { heart: [0.03, 1.45, 0.18], legs: 0.85, wide: 0.28, neck: 1.95 },
+  carder: { head: [0.25, 1.84, 0.25], heart: [0.06, 1.4, 0.2], legs: 0.85, wide: 0.42, neck: 1.75 },
+  foreman: { head: [0.15, 2.85, 0.38], heart: [0.05, 2.05, 0.26], legs: 1.2, wide: 0.4, neck: 2.5 },
+};
+
+// How much of the damage a hit there does.
+const WORTH = { head: 2.5, heart: 1.5, body: 1, arms: 0.6, legs: 0.6 };
 const EYE = 1.6;
 const SEES = 26;
 const HEARS = 13;
@@ -3256,8 +3354,8 @@ function notice(foe, out, delay) {
   told(out, 'wake', foe);
 }
 
-// Damage to a foe. by: the foe that did it, or null for the player. push: a shove, as [x, z] in m/s.
-function hurtFoe(round, foe, damage, by, push, out) {
+// Damage to a foe. by: the foe that did it, or null for the player. push: a shove, as [x, z] in m/s. more: what else to tell.
+function hurtFoe(round, foe, damage, by, push, out, more = {}) {
   foe.hp -= damage;
   foe.sore += damage;
   foe.vx += push[0];
@@ -3268,7 +3366,7 @@ function hurtFoe(round, foe, damage, by, push, out) {
     foe.left = 0;
     foe.yaw = push[0] || push[1] ? Math.atan2(-push[1], -push[0]) : foe.yaw;
     if (!by) round.tally.kills++;
-    told(out, 'kill', foe, { torn: foe.torn, push, mine: !by });
+    told(out, 'kill', foe, { torn: foe.torn, push, mine: !by, ...more });
     if (KINDS[foe.kind].burns) burst_(round, foe, by, out);
     return;
   }
@@ -3285,7 +3383,7 @@ function hurtFoe(round, foe, damage, by, push, out) {
     foe.left = FLINCH;
     foe.cool = Math.max(foe.cool, FLINCH + 0.45);
   }
-  told(out, 'hit', foe, { damage, flinch, push });
+  told(out, 'hit', foe, { damage, flinch, push, ...more });
 }
 
 // Lint goes up in a flash, and lights the lint next to it.
@@ -3434,7 +3532,7 @@ function stepFoe(round, foe, dt, out) {
     if (chance(round) < dt * 0.8) foe.drift = -foe.drift;
     // Stryker restore EqualityOperator
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (go(round, foe, way + (distance < 3 ? Math.PI : foe.drift * 1.6), kind.speed * 0.6, dt)) foe.drift = -foe.drift;
+    if (go(round, foe, way + (distance < 3 ? Math.PI : foe.drift * 1.6), kind.speed * skill.quick * 0.6, dt)) foe.drift = -foe.drift;
     // Stryker restore EqualityOperator
     head(foe, way, dt);
     return;
@@ -3455,7 +3553,7 @@ function stepFoe(round, foe, dt, out) {
     to = Math.atan2((Math.floor(next / round.level.w) + 0.5) * 2 - foe.z, ((next % round.level.w) + 0.5) * 2 - foe.x);
   }
   head(foe, to, dt);
-  go(round, foe, to, kind.speed, dt);
+  go(round, foe, to, kind.speed * skill.quick, dt);
 }
 
 // An attack that has been announced. It ends in a shot, a pulled thread or a leap.
@@ -3597,9 +3695,10 @@ function makeRoom(round, dt) {
 
 // uses: what it fires, or nothing. rate: shots a second. push: how hard it shoves, in m/s.
 // through: it goes through everybody on its line, and comes back to the hand if it struck anyone.
+// aims: though it reaches everybody before you, it matters which part of one you look at.
 // Stryker disable all: numbers to tune by playing; the bot, not a unit test, says whether they are good
 const ARMS = [
-  { id: 'hook', damage: 35, rate: 2.2, reach: 2.7, arc: 0.7, push: 3.5, quiet: true },
+  { id: 'hook', damage: 35, rate: 2.2, reach: 2.7, arc: 0.7, push: 3.5, quiet: true, aims: true },
   { id: 'tack-gun', uses: 'tacks', damage: 12, rate: 4, push: 1 },
   {
     id: 'rag-gun',
@@ -3633,8 +3732,9 @@ const HELP = [0, 0.035, 0.075, 0.13];
 const SHOT = 60;
 // Stryker restore all
 
-// The foe nearest to the middle of the view that can be seen and is close enough to it, or null.
-function onTarget(round, extra = HELP[round.how.help]) {
+// The foe nearest to the middle of the view that can be seen and is close enough to it, or null. Where the player aims up and down,
+// its height counts as well, unless anyHeight says it doesn't.
+function onTarget(round, extra = HELP[round.how.help], anyHeight = !round.how.free) {
   const { me } = round;
   const from = { x: me.x, y: me.y + EYE, z: me.z };
   let best = null;
@@ -3645,12 +3745,76 @@ function onTarget(round, extra = HELP[round.how.help]) {
     const off = Math.abs(turnTo(me.yaw, Math.atan2(foe.z - me.z, foe.x - me.x)));
     const room = Math.atan2(foe.r, d) + extra;
     // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
-    if (d > SHOT || off > room || off >= least || !clear(round.level, round.doors, from, chest(foe))) continue;
+    const over = anyHeight ? 0 : beyond(me, foe, d);
+    if (d > SHOT || off > room || over > extra || off + over >= least || !clear(round.level, round.doors, from, chest(foe))) continue;
     // Stryker restore EqualityOperator
     best = foe;
-    least = off;
+    least = off + over;
   }
   return best;
+}
+
+// How far above or below a foe the player looks, in radians: 0 from its feet to the top of its head.
+function beyond(me, foe, d) {
+  const eye = me.y + EYE;
+  return Math.max(0, Math.atan2(foe.y - eye, d) - me.pitch, me.pitch - Math.atan2(foe.y + KINDS[foe.kind].tall - eye, d));
+}
+
+// Which part of a foe a line from o along d meets, and how far away: [part, metres], or null if it goes by.
+function partMet(foe, o, d) {
+  const body = BODY[foe.kind];
+  const ball = ([ahead, high, r]) => {
+    const to = [foe.x + Math.cos(foe.yaw) * ahead - o.x, foe.y + high - o.y, foe.z + Math.sin(foe.yaw) * ahead - o.z];
+    const along = to[0] * d[0] + to[1] * d[1] + to[2] * d[2];
+    // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
+    return along > 0 && to[0] ** 2 + to[1] ** 2 + to[2] ** 2 - along * along < r * r ? along : 0;
+  };
+  // Stryker restore EqualityOperator
+  const [first] = ['head', 'heart']
+    .map(part => [part, body?.[part] ? ball(body[part]) : 0])
+    .filter(([, far]) => far)
+    .sort((a, b) => a[1] - b[1]);
+  if (first) return first;
+  const at = ((foe.x - o.x) * d[0] + (foe.z - o.z) * d[2]) / (d[0] ** 2 + d[2] ** 2);
+  const side = Math.hypot(o.x + d[0] * at - foe.x, o.z + d[2] * at - foe.z);
+  const high = o.y + d[1] * at - foe.y;
+  const top = body?.neck ?? KINDS[foe.kind].tall + 0.1;
+  // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
+  if (at < 0 || side > foe.r + 0.06 || high < -0.1 || high > top) return null;
+  if (!body) return ['body', at];
+  return [high < body.legs ? 'legs' : side > body.wide ? 'arms' : 'body', at];
+}
+
+// Stryker restore EqualityOperator
+// What the middle of the view is on: the nearest foe before any wall as [foe, metres, part], or undefined.
+const ahead_ = (yaw, pitch) => [Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch)];
+function lookedAt(round) {
+  const { me } = round;
+  const from = { x: me.x, y: me.y + EYE, z: me.z };
+  const d = ahead_(me.yaw, me.pitch);
+  return partsOn(round, from, d, ray(round.level, round.doors, from.x, from.y, from.z, ...d, SHOT).t)[0];
+}
+
+function partsOn(round, o, d, far) {
+  const met = [];
+  for (const foe of round.foes) {
+    const hit = foe.mode !== 'dead' && partMet(foe, o, d);
+    // Stryker disable next-line EqualityOperator: exactly on the edge is neither right nor wrong
+    if (hit && hit[1] < far) met.push([foe, hit[1], hit[0]]);
+  }
+  return met.sort((a, b) => a[1] - b[1]);
+}
+
+// Where a shot goes: [yaw, pitch], and whether the game bent it toward a foe. A bent one goes for the middle of the figure.
+function aimOf(round) {
+  const { me, how } = round;
+  const from = { x: me.x, y: me.y + EYE, z: me.z };
+  if (how.free && (!how.help || lookedAt(round))) return [me.yaw, me.pitch];
+  const target = onTarget(round);
+  if (!target) return [me.yaw, how.free ? me.pitch : 0];
+  const at = chest(target);
+  if (how.free) at.y = target.y + KINDS[target.kind].tall * 0.5;
+  return [Math.atan2(at.z - from.z, at.x - from.x), Math.atan2(at.y - from.y, Math.hypot(at.x - from.x, at.z - from.z)), true];
 }
 
 // Fires the weapon in hand, if it is ready and has something to fire.
@@ -3673,16 +3837,14 @@ function fire(round, out) {
   out.push(shot);
   if (arm.reach) swing(round, arm, shot, out);
   else {
-    const target = onTarget(round);
-    const at = target && chest(target);
+    const { free } = round.how;
     const from = { x: me.x, y: me.y + EYE, z: me.z };
-    const yaw = target ? Math.atan2(at.z - from.z, at.x - from.x) : me.yaw;
-    const rise = target ? Math.atan2(at.y - from.y, Math.hypot(at.x - from.x, at.z - from.z)) : 0;
+    const [yaw, rise, bent] = aimOf(round);
     const struck = new Map();
     for (const [side, up] of arm.spread ?? [[0, 0]]) {
       const d = [Math.cos(yaw + side) * Math.cos(rise + up), Math.sin(rise + up), Math.sin(yaw + side) * Math.cos(rise + up)];
       const wall = ray(round.level, round.doors, from.x, from.y, from.z, ...d, SHOT);
-      const met = foesOn(round, from, d, wall.t);
+      const met = free ? partsOn(round, from, d, wall.t) : foesOn(round, from, d, wall.t);
       const end = (t, foe) =>
         shot.ends.push({
           x: from.x + d[0] * t,
@@ -3691,19 +3853,30 @@ function fire(round, out) {
           n: foe ? null : [wall.nx, wall.ny, wall.nz],
           what: foe ? 'foe' : wall.what,
         });
-      for (const [foe, t] of arm.through ? met : met.slice(0, 1)) {
+      for (const [foe, t, part = 'body'] of arm.through ? met : met.slice(0, 1)) {
         end(t, foe);
-        struck.set(foe, (struck.get(foe) ?? 0) + 1);
+        if (!struck.has(foe)) struck.set(foe, []);
+        // Stryker disable next-line EqualityOperator: what is worth as much as the body is the body
+        struck.get(foe).push({ part: bent && WORTH[part] > 1 ? 'body' : part, high: from.y + d[1] * t });
       }
       if (arm.through || !met.length) end(wall.t, null);
     }
     if (arm.through && struck.size) me.ammo[arm.uses]++;
-    for (const [foe, n] of struck) {
-      round.tally.hits++;
-      hurtFoe(round, foe, arm.damage * n, null, [Math.cos(yaw) * arm.push * n, Math.sin(yaw) * arm.push * n], out);
+    for (const [foe, hits] of struck) {
+      const n = hits.length;
+      const push = [Math.cos(yaw) * arm.push * n, Math.sin(yaw) * arm.push * n];
+      strike(round, foe, arm.damage * hits.reduce((sum, { part }) => sum + WORTH[part], 0), push, hits, out);
     }
   }
   if (round.tally.hits > before) round.tally.good++;
+}
+
+// What the player's own hit does. hits: [{ part, high }]; the best of them is told, and where it struck.
+function strike(round, foe, damage, push, hits, out) {
+  const best = hits.reduce((a, b) => (WORTH[b.part] > WORTH[a.part] ? b : a));
+  round.tally.hits++;
+  if (WORTH[best.part] > 1) round.tally.fine++;
+  hurtFoe(round, foe, Math.round(damage), null, push, out, best);
 }
 
 function swing(round, arm, shot, out) {
@@ -3718,11 +3891,12 @@ function swing(round, arm, shot, out) {
       clear(round.level, round.doors, { x: me.x, y: me.y + 1.2, z: me.z }, chest(foe)),
   );
   // Stryker restore EqualityOperator
+  const eyed = round.how.free && arm.aims ? lookedAt(round) : undefined;
   for (const foe of near) {
-    round.tally.hits++;
     const c = chest(foe);
+    const part = eyed?.[0] === foe ? eyed[2] : 'body';
     shot.ends.push({ ...c, n: null, what: 'foe' });
-    hurtFoe(round, foe, arm.damage, null, [Math.cos(me.yaw) * arm.push, Math.sin(me.yaw) * arm.push], out);
+    strike(round, foe, arm.damage * WORTH[part], [Math.cos(me.yaw) * arm.push, Math.sin(me.yaw) * arm.push], [{ part, high: c.y }], out);
   }
   if (near.length) return;
   const wall = ray(round.level, round.doors, me.x, me.y + 1.3, me.z, Math.cos(me.yaw), 0, Math.sin(me.yaw), arm.reach - 0.6);
@@ -3755,15 +3929,32 @@ function foesOn(round, o, d, far) {
 const DT = 1 / 60;
 const SPEED = 10;
 const REACH = 2.6;
-const IDLE = { ahead: 0, side: 0, turn: 0, spin: 0, fire: false, use: false, pick: 0, next: false, back: false };
+// How far up and down you can look, in radians. After SETTLE seconds without it, the game may look at the right height for you.
+const LOOK = 1.3;
+const SETTLE = 0.7;
+const IDLE = {
+  ahead: 0,
+  side: 0,
+  turn: 0,
+  spin: 0,
+  rise: 0,
+  tilt: 0,
+  settle: false,
+  fire: false,
+  use: false,
+  pick: 0,
+  next: false,
+  back: false,
+};
 
-// how: { skill: 0 to 2, help: 0 to 3, auto: fire by itself when on a target, turn: speed of turning by key }
+// how: { skill: a place in SKILL, help: 0 to 3, auto: fire by itself when on a target, turn: speed of turning by key,
+//   free: you aim up and down, and it counts which part you hit; without it the game aims at the chest }
 // gear: { arms, ammo, pad } brought along from the level before.
 function begin(level, how, seed) {
   const { x, y, z, yaw } = level.start;
-  const rules = { skill: 1, help: 2, auto: false, turn: 1, gear: null, ...how };
+  const rules = { skill: 1, help: 2, auto: false, turn: 1, free: false, gear: null, ...how };
   const { gear } = rules;
-  const there = o => o.from <= rules.skill;
+  const there = o => o.from <= SKILL[rules.skill].crew;
   const round = {
     level,
     id: level.id,
@@ -3780,6 +3971,10 @@ function begin(level, how, seed) {
       y,
       z,
       yaw,
+      pitch: 0,
+      level: 0,
+      lift: 0,
+      chosen: false,
       r: 0.36,
       vx: 0,
       vz: 0,
@@ -3805,7 +4000,7 @@ function begin(level, how, seed) {
     drained: [],
     foes: level.foes.filter(there).map(newFoe),
     goods: level.goods.filter(there).map((g, i) => ({ id: i, sort: g.sort, what: g.what, x: g.x, y: g.y, z: g.z, gone: false })),
-    tally: { shots: 0, good: 0, hits: 0, kills: 0, hurt: 0, goods: 0 },
+    tally: { shots: 0, good: 0, hits: 0, fine: 0, kills: 0, hurt: 0, goods: 0 },
   };
   mapped(round);
   return round;
@@ -3948,6 +4143,27 @@ function swap(round, n, out) {
   out.push({ type: 'swap', arm: ARMS[n].id, x: me.x, y: me.y, z: me.z });
 }
 
+// Looking up and down. By key it starts slowly, like turning. Whoever plays without a mouse has no hand free for it all the time:
+// then, with any aim help, the view settles by itself on the middle of a foe, and level when there is none. Where the player has
+// put it on a foe, on the head for instance, it stays for as long as it is on that height.
+function lookUp(round, input, target) {
+  const { me, how } = round;
+  const moved = input.rise !== 0 || input.tilt !== 0;
+  me.level = moved ? 0 : me.level + DT;
+  if (moved) me.chosen = true;
+  me.lift = input.rise === 0 ? 0 : me.lift + DT;
+  me.pitch += input.tilt + input.rise * (0.7 + 1.1 * Math.min(1, me.lift / 0.28)) * how.turn * DT;
+  // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
+  if (input.settle && how.help && me.level > SETTLE) {
+    // Stryker restore EqualityOperator
+    const d = target && Math.hypot(target.x - me.x, target.z - me.z);
+    if (!target || beyond(me, target, d)) me.chosen = false;
+    const want = me.chosen ? me.pitch : target ? Math.atan2(target.y + KINDS[target.kind].tall * 0.5 - me.y - EYE, d) : 0;
+    me.pitch += (want - me.pitch) * (1 - Math.exp(-DT * 7));
+  }
+  me.pitch = Math.max(-LOOK, Math.min(LOOK, me.pitch));
+}
+
 function step(round, input) {
   const out = [];
   const { me, level, how } = round;
@@ -3960,7 +4176,7 @@ function step(round, input) {
 
   // Stryker restore EqualityOperator
   // Turning by key starts slowly, for aiming, and speeds up; it slows down over a foe as well.
-  const target = onTarget(round);
+  const target = onTarget(round, undefined, true);
   const held = input.turn !== 0;
   me.held = held ? me.held + DT : 0;
   const want = input.turn * (1.7 + 2.3 * Math.min(1, me.held / 0.28)) * how.turn * (target ? 1 - 0.16 * how.help : 1);
@@ -3972,6 +4188,8 @@ function step(round, input) {
   const whirl = Math.min(me.whirl, (Math.PI * DT) / 0.16);
   me.whirl -= whirl;
   me.yaw = turnTo(0, me.yaw + me.spin * DT + input.spin + whirl);
+
+  if (how.free) lookUp(round, input, target);
 
   // Walking: full speed at once in every direction, and no faster slantwise.
   const len = Math.max(1, Math.hypot(input.ahead, input.side));
@@ -3997,7 +4215,10 @@ function step(round, input) {
   // Stryker disable EqualityOperator: exactly on the edge is neither right nor wrong
   if (
     input.fire ||
-    (how.auto && target && (!ARMS[me.arm].reach || Math.hypot(target.x - me.x, target.z - me.z) < ARMS[me.arm].reach - 0.3))
+    (how.auto &&
+      target &&
+      (!how.free || onTarget(round)) &&
+      (!ARMS[me.arm].reach || Math.hypot(target.x - me.x, target.z - me.z) < ARMS[me.arm].reach - 0.3))
   )
     fire(round, out);
   else me.dry = false;
@@ -4075,9 +4296,16 @@ function around(round) {
 // Stryker restore ArithmeticOperator
 const keep = round => JSON.parse(JSON.stringify({ ...round, level: undefined, map: undefined }));
 // Takes a kept round back, or null if anything about it can't be: it may be old, cut off or changed by hand.
-function resume(level, data) {
+function resume(level, kept) {
   try {
-    if (data.id !== level.id || data.over !== null) return null;
+    if (kept.id !== level.id || kept.over !== null) return null;
+    // Rounds kept by an older version know nothing of looking up and down.
+    const data = {
+      ...kept,
+      how: { free: false, ...kept.how },
+      me: { pitch: 0, level: 0, lift: 0, chosen: false, ...kept.me },
+      tally: { fine: 0, ...kept.tally },
+    };
     const fresh = begin(level, data.how, data.seed);
     const same = (a, b) => {
       if (a === null) return true;
@@ -7543,6 +7771,7 @@ function moveFx(dt, r) {
 }
 // ---- Sound: every noise from parts, and the mill's own rhythm ------------------------------------------------------
 // Each noise is a list of parts, heard from where it happens: [kind, from Hz, to Hz, seconds, loudness, delay].
+// A kind that is a vowel (ah, eh, oh, uh, ee) is a voice: a buzz through the two strongest tones of that vowel.
 const NOISES = {
   'shot tack-gun': [
     ['hiss', 5200, 900, 0.035, 0.5],
@@ -7572,22 +7801,127 @@ const NOISES = {
     ['hiss', 1500, 240, 0.075, 0.42],
     ['sine', 210, 80, 0.07, 0.34],
   ],
+  // What each of them sounds like when it is hurt. Cloth rips, wood knocks, wire rings, and some have a voice left.
+  'ouch remnant': [
+    ['uh', 190, 130, 0.2, 0.5],
+    ['hiss', 2800, 900, 0.09, 0.3],
+  ],
+  'ouch overlooker': [
+    ['ee', 420, 610, 0.16, 0.36],
+    ['triangle', 1500, 1100, 0.1, 0.14, 0.02],
+  ],
+  'ouch shearman': [
+    ['oh', 105, 78, 0.26, 0.7],
+    ['triangle', 2900, 2300, 0.06, 0.16, 0.03],
+  ],
+  'ouch lint': [['hiss', 3400, 5200, 0.06, 0.24]],
+  'ouch dummy': [
+    ['square', 620, 300, 0.05, 0.24],
+    ['triangle', 1250, 1120, 0.13, 0.2],
+  ],
+  'ouch bolt': [
+    ['sine', 120, 62, 0.16, 0.6],
+    ['hiss', 620, 210, 0.16, 0.44],
+  ],
+  'ouch carder': [
+    ['triangle', 2350, 2210, 0.3, 0.2],
+    ['triangle', 3140, 3010, 0.22, 0.13, 0.01],
+    ['eh', 150, 112, 0.2, 0.4, 0.02],
+  ],
+  'ouch foreman': [
+    ['oh', 74, 55, 0.42, 0.85],
+    ['sawtooth', 52, 44, 0.3, 0.2],
+  ],
+  // Walking. Short and soft: many of them are heard at once.
+  'step remnant': [
+    ['hiss', 900, 320, 0.09, 0.26],
+    ['sine', 105, 66, 0.05, 0.3],
+  ],
+  'step overlooker': [
+    ['square', 480, 360, 0.02, 0.14],
+    ['sine', 150, 90, 0.05, 0.26],
+  ],
+  'step shearman': [
+    ['sine', 92, 46, 0.08, 0.6],
+    ['hiss', 1300, 420, 0.05, 0.26],
+    ['triangle', 2700, 2500, 0.03, 0.05, 0.03],
+  ],
+  'step lint': [['hiss', 3900, 2700, 0.05, 0.13]],
+  'step dummy': [
+    ['square', 760, 540, 0.024, 0.18],
+    ['square', 560, 420, 0.02, 0.1, 0.07],
+  ],
+  'step bolt': [
+    ['sine', 66, 50, 0.2, 0.42],
+    ['hiss', 360, 260, 0.18, 0.2],
+  ],
+  'step carder': [
+    ['sine', 84, 48, 0.09, 0.5],
+    ['triangle', 2050, 1900, 0.05, 0.07, 0.03],
+  ],
+  'step foreman': [
+    ['sine', 64, 30, 0.22, 0.7],
+    ['hiss', 420, 120, 0.16, 0.35],
+    ['triangle', 640, 520, 0.08, 0.1, 0.05],
+  ],
+  // A blow to the head, or right in the chest: heard over everything else, so you know you aimed well.
+  head: [
+    ['square', 1900, 420, 0.035, 0.3],
+    ['triangle', 2600, 2540, 0.16, 0.2],
+    ['hiss', 3000, 700, 0.07, 0.4],
+  ],
+  heart: [
+    ['sine', 190, 62, 0.13, 0.7],
+    ['triangle', 1300, 1260, 0.1, 0.14],
+  ],
+  // Hester. Low, short and angry: she is forty-nine and has worked among looms all her life.
+  'step 0': [
+    ['hiss', 1050, 380, 0.05, 0.13],
+    ['sine', 118, 70, 0.045, 0.2],
+  ],
+  'step 1': [
+    ['hiss', 1250, 430, 0.05, 0.12],
+    ['sine', 132, 78, 0.045, 0.18],
+  ],
+  'hurt 0': [
+    ['uh', 236, 168, 0.17, 0.6],
+    ['hiss', 1900, 1100, 0.08, 0.08],
+  ],
+  'hurt 1': [
+    ['ah', 262, 186, 0.2, 0.55],
+    ['hiss', 2100, 1000, 0.1, 0.08],
+  ],
+  'hurt 2': [
+    ['eh', 220, 176, 0.14, 0.6],
+    ['hiss', 1700, 1000, 0.07, 0.08],
+  ],
+  'hurt badly': [
+    ['ah', 300, 190, 0.42, 0.8],
+    ['hiss', 2400, 900, 0.3, 0.12, 0.04],
+  ],
+  'hurt dye': [
+    ['eh', 330, 250, 0.2, 0.45],
+    ['hiss', 5200, 3800, 0.2, 0.16],
+  ],
   tick: [['triangle', 1700, 1500, 0.035, 0.13]],
   stick: [
     ['hiss', 4200, 1400, 0.03, 0.14],
     ['triangle', 900, 700, 0.03, 0.06],
   ],
   'kill remnant': [
+    ['uh', 180, 62, 0.5, 0.6],
     ['hiss', 2400, 180, 0.3, 0.5],
     ['sawtooth', 230, 55, 0.4, 0.2],
     ['sine', 95, 38, 0.24, 0.5, 0.32],
   ],
   'kill overlooker': [
+    ['ee', 640, 170, 0.6, 0.42],
     ['triangle', 1900, 700, 0.5, 0.2],
     ['hiss', 5200, 1800, 0.18, 0.4],
     ['sine', 80, 34, 0.3, 0.5, 0.42],
   ],
   'kill shearman': [
+    ['oh', 125, 44, 0.75, 0.9],
     ['sawtooth', 130, 38, 0.6, 0.32],
     ['hiss', 1700, 130, 0.45, 0.5],
     ['sine', 70, 30, 0.35, 0.6, 0.35],
@@ -7650,7 +7984,10 @@ const NOISES = {
     ['triangle', 1500, 2300, 0.1, 0.1, 0.05],
   ],
   'warn lint': [['triangle', 1900, 3100, 0.24, 0.14]],
-  'kill lint': [['hiss', 900, 3600, 0.1, 0.3]],
+  'kill lint': [
+    ['hiss', 900, 3600, 0.1, 0.3],
+    ['triangle', 2600, 900, 0.12, 0.12],
+  ],
   flare: [
     ['hiss', 420, 2400, 0.34, 0.75],
     ['sine', 160, 48, 0.3, 0.7],
@@ -7696,6 +8033,7 @@ const NOISES = {
     ['triangle', 700, 1500, 0.58, 0.2],
   ],
   'kill carder': [
+    ['eh', 165, 58, 0.7, 0.6],
     ['triangle', 2900, 900, 0.5, 0.24],
     ['triangle', 2100, 600, 0.6, 0.2, 0.08],
     ['hiss', 1200, 120, 0.5, 0.5],
@@ -7711,9 +8049,11 @@ const NOISES = {
     ['sawtooth', 90, 180, 0.78, 0.18],
   ],
   'kill foreman': [
-    ['sawtooth', 120, 22, 1.8, 0.5],
-    ['hiss', 2600, 90, 1.6, 0.7],
-    ['sine', 82, 24, 1.8, 0.9],
+    ['oh', 96, 30, 2, 0.5],
+    ['ah', 145, 40, 1.5, 0.3, 0.25],
+    ['sawtooth', 120, 22, 1.8, 0.24],
+    ['hiss', 2600, 90, 1.6, 0.4],
+    ['sine', 82, 24, 1.8, 0.5],
     ['triangle', 1400, 160, 1.3, 0.24, 0.3],
   ],
   drain: [
@@ -7725,8 +8065,12 @@ const NOISES = {
     ['hiss', 1000, 200, 0.12, 0.5],
   ],
   lost: [
-    ['sine', 130, 26, 1.3, 0.8],
-    ['sawtooth', 160, 34, 1.1, 0.2],
+    ['ah', 290, 120, 0.7, 0.6],
+    ['uh', 150, 80, 0.8, 0.35, 0.62],
+    ['sine', 78, 34, 0.24, 0.9, 1.15],
+    ['hiss', 700, 140, 0.3, 0.45, 1.15],
+    ['sine', 130, 26, 1.3, 0.45],
+    ['sawtooth', 160, 34, 1.1, 0.1],
   ],
   door: [
     ['hiss', 380, 620, 0.42, 0.42],
@@ -7768,20 +8112,21 @@ const NOISES = {
 };
 
 const _recent = new Map();
-function hear(name, at = null) {
+// at: where it is, or null for right here. soft: how much of its loudness is left.
+function hear(name, at = null, soft = 1) {
   const list = NOISES[name];
   if (!list || _muted || _audio?.state !== 'running') return;
   const now = _audio.currentTime;
   if (now - (_recent.get(name) ?? -1) < 0.028) return;
   _recent.set(name, now); // equal sounds at the same moment are only louder
-  let loud = 1;
+  let loud = soft;
   let side = 0;
   if (at) {
     const { me } = playing_();
     const dx = at.x - me.x;
     const dz = at.z - me.z;
     const d = Math.hypot(dx, dz);
-    loud = 1 / (1 + (d / 7) ** 1.6);
+    loud = soft / (1 + (d / 7) ** 1.6);
     side = d < 1 ? 0 : Math.sin(Math.atan2(dz, dx) - me.yaw) * 0.75;
     if (loud < 0.03) return;
   }
@@ -7794,7 +8139,45 @@ function hear(name, at = null) {
   for (const [kind, from, to, long, volume, wait = 0] of list) voice(pan, kind, from * pitch, to * pitch, long, volume, now + wait);
 }
 
+// The two strongest tones of each vowel, in Hz, and how loud the second one is.
+const VOWELS = { ah: [800, 1250, 0.6], eh: [560, 1800, 0.45], oh: [460, 820, 0.6], uh: [600, 1050, 0.5], ee: [340, 2300, 0.4] };
+function cry(out, [first, second, share], from, to, long, volume, start) {
+  const o = _audio.createOscillator();
+  const shake = _audio.createOscillator();
+  const depth = _audio.createGain();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(from * 0.86, start);
+  o.frequency.linearRampToValueAtTime(from, start + long * 0.14);
+  o.frequency.exponentialRampToValueAtTime(to, start + long);
+  shake.frequency.value = 31; // rough, not sung
+  depth.gain.value = from * 0.05;
+  shake.connect(depth).connect(o.frequency);
+  for (const [hz, loud] of [
+    [first, 1],
+    [second, share],
+  ]) {
+    const f = _audio.createBiquadFilter();
+    const g = _audio.createGain();
+    f.type = 'bandpass';
+    f.Q.value = 5;
+    f.frequency.setValueAtTime(hz, start);
+    f.frequency.linearRampToValueAtTime(hz * 0.82, start + long);
+    g.gain.setValueAtTime(0.0008, start);
+    g.gain.linearRampToValueAtTime(volume * loud * 2.7, start + Math.min(0.03, long * 0.2));
+    g.gain.exponentialRampToValueAtTime(0.0008, start + long);
+    o.connect(f).connect(g).connect(out);
+  }
+  for (const one of [o, shake]) {
+    one.start(start);
+    one.stop(start + long);
+  }
+}
+
 function voice(out, kind, from, to, long, volume, start) {
+  if (VOWELS[kind]) {
+    cry(out, VOWELS[kind], from, to, long, volume, start);
+    return;
+  }
   const gain = _audio.createGain();
   gain.gain.setValueAtTime(volume, start);
   gain.gain.exponentialRampToValueAtTime(0.0008, start + long);
@@ -7945,7 +8328,9 @@ const LEVELS = [
   {"format":1,"id":"core/boilers","name":{"en":"Boilers","pt":"Caldeiras","es":"Calderas","fr":"Chaudières","de":"Kesselhaus","zh":"锅炉房"},"plan":["########################################","###hhhhhh#########XXXX##################","###hhhhhh#########XXXX##################","###hhhhhh#######xxxxxxxx################","###hhhhhh#######xxxxxxxx################","#####R#############KK###################","###gggggggg#mmmmmmmmmmmmmmmm#jjjjjjjj###","###gggggggg#mmmmmmmmmmmmmmmm#jjjjjjjj###","###gggggggg#mmOmmmmmmmmmmOmm#jjjjjjjj###","###ggggggggImmmmmmmmmmmmmmmmJjjjjjjjj###","###gggggggg#mmmmmmmmmmmmmmmm#jjjjjjjj###","###gggggggg#mmmmmmMMMMmmmmmm#jjjjjjjj###","###gggggggg#mmmmmmMMMMmmmmmm#jjjjjjjj###","######EE####mmmmmmMMMMmmmmmm####FF######","###bbbbbbbb#mmmmmmMMMMmmmmmm#cccccccc###","###bbbbbbbb#mmmmmmmmmmmmmmmm#cccccccc###","###bbbbbbbb#mmmmmmmmmmmmmmmm#cccccccc###","###bbbBBbbb#mmOmmmmmmmmmmOmm#cccBBccc###","###bbbBBbbb#mmmmmmmmmmmmmmmm#cccBBccc###","###bbbbbbbb#mmmmmmmmmmmmmmmm#cccccccc###","###bbbbbbbb#mmmmmmmmmmmmmmmm#cccccccc###","###bbbbbbbb########HH########cccccccc###","###bbbBBbbb#ffffffffffffffff#cccBBccc###","###bbbBBbbb#ffffffffffffffff#cccBBccc###","###bbbbbbbb#fffNNffffffNNfff#cccccccc###","###bbbbbbbbCfffNNffffffNNfffDcccccccc###","###bbbbbbbb#ffffffffffffffff#cccccccc###","###bbbbbbbb#ffffffffffffffff#cccccccc###","#####P#############AA#############Q#####","###eeeeee########aaaaaa########kkkkkk###","###eeeeee########aaaaaa########kkkkkk###","###eeeeee########aaaaaa########kkkkkk###","###eeeeee########aaaaaa########kkkkkk###","########################################"],"marks":["........................................","........................................","......p.................................","....L..w.........l......................",".....................3..................","........................................","...s......l...................6r.w..c...","....v..1.....L............p.............","....yr..wt.........F...........l..CHs...","...v...............7............o.......","...r.Y.N................................","...l....y.1..................n6..l..t...",".....y.............................Lr...",".............w..4......4..t.............","...s......l..................rs...5.....","...v......r.....................p...w...","......7..V.........7.........l...Kl.....","...r....sk.....................x........","....................................c...","....w...c7...y..s......u..y...x.r.8.v...","....Q..v.hV...................v.....s...","...l..l...e..................n.l.t......","..............c.w.........r....d....b...","...t.l..4o..............r1.V......r.....","......N...p..4...vt..4.......pe....8....","....y............r....v........w.l......","....v.w..t...........n..s....x...ou.H...","...rp.......l.H...e..l.v.r......t.......","........................................",".................t....p.................","....L..u..........W..G...........L......","......y............@............w..p....",".................l...1..................","........................................"],"areas":{"a":{"floor":0,"ceiling":3.6,"light":0.48,"wall":"tile","ground":"flags","dye":"green"},"f":{"floor":0,"ceiling":5,"light":0.42,"wall":"brick","ground":"iron","dye":"orange","name":{"en":"Coal floor","pt":"Piso do carvão","es":"Carbonera","fr":"Soute à charbon","de":"Kohlenboden","zh":"煤场"}},"N":{"floor":1.4,"ceiling":5,"light":0.42,"machine":"bales"},"b":{"floor":0,"ceiling":5,"light":0.42,"wall":"brick","ground":"iron","dye":"red","name":{"en":"West boilers","pt":"Caldeiras do oeste","es":"Calderas del oeste","fr":"Chaudières de l’ouest","de":"Westkessel","zh":"西锅炉"}},"c":{"floor":0,"ceiling":5,"light":0.42,"wall":"brick","ground":"iron","dye":"blue","name":{"en":"East boilers","pt":"Caldeiras do leste","es":"Calderas del este","fr":"Chaudières de l’est","de":"Ostkessel","zh":"东锅炉"}},"B":{"floor":2.6,"ceiling":5,"light":0.5,"machine":"furnace"},"g":{"floor":0,"ceiling":5,"light":0.42,"wall":"brick","ground":"iron","dye":"yellow","name":{"en":"Valve gallery","pt":"Galeria das válvulas","es":"Galería de válvulas","fr":"Galerie des vannes","de":"Ventilgalerie","zh":"阀门廊"}},"j":{"floor":0,"ceiling":5,"light":0.42,"wall":"plaster","ground":"boards","dye":"magenta","name":{"en":"Foreman’s office","pt":"Sala do mestre","es":"Oficina del capataz","fr":"Bureau du chef","de":"Werkführerbüro","zh":"工头办公室"}},"m":{"floor":0,"ceiling":9,"light":0.45,"wall":"brick","ground":"iron","dye":"red","name":{"en":"Great furnace","pt":"Grande fornalha","es":"Gran horno","fr":"Grand foyer","de":"Großer Ofen","zh":"大熔炉"}},"M":{"floor":3.4,"ceiling":9,"light":0.6,"machine":"furnace"},"O":{"floor":3,"ceiling":9,"light":0.5,"machine":"furnace"},"x":{"floor":0,"ceiling":4.4,"light":0.42,"wall":"tile","ground":"flags","dye":"green"},"X":{"exit":true,"floor":0,"ceiling":4.4,"light":0.9,"wall":"tile","ground":"flags","dye":"green"},"e":{"floor":0,"ceiling":3,"light":0.5,"wall":"plaster","ground":"boards","dye":"yellow","secret":true},"k":{"floor":0,"ceiling":3,"light":0.5,"wall":"plaster","ground":"boards","dye":"yellow","secret":true},"h":{"floor":0,"ceiling":3,"light":0.5,"wall":"plaster","ground":"boards","dye":"yellow","secret":true},"A":{"door":"plain"},"C":{"door":"plain"},"D":{"door":"plain"},"E":{"door":"plain"},"F":{"door":"plain"},"H":{"door":"comb","height":3.4},"I":{"door":"shut"},"J":{"door":"shut"},"K":{"door":"shut","height":3.4},"P":{"door":"plain","secret":true},"Q":{"door":"plain","secret":true},"R":{"door":"plain","secret":true}},"things":{"1":{"lamp":"yellow","power":1.3},"3":{"lamp":"green","power":1.3},"4":{"lamp":"orange","power":1.5},"5":{"lamp":"cyan","power":1.4},"6":{"lamp":"magenta","power":1.4},"7":{"lamp":"red","power":1.4},"8":{"lamp":"blue","power":1.6},"@":{"start":"north"},"r":{"enemy":"remnant"},"n":{"enemy":"remnant","from":"normal"},"h":{"enemy":"remnant","from":"hard"},"o":{"enemy":"overlooker"},"Q":{"enemy":"overlooker","from":"hard"},"c":{"enemy":"shearman"},"N":{"enemy":"shearman","from":"normal"},"H":{"enemy":"shearman","from":"hard"},"v":{"enemy":"lint"},"V":{"enemy":"lint","from":"normal"},"d":{"enemy":"dummy"},"b":{"enemy":"bolt"},"k":{"enemy":"carder"},"K":{"enemy":"carder","from":"normal"},"F":{"enemy":"foreman"},"t":{"item":"tacks"},"s":{"item":"rags"},"w":{"item":"bobbins"},"u":{"item":"shuttles"},"y":{"item":"steam"},"l":{"item":"liniment"},"L":{"item":"liniment-large"},"p":{"item":"padding"},"G":{"weapon":"rag-gun"},"W":{"weapon":"bobbin-gun"},"Y":{"weapon":"steam-lance"},"C":{"card":"comb"},"x":{"decor":"dummy"},"e":{"decor":"barrel"}},"events":[{"when":{"enter":"a"},"then":[{"say":{"en":"All the warmth in the mill starts here. Put out the great furnace and the looms stop.","pt":"Todo o calor da fábrica começa aqui. Apague a grande fornalha e os teares param.","es":"Todo el calor de la fábrica empieza aquí. Apaga el gran horno y los telares se paran.","fr":"Toute la chaleur de l’usine part d’ici. Éteignez le grand foyer et les métiers s’arrêtent.","de":"Alle Wärme der Fabrik kommt von hier. Lösch den großen Ofen, und die Webstühle stehen.","zh":"全厂的热力都从这里来。熄灭大熔炉，织机就会停下。"}}]},{"when":{"enter":"m"},"then":[{"say":{"en":"The Foreman. Keep the furnace between us: no thread goes through iron.","pt":"O mestre. Mantenha a fornalha entre nós: nenhum fio atravessa ferro.","es":"El capataz. Que el horno quede entre nosotros: ningún hilo atraviesa el hierro.","fr":"Le chef d’atelier. Gardons le foyer entre nous : aucun fil ne traverse le fer.","de":"Der Werkführer. Der Ofen muss zwischen uns bleiben: Kein Faden geht durch Eisen.","zh":"是工头。让熔炉挡在我们中间：线穿不过铁。"}}]},{"when":{"half":"foreman"},"then":[{"open":"I"},{"open":"J"},{"wake":"g"},{"wake":"j"},{"say":{"en":"It is coming apart at the seams. The side doors are open.","pt":"Está se desfazendo nas costuras. As portas laterais se abriram.","es":"Se está descosiendo. Las puertas laterales se han abierto.","fr":"Il se découd. Les portes latérales sont ouvertes.","de":"Er geht aus den Nähten. Die Seitentüren sind offen.","zh":"它的线缝裂开了。两边的侧门开了。"}}]},{"when":{"dead":"foreman"},"then":[{"open":"K"},{"say":{"en":"The fires go down. But the floor still shakes: somewhere above, one loom has not stopped.","pt":"O fogo baixa. Mas o chão ainda treme: em algum lugar lá em cima, um tear não parou.","es":"El fuego se apaga. Pero el suelo aún tiembla: en algún lugar, arriba, un telar no se ha parado.","fr":"Le feu baisse. Mais le sol tremble encore : quelque part là-haut, un métier ne s’est pas arrêté.","de":"Das Feuer geht aus. Aber der Boden bebt noch: Irgendwo oben läuft ein Webstuhl weiter.","zh":"火熄了。可地板还在震：楼上某处，还有一台织机没停。"}}]}]},
 ];
 const SHIFTS = LEVELS.map(readLevel);
-const SKILLS = ['easy', 'normal', 'hard'];
+// In the order of SKILL in foes.js, and as they are shown, from the gentlest on.
+const SKILLS = ['easy', 'normal', 'hard', 'gentle', 'merciless'];
+const HARDNESS = [3, 0, 1, 2, 4];
 const local = text => text[LANG] ?? text.en;
 for (const [key, value] of Object.entries({
   gore: 'full',
@@ -7953,6 +8338,8 @@ for (const [key, value] of Object.entries({
   turn: 1,
   mouse: 1,
   help: 2,
+  height: 'mine',
+  flip: false,
   auto: false,
   pace: 1,
   marks: 'marks',
@@ -7969,12 +8356,13 @@ let from = null;
 let kept = null;
 let time60 = 0;
 let spin = 0;
+let tilt = 0;
 let chart = false;
 let triggerFree = false;
 let chartInk = null;
 const playing_ = () => round;
-const before = { x: 0, z: 0, yaw: 0, foes: [] };
-const view = { x: 0, y: 0, z: 0, yaw: 0 };
+const before = { x: 0, z: 0, yaw: 0, pitch: 0, foes: [] };
+const view = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
 const wants = { pick: 0, next: false, use: false, back: false };
 const moods = []; // for each foe, how it moves just now: only for show
 const marks = []; // sounds, as marks: { sort, x, z, left, whole }
@@ -7997,9 +8385,9 @@ function build() {
   buildCrowd();
   buildHands();
   buildFx();
-  SKILLS.forEach((name, n) => {
+  HARDNESS.forEach(n => {
     const b = document.createElement('button');
-    b.textContent = say(name);
+    b.textContent = say(SKILLS[n]);
     b.onclick = () => choose(n);
     $('skills').append(b);
   });
@@ -8061,9 +8449,10 @@ function choose(n) {
   skill = n;
   if (!FIXED_SEED) saved.set('skill', n);
   [...$('skills').children].forEach((b, i) => {
-    b.classList.toggle('on', i === n);
-    b.setAttribute('aria-pressed', i === n);
+    b.classList.toggle('on', HARDNESS[i] === n);
+    b.setAttribute('aria-pressed', HARDNESS[i] === n);
   });
+  $('skill-says').textContent = say(`${SKILLS[n]}Says`);
   best = saved.get(bestKey(), null);
   $('best').textContent = best === null ? '—' : formatScore(best);
 }
@@ -8088,11 +8477,16 @@ function resized() {
   clock_.setTransform(k, 0, 0, k, 0, 0);
 }
 
+// What the options say about aiming, which may change in the middle of a round.
+const steering = () => ({ help: comfort.help, auto: comfort.auto, turn: comfort.turn, free: comfort.height === 'mine' });
+function steer() {
+  Object.assign(round.how, steering());
+  if (!round.how.free) round.me.pitch = before.pitch = 0;
+}
+
 const howNow = () => ({
   skill,
-  help: comfort.help,
-  auto: comfort.auto,
-  turn: comfort.turn,
+  ...steering(),
   gear: FIXED_SEED ? null : saved.get(`gear-${stage}`, null),
 });
 
@@ -8108,8 +8502,8 @@ function reset() {
     : begin(level, howNow(), FIXED_SEED ? _seed : Date.now());
   if (old) skill = round.how.skill;
   from = null;
-  Object.assign(round.how, { help: comfort.help, auto: comfort.auto, turn: comfort.turn });
-  time60 = spin = 0;
+  steer();
+  time60 = spin = tilt = 0;
   chart = triggerFree = false;
   score = round.t;
   moods.length = 0;
@@ -8147,6 +8541,7 @@ function remember() {
   before.x = me.x;
   before.z = me.z;
   before.yaw = me.yaw;
+  before.pitch = me.pitch;
   round.foes.forEach((f, i) => {
     const b = (before.foes[i] ??= {});
     b.x = f.x;
@@ -8183,6 +8578,8 @@ const KEYS = {
     back: ['b'],
     chart: ['t'],
     info: ['i'],
+    lookUp: ['PageUp', 'r'],
+    lookDown: ['PageDown', 'f'],
   },
   left: {
     up: ['w'],
@@ -8196,6 +8593,8 @@ const KEYS = {
     back: ['x'],
     chart: ['c'],
     info: ['z'],
+    lookUp: ['t'],
+    lookDown: ['g'],
   },
   right: {
     up: ['i'],
@@ -8209,6 +8608,8 @@ const KEYS = {
     back: ['b'],
     chart: ['y'],
     info: ['g'],
+    lookUp: ['PageUp'],
+    lookDown: ['PageDown'],
   },
 };
 
@@ -8218,7 +8619,7 @@ const keyFor = action => ACTIONS[action].at(-1).toUpperCase();
 const keysFor = (...actions) =>
   actions
     .flatMap(a => KEYS[comfort.keys][a])
-    .map(k => k.toUpperCase())
+    .map(k => (k.length > 1 ? k.replace('Page', 'Pg ') : k.toUpperCase()))
     .join(' ');
 function setKeys() {
   if (!KEYS[comfort.keys]) comfort.keys = 'both';
@@ -8230,6 +8631,7 @@ function setKeys() {
       .map((key, i) => `${key} ${ACTIONS.stepRight[i]}`)
       .join(' / ')
       .toUpperCase(),
+    'key-look': keysFor('lookUp', 'lookDown'),
     'key-arms': `1 – 6 / ${keysFor('next')}`,
     'key-use': keysFor('use'),
     'key-back': keysFor('back'),
@@ -8268,7 +8670,9 @@ document.addEventListener('pointerlockchange', () => {
 });
 
 addEventListener('mousemove', event => {
-  if (mouse.on && state === 'playing') spin += clamp(event.movementX, -400, 400) * 0.0022 * comfort.mouse;
+  if (!mouse.on || state !== 'playing') return;
+  spin += clamp(event.movementX, -400, 400) * 0.0022 * comfort.mouse;
+  if (round.how.free) tilt -= clamp(event.movementY, -400, 400) * 0.0022 * comfort.mouse * (comfort.flip ? -1 : 1);
 });
 
 addEventListener('mousedown', event => {
@@ -8286,7 +8690,7 @@ addEventListener(
   },
   { passive: true },
 );
-// The sticks: the left one walks and sidesteps, the right one turns. The frame reads the left one as arrow keys, so those are left out.
+// The sticks: the left one walks and sidesteps, the right one turns and looks up and down. The frame reads the left one as arrow keys, so those are left out.
 const byStick = () => {
   let pads = [];
   try {
@@ -8295,7 +8699,13 @@ const byStick = () => {
   const pad = pads.find(p => p.axes.length > 2);
   if (!pad) return null;
   const ease = v => (Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82);
-  return { side: ease(pad.axes[0]), ahead: -ease(pad.axes[1]), turn: ease(pad.axes[2]), cross: i => pad.buttons[i]?.pressed };
+  return {
+    side: ease(pad.axes[0]),
+    ahead: -ease(pad.axes[1]),
+    turn: ease(pad.axes[2]),
+    rise: -ease(pad.axes[3] ?? 0) * (comfort.flip ? -1 : 1),
+    cross: i => pad.buttons[i]?.pressed,
+  };
 };
 
 const held_ = (action, stick) =>
@@ -8327,13 +8737,16 @@ function update() {
     side: clamp(on('stepRight') - on('stepLeft') + (stick?.side ?? 0), -1, 1),
     turn: clamp(on('right') - on('left') + cross(15) - cross(14) + (stick?.turn ?? 0), -1, 1),
     spin,
+    rise: clamp(on('lookUp') - on('lookDown') + (stick?.rise ?? 0), -1, 1),
+    tilt,
+    settle: !mouse.on,
     fire: triggerFree && (isHeld('action') || mouse.down),
     pick: wants.pick,
     next: wants.next,
     use: wants.use,
     back: wants.back,
   };
-  spin = 0;
+  spin = tilt = 0;
   Object.assign(wants, { pick: 0, next: false, use: false, back: false });
   remember();
   const events = step(round, input);
@@ -8351,6 +8764,7 @@ function finish() {
     ['tMends', say('of', { n: round.found, all: level.zones.filter(z => z.secret).length })],
     ['tGoods', say('of', { n: t.goods, all: round.goods.length })],
     ['tAim', say('percent', { n: share })],
+    ...(round.how.free ? [['tFine', String(t.fine)]] : []),
     ['tTime', formatScore(round.t)],
   ];
   $('ticket').replaceChildren(
@@ -8398,7 +8812,8 @@ function screenInput(key) {
     return true;
   }
   if (state === 'title' && ['ArrowLeft', 'ArrowRight'].includes(key)) {
-    choose((skill + (key === 'ArrowLeft' ? 2 : 1)) % 3);
+    const all = HARDNESS.length;
+    choose(HARDNESS[(HARDNESS.indexOf(skill) + (key === 'ArrowLeft' ? all - 1 : 1)) % all]);
     return true;
   }
   return false;
@@ -8414,7 +8829,7 @@ function gameOptions(row) {
         _comfortable(key, list[n][1]);
         if (key === 'angle') resized();
         if (key === 'keys') setKeys();
-        if (round) Object.assign(round.how, { help: comfort.help, auto: comfort.auto, turn: comfort.turn });
+        if (round) steer();
       },
     );
   const three = [
@@ -8437,6 +8852,11 @@ function gameOptions(row) {
   );
   pick('optTurn', 'turn', three);
   pick('optMouse', 'mouse', three);
+  pick('optHeight', 'height', [
+    [say('heightMine'), 'mine'],
+    [say('heightGame'), 'game'],
+  ]);
+  pick('optFlip', 'flip', yes);
   pick('optHelp', 'help', [
     [say('none'), 0],
     [say('light'), 1],
@@ -8543,6 +8963,8 @@ function drawShotEnds(event, rag) {
   }
 }
 
+// How Hester cries out: by what it was, and how bad.
+const hesterSays = ({ by, damage }) => (by === 'dye' ? 'hurt dye' : damage >= 18 ? 'hurt badly' : `hurt ${Math.floor(Math.random() * 3)}`);
 const REACTIONS = {
   shot(event) {
     const { me } = round;
@@ -8564,7 +8986,8 @@ const REACTIONS = {
       const c = Math.cos(me.yaw);
       const s = Math.sin(me.yaw);
       hands.kick = 0.3;
-      spray(_muzzle.x, _muzzle.y, _muzzle.z, [c * 19, 0.4, s * 19], 7, {
+      const level_ = Math.cos(me.pitch);
+      spray(_muzzle.x, _muzzle.y, _muzzle.z, [c * 19 * level_, 0.4 + Math.sin(me.pitch) * 19, s * 19 * level_], 7, {
         color: tone(PALETTE.foreground, '#ffffff', 0.6),
         size: 0.24,
         life: 0.3,
@@ -8596,7 +9019,7 @@ const REACTIONS = {
     flashAtMuzzle(rag);
     drawShotEnds(event, rag);
     if (rag)
-      spray(_muzzle.x, _muzzle.y, _muzzle.z, [Math.cos(me.yaw) * 7, 0.6, Math.sin(me.yaw) * 7], 14, {
+      spray(_muzzle.x, _muzzle.y, _muzzle.z, [Math.cos(me.yaw) * 7, 0.6 + Math.sin(me.pitch) * 7, Math.sin(me.yaw) * 7], 14, {
         color: tone(PALETTE.foreground, NIGHT, 0.4),
         size: 0.09,
         life: 0.4,
@@ -8609,14 +9032,19 @@ const REACTIONS = {
     const foe = round.foes[event.id];
     const { me } = round;
 
-    const high = foe.y + KINDS[foe.kind].tall * 0.66;
+    const high = event.high ?? foe.y + KINDS[foe.kind].tall * 0.66;
     const push = event.push;
     const power = event.type === 'kill' ? 40 : event.damage;
     mood.flash = 1;
     hear('hit', foe);
     if (event.type === 'hit' || event.mine) {
       hud.hit = event.type === 'kill' ? 1.6 : 1;
-      hear('tick');
+      hud.part = event.part ?? 'body';
+      hear({ head: 'head', heart: 'heart' }[event.part] ?? 'tick');
+    }
+    if (event.type === 'hit' && mood.age > (mood.hushed ?? 0)) {
+      hear(`ouch ${foe.kind}`, foe);
+      mood.hushed = mood.age + 0.24; // many small hits are one cry
     }
     spray(foe.x, high, foe.z, [push[0] * 0.9, 1.6, push[1] * 0.9], Math.round(power * (gory() ? 0.8 : 0.5)), {
       spread: 3.2,
@@ -8704,6 +9132,7 @@ const REACTIONS = {
     const { me } = round;
 
     hear('hurt');
+    if (event.damage && !round.over) hear(hesterSays(event));
     hud.hurt = 1;
     hud.from = { x: event.x, z: event.z };
     hud.arrow = 1;
@@ -8834,20 +9263,52 @@ function draw(dt, share = 0) {
     view.x = mix_(before.x, me.x, k);
     view.z = mix_(before.z, me.z, k);
     view.yaw = before.yaw + turnTo(before.yaw, me.yaw) * k + spin;
+    view.pitch = clamp(mix_(before.pitch, me.pitch, k) + tilt, -LOOK, LOOK);
     view.y = calm() || Math.abs(view.y - me.y) > 3 ? me.y : damp_(view.y, me.y, 16, dt);
   }
   const fallen = round.over === 'lost' ? Math.min(1, (hud.fall = (hud.fall ?? 0) + dt * 1.8)) : (hud.fall = 0);
   camera.position.set(view.x, view.y + EYE - fallen * fallen * 1.15, view.z);
-  camera.rotation.set(0, -view.yaw - Math.PI / 2, fallen * 0.5);
+  camera.rotation.set(state === 'title' ? 0 : view.pitch * (1 - fallen), -view.yaw - Math.PI / 2, fallen * 0.5);
   camera.updateMatrixWorld();
   drawMill(moving);
   drawCrowd(moving, k);
+  if (state === 'playing') footsteps(moving);
   drawHands(dt, moving);
   moveFx(moving, round);
   drawHud(dt);
   const near = round.foes.reduce((n, f) => n + (f.mode !== 'dead' && f.mode !== 'idle' ? 1 : 0), 0);
   hud.danger = near > 4 ? 3 : near > 1 ? 2 : near ? 1 : 0;
   loomMusic(state === 'title' ? 0 : hud.danger, state === 'playing' || state === 'title');
+}
+
+// Steps are heard when a foot comes down: Hester's own, softly, and those of the nearest three who set one down just now.
+// Whoever walks up behind you leaves a mark as well.
+const walked = { far: 0, foot: 0 };
+function footsteps(dt) {
+  const { me } = round;
+  const speed = Math.hypot(me.vx, me.vz);
+  walked.far += speed * dt;
+  if (speed > 2 && walked.far > 2.5) {
+    walked.far = 0;
+    walked.foot = 1 - walked.foot;
+    hear(`step ${walked.foot}`);
+  }
+  const down = [];
+  round.foes.forEach((foe, i) => {
+    const mood = moods[i];
+    const foot = Math.floor(mood.stride / Math.PI);
+    const fell = foot !== mood.foot && mood.foot !== undefined;
+    mood.foot = foot;
+    if (fell && dt && mood.pace > 0.15 && foe.mode !== 'dead') down.push([Math.hypot(foe.x - me.x, foe.z - me.z), foe, mood]);
+  });
+  for (const [far, foe, mood] of down.sort((a, b) => a[0] - b[0]).slice(0, 3)) {
+    hear(`step ${foe.kind}`, foe, foe.sees ? 1 : 0.4); // through a wall it is faint
+    const aside = Math.abs(turnTo(me.yaw, Math.atan2(foe.z - me.z, foe.x - me.x)));
+    if (far < 10 && aside > 0.9 && mood.age > (mood.marked ?? 0)) {
+      mark('step', foe, 0.6);
+      mood.marked = mood.age + 1;
+    }
+  }
 }
 
 const resting = () => false;
@@ -9144,7 +9605,9 @@ function drawWound(x, w, h) {
 // The aim: a dot and four strokes that close when it would hit someone, with a dark edge for bright walls.
 function drawAim(x, w, h) {
   const target = state === 'playing' && onTarget(round);
-  const gap = target ? 5 : 9 + hands.kick * 6;
+  const part = target && round.how.free ? lookedAt(round)?.[2] : undefined;
+  const fine = WORTH[part] > 1;
+  const gap = fine ? 7 : target ? 5 : 9 + hands.kick * 6;
   for (const [style, wide] of [
     [DARK ? '#000000aa' : '#ffffffcc', 5],
     [target ? PALETTE.red : tone(PALETTE.foreground, DARK ? '#ffffff' : '#000000', 0.4), 2],
@@ -9165,16 +9628,21 @@ function drawAim(x, w, h) {
     x.beginPath();
     x.arc(w / 2, h / 2, wide / 2, 0, 7);
     x.fill();
+    if (!fine) continue;
+    x.beginPath();
+    x.arc(w / 2, h / 2, 7, 0, 7); // a ring: this would be the head, or the middle of the chest
+    x.stroke();
   }
 }
 
-// Four strokes round the aim when a shot has hit.
+// Four strokes round the aim when a shot has hit: thick and in a ring for the head and the heart, thin for arms and legs.
 function drawHit(x, w, h) {
   if (hud.hit > 0) {
     const d = 13 + (1 - hud.hit) * 5;
     const big = hud.hit > 1 ? 10 : 7;
     x.strokeStyle = hud.hit > 0.9 ? PALETTE.red : tone(PALETTE.foreground, '#ffffff', 0.5);
-    x.lineWidth = 3;
+    const worth = WORTH[hud.part] ?? 1;
+    x.lineWidth = worth > 1 ? 5 : worth < 1 ? 1.5 : 3;
     x.globalAlpha = Math.min(1, hud.hit * 1.5);
     x.beginPath();
     for (const a of [-1, 1])
@@ -9183,6 +9651,11 @@ function drawHit(x, w, h) {
         x.lineTo(w / 2 + a * (d + big), h / 2 + b * (d + big));
       }
     x.stroke();
+    if (worth > 1) {
+      x.beginPath();
+      x.arc(w / 2, h / 2, d + big + 6, 0, 7);
+      x.stroke();
+    }
     x.globalAlpha = 1;
   }
 }
@@ -9240,10 +9713,17 @@ function drawHud(dt) {
 }
 
 // The shape says what it was: a filled wedge for an attack about to come, an open eye for one that woke, strokes for
-// something flying, a gate for a door, a cross for one that fell.
+// something flying, two dots for steps, a gate for a door, a cross for one that fell.
 function drawMark(x, mark, px, py, angle, size, strength) {
   if (strength <= 0) return;
-  const ink = { warn: PALETTE.red, wake: DIP.yellow, throw: DIP.orange, door: PALETTE.blue, fall: PALETTE.foreground }[mark.sort];
+  const ink = {
+    warn: PALETTE.red,
+    wake: DIP.yellow,
+    throw: DIP.orange,
+    door: PALETTE.blue,
+    fall: PALETTE.foreground,
+    step: PALETTE.foreground,
+  }[mark.sort];
   x.save();
   x.translate(px, py);
   x.rotate(angle);
@@ -9274,6 +9754,13 @@ function drawMark(x, mark, px, py, angle, size, strength) {
         x.moveTo(i * size, -size * 0.6);
         x.lineTo(i * size, size * (i ? 0.3 : 0.7));
       }
+      x.stroke();
+    } else if (mark.sort === 'step') {
+      for (const i of [-1, 1]) {
+        x.moveTo(i * size * 0.28 + size * 0.16, i * size * 0.3);
+        x.arc(i * size * 0.28, i * size * 0.3, size * 0.16, 0, 7);
+      }
+      x.fill();
       x.stroke();
     } else if (mark.sort === 'door') {
       x.rect(-size * 0.55, -size * 0.7, size * 1.1, size * 1.4);

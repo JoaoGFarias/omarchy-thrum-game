@@ -50,7 +50,7 @@ window.T = {
 };
 
 // Scenes for pictures, from the address: #seed=1&at=9,13,-60&arm=2&foes=remnant:4:0,shearman:6:20&do=fire&ticks=30
-// at: cell and degrees. foes: kind, metres ahead, degrees aside, and mode. do: a list of fire, use, warn, chart, card, pain.
+// at: cell and degrees. look: degrees up. foes: kind, metres ahead, degrees aside, and mode. do: a list of fire, use, warn, chart, card, pain.
 // lang: a language, kept for the page. A scene doesn't pause when the window is not in front, or the picture would show the pause screen.
 if (launchParam('lang') && saved.get('lang', null) !== launchParam('lang')) {
   saved.set('lang', launchParam('lang'));
@@ -73,6 +73,9 @@ setTimeout(() => {
   const acts = (launchParam('do') ?? '').split(',');
   const arm = Number(launchParam('arm') ?? 1);
   T.put(x, z, (deg * Math.PI) / 180);
+  round.me.pitch = (Number(launchParam('look') ?? 0) * Math.PI) / 180;
+  round.me.chosen = true; // it stays there
+  remember();
   view.y = round.me.y;
   if (!round.me.arms.includes(arm)) round.me.arms.push(arm);
   round.me.arm = arm;

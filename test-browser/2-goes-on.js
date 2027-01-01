@@ -29,7 +29,7 @@ async () => {
   T.tick(4);
   out.lost = await until(() => T.state === 'over');
   out.told = /Shearman/.test($('over-detail').textContent);
-  out.ticket = $('ticket').rows.length === 5;
+  out.ticket = $('ticket').rows.length === 6;
   out.back = /place was kept/.test($('over-how').textContent);
   await key(' ', 'Space');
   out.fromTheCard = await until(() => T.state === 'playing' && T.r.me.hp > 0 && T.r.me.cards.length === 1);

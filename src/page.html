@@ -36,6 +36,7 @@
   @media (max-width: 900px) { #says { top: 60px; left: 20px; right: 20px; max-width: none; } }
   [hidden] { display: none !important; }
   #title h1 { margin-bottom: 2px; } #title p { margin: 5px 0; } #title .row { margin: 9px 0; }
+  @media (max-height: 480px) { #title h1 { font-size: 58px; } #ticket { margin: 6px auto; border-spacing: 22px 1px; font-size: 16px; } #title p { margin: 2px 0; } #title .row { margin: 5px 0; } #title .row button { padding: 6px 12px; } }
   #help table { margin: 12px auto; border-spacing: 20px 6px; font-size: 18px; text-align: left; }
 </style>
 <!-- three.js 0.180 and its bloom passes, as one global THREE. Game Vibes keeps
@@ -61,6 +62,7 @@
   <h1 data-say="title"></h1>
   <p data-say="goal"></p>
   <div class="row" id="skills" role="group"></div>
+  <p class="dim" id="skill-says" aria-live="polite"></p>
   <div class="row" id="shifts" role="group"></div>
   <p><button id="resume" class="plain" data-say="goOn"></button></p>
   <p><button id="begin" class="plain" data-say="begin"></button><button id="fresh" class="plain" data-say="fresh"></button></p>
@@ -89,6 +91,7 @@
   <table>
     <tr><td class="key" id="key-move"></td><td data-say="kMove"></td></tr>
     <tr><td class="key" id="key-step"></td><td data-say="kStep"></td></tr>
+    <tr><td class="key" id="key-look"></td><td data-say="kLook"></td></tr>
     <tr><td class="key" data-say="space"></td><td data-say="kFire"></td></tr>
     <tr><td class="key" id="key-use"></td><td data-say="kUse"></td></tr>
     <tr><td class="key" id="key-arms"></td><td data-say="kArms"></td></tr>
@@ -122,7 +125,7 @@ const KEY_REPEAT = true;                  // true: a held move key repeats, for 
 
 const ACTIONS = {
   left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp', 'w'], down: ['ArrowDown', 's'], stepLeft: ['z', 'a'], stepRight: ['x', 'd'],
-  action: ['Space', 'Enter'], use: ['e'], next: ['c'], back: ['b'], chart: ['t'], tool1: ['Digit1'], tool2: ['Digit2'], tool3: ['Digit3'], tool4: ['Digit4'], tool5: ['Digit5'], tool6: ['Digit6'],
+  action: ['Space', 'Enter'], use: ['e'], next: ['c'], back: ['b'], chart: ['t'], lookUp: ['PageUp', 'r'], lookDown: ['PageDown', 'f'], tool1: ['Digit1'], tool2: ['Digit2'], tool3: ['Digit3'], tool4: ['Digit4'], tool5: ['Digit5'], tool6: ['Digit6'],
   pause: ['Escape', 'p'], leave: ['q'], mute: ['m'], help: ['/', '?'], options: ['o'], info: ['i'], fresh: ['n'],
 };
 // A gamepad: right trigger fires, X opens, Y changes tools, the shoulders sidestep, B turns round.

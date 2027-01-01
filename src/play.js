@@ -7,7 +7,9 @@ const LEVELS = [
   '@json levels/boilers.json',
 ];
 const SHIFTS = LEVELS.map(readLevel);
-const SKILLS = ['easy', 'normal', 'hard'];
+// In the order of SKILL in foes.js, and as they are shown, from the gentlest on.
+const SKILLS = ['easy', 'normal', 'hard', 'gentle', 'merciless'];
+const HARDNESS = [3, 0, 1, 2, 4];
 const local = text => text[LANG] ?? text.en;
 for (const [key, value] of Object.entries({
   gore: 'full',
@@ -15,6 +17,8 @@ for (const [key, value] of Object.entries({
   turn: 1,
   mouse: 1,
   help: 2,
+  height: 'mine',
+  flip: false,
   auto: false,
   pace: 1,
   marks: 'marks',
@@ -31,12 +35,13 @@ let from = null;
 let kept = null;
 let time60 = 0;
 let spin = 0;
+let tilt = 0;
 let chart = false;
 let triggerFree = false;
 let chartInk = null;
 const playing_ = () => round;
-const before = { x: 0, z: 0, yaw: 0, foes: [] };
-const view = { x: 0, y: 0, z: 0, yaw: 0 };
+const before = { x: 0, z: 0, yaw: 0, pitch: 0, foes: [] };
+const view = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
 const wants = { pick: 0, next: false, use: false, back: false };
 const moods = []; // for each foe, how it moves just now: only for show
 const marks = []; // sounds, as marks: { sort, x, z, left, whole }
@@ -59,9 +64,9 @@ function build() {
   buildCrowd();
   buildHands();
   buildFx();
-  SKILLS.forEach((name, n) => {
+  HARDNESS.forEach(n => {
     const b = document.createElement('button');
-    b.textContent = say(name);
+    b.textContent = say(SKILLS[n]);
     b.onclick = () => choose(n);
     $('skills').append(b);
   });
@@ -123,9 +128,10 @@ function choose(n) {
   skill = n;
   if (!FIXED_SEED) saved.set('skill', n);
   [...$('skills').children].forEach((b, i) => {
-    b.classList.toggle('on', i === n);
-    b.setAttribute('aria-pressed', i === n);
+    b.classList.toggle('on', HARDNESS[i] === n);
+    b.setAttribute('aria-pressed', HARDNESS[i] === n);
   });
+  $('skill-says').textContent = say(`${SKILLS[n]}Says`);
   best = saved.get(bestKey(), null);
   $('best').textContent = best === null ? '—' : formatScore(best);
 }
@@ -150,11 +156,16 @@ function resized() {
   clock_.setTransform(k, 0, 0, k, 0, 0);
 }
 
+// What the options say about aiming, which may change in the middle of a round.
+const steering = () => ({ help: comfort.help, auto: comfort.auto, turn: comfort.turn, free: comfort.height === 'mine' });
+function steer() {
+  Object.assign(round.how, steering());
+  if (!round.how.free) round.me.pitch = before.pitch = 0;
+}
+
 const howNow = () => ({
   skill,
-  help: comfort.help,
-  auto: comfort.auto,
-  turn: comfort.turn,
+  ...steering(),
   gear: FIXED_SEED ? null : saved.get(`gear-${stage}`, null),
 });
 
@@ -170,8 +181,8 @@ function reset() {
     : begin(level, howNow(), FIXED_SEED ? _seed : Date.now());
   if (old) skill = round.how.skill;
   from = null;
-  Object.assign(round.how, { help: comfort.help, auto: comfort.auto, turn: comfort.turn });
-  time60 = spin = 0;
+  steer();
+  time60 = spin = tilt = 0;
   chart = triggerFree = false;
   score = round.t;
   moods.length = 0;
@@ -209,6 +220,7 @@ function remember() {
   before.x = me.x;
   before.z = me.z;
   before.yaw = me.yaw;
+  before.pitch = me.pitch;
   round.foes.forEach((f, i) => {
     const b = (before.foes[i] ??= {});
     b.x = f.x;
@@ -245,6 +257,8 @@ const KEYS = {
     back: ['b'],
     chart: ['t'],
     info: ['i'],
+    lookUp: ['PageUp', 'r'],
+    lookDown: ['PageDown', 'f'],
   },
   left: {
     up: ['w'],
@@ -258,6 +272,8 @@ const KEYS = {
     back: ['x'],
     chart: ['c'],
     info: ['z'],
+    lookUp: ['t'],
+    lookDown: ['g'],
   },
   right: {
     up: ['i'],
@@ -271,6 +287,8 @@ const KEYS = {
     back: ['b'],
     chart: ['y'],
     info: ['g'],
+    lookUp: ['PageUp'],
+    lookDown: ['PageDown'],
   },
 };
 
@@ -280,7 +298,7 @@ const keyFor = action => ACTIONS[action].at(-1).toUpperCase();
 const keysFor = (...actions) =>
   actions
     .flatMap(a => KEYS[comfort.keys][a])
-    .map(k => k.toUpperCase())
+    .map(k => (k.length > 1 ? k.replace('Page', 'Pg ') : k.toUpperCase()))
     .join(' ');
 function setKeys() {
   if (!KEYS[comfort.keys]) comfort.keys = 'both';
@@ -292,6 +310,7 @@ function setKeys() {
       .map((key, i) => `${key} ${ACTIONS.stepRight[i]}`)
       .join(' / ')
       .toUpperCase(),
+    'key-look': keysFor('lookUp', 'lookDown'),
     'key-arms': `1 – 6 / ${keysFor('next')}`,
     'key-use': keysFor('use'),
     'key-back': keysFor('back'),
@@ -330,7 +349,9 @@ document.addEventListener('pointerlockchange', () => {
 });
 
 addEventListener('mousemove', event => {
-  if (mouse.on && state === 'playing') spin += clamp(event.movementX, -400, 400) * 0.0022 * comfort.mouse;
+  if (!mouse.on || state !== 'playing') return;
+  spin += clamp(event.movementX, -400, 400) * 0.0022 * comfort.mouse;
+  if (round.how.free) tilt -= clamp(event.movementY, -400, 400) * 0.0022 * comfort.mouse * (comfort.flip ? -1 : 1);
 });
 
 addEventListener('mousedown', event => {
@@ -348,7 +369,7 @@ addEventListener(
   },
   { passive: true },
 );
-// The sticks: the left one walks and sidesteps, the right one turns. The frame reads the left one as arrow keys, so those are left out.
+// The sticks: the left one walks and sidesteps, the right one turns and looks up and down. The frame reads the left one as arrow keys, so those are left out.
 const byStick = () => {
   let pads = [];
   try {
@@ -357,7 +378,13 @@ const byStick = () => {
   const pad = pads.find(p => p.axes.length > 2);
   if (!pad) return null;
   const ease = v => (Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82);
-  return { side: ease(pad.axes[0]), ahead: -ease(pad.axes[1]), turn: ease(pad.axes[2]), cross: i => pad.buttons[i]?.pressed };
+  return {
+    side: ease(pad.axes[0]),
+    ahead: -ease(pad.axes[1]),
+    turn: ease(pad.axes[2]),
+    rise: -ease(pad.axes[3] ?? 0) * (comfort.flip ? -1 : 1),
+    cross: i => pad.buttons[i]?.pressed,
+  };
 };
 
 const held_ = (action, stick) =>
@@ -389,13 +416,16 @@ function update() {
     side: clamp(on('stepRight') - on('stepLeft') + (stick?.side ?? 0), -1, 1),
     turn: clamp(on('right') - on('left') + cross(15) - cross(14) + (stick?.turn ?? 0), -1, 1),
     spin,
+    rise: clamp(on('lookUp') - on('lookDown') + (stick?.rise ?? 0), -1, 1),
+    tilt,
+    settle: !mouse.on,
     fire: triggerFree && (isHeld('action') || mouse.down),
     pick: wants.pick,
     next: wants.next,
     use: wants.use,
     back: wants.back,
   };
-  spin = 0;
+  spin = tilt = 0;
   Object.assign(wants, { pick: 0, next: false, use: false, back: false });
   remember();
   const events = step(round, input);
@@ -413,6 +443,7 @@ function finish() {
     ['tMends', say('of', { n: round.found, all: level.zones.filter(z => z.secret).length })],
     ['tGoods', say('of', { n: t.goods, all: round.goods.length })],
     ['tAim', say('percent', { n: share })],
+    ...(round.how.free ? [['tFine', String(t.fine)]] : []),
     ['tTime', formatScore(round.t)],
   ];
   $('ticket').replaceChildren(
@@ -460,7 +491,8 @@ function screenInput(key) {
     return true;
   }
   if (state === 'title' && ['ArrowLeft', 'ArrowRight'].includes(key)) {
-    choose((skill + (key === 'ArrowLeft' ? 2 : 1)) % 3);
+    const all = HARDNESS.length;
+    choose(HARDNESS[(HARDNESS.indexOf(skill) + (key === 'ArrowLeft' ? all - 1 : 1)) % all]);
     return true;
   }
   return false;
@@ -476,7 +508,7 @@ function gameOptions(row) {
         _comfortable(key, list[n][1]);
         if (key === 'angle') resized();
         if (key === 'keys') setKeys();
-        if (round) Object.assign(round.how, { help: comfort.help, auto: comfort.auto, turn: comfort.turn });
+        if (round) steer();
       },
     );
   const three = [
@@ -499,6 +531,11 @@ function gameOptions(row) {
   );
   pick('optTurn', 'turn', three);
   pick('optMouse', 'mouse', three);
+  pick('optHeight', 'height', [
+    [say('heightMine'), 'mine'],
+    [say('heightGame'), 'game'],
+  ]);
+  pick('optFlip', 'flip', yes);
   pick('optHelp', 'help', [
     [say('none'), 0],
     [say('light'), 1],
@@ -605,6 +642,8 @@ function drawShotEnds(event, rag) {
   }
 }
 
+// How Hester cries out: by what it was, and how bad.
+const hesterSays = ({ by, damage }) => (by === 'dye' ? 'hurt dye' : damage >= 18 ? 'hurt badly' : `hurt ${Math.floor(Math.random() * 3)}`);
 const REACTIONS = {
   shot(event) {
     const { me } = round;
@@ -626,7 +665,8 @@ const REACTIONS = {
       const c = Math.cos(me.yaw);
       const s = Math.sin(me.yaw);
       hands.kick = 0.3;
-      spray(_muzzle.x, _muzzle.y, _muzzle.z, [c * 19, 0.4, s * 19], 7, {
+      const level_ = Math.cos(me.pitch);
+      spray(_muzzle.x, _muzzle.y, _muzzle.z, [c * 19 * level_, 0.4 + Math.sin(me.pitch) * 19, s * 19 * level_], 7, {
         color: tone(PALETTE.foreground, '#ffffff', 0.6),
         size: 0.24,
         life: 0.3,
@@ -658,7 +698,7 @@ const REACTIONS = {
     flashAtMuzzle(rag);
     drawShotEnds(event, rag);
     if (rag)
-      spray(_muzzle.x, _muzzle.y, _muzzle.z, [Math.cos(me.yaw) * 7, 0.6, Math.sin(me.yaw) * 7], 14, {
+      spray(_muzzle.x, _muzzle.y, _muzzle.z, [Math.cos(me.yaw) * 7, 0.6 + Math.sin(me.pitch) * 7, Math.sin(me.yaw) * 7], 14, {
         color: tone(PALETTE.foreground, NIGHT, 0.4),
         size: 0.09,
         life: 0.4,
@@ -671,14 +711,19 @@ const REACTIONS = {
     const foe = round.foes[event.id];
     const { me } = round;
 
-    const high = foe.y + KINDS[foe.kind].tall * 0.66;
+    const high = event.high ?? foe.y + KINDS[foe.kind].tall * 0.66;
     const push = event.push;
     const power = event.type === 'kill' ? 40 : event.damage;
     mood.flash = 1;
     hear('hit', foe);
     if (event.type === 'hit' || event.mine) {
       hud.hit = event.type === 'kill' ? 1.6 : 1;
-      hear('tick');
+      hud.part = event.part ?? 'body';
+      hear({ head: 'head', heart: 'heart' }[event.part] ?? 'tick');
+    }
+    if (event.type === 'hit' && mood.age > (mood.hushed ?? 0)) {
+      hear(`ouch ${foe.kind}`, foe);
+      mood.hushed = mood.age + 0.24; // many small hits are one cry
     }
     spray(foe.x, high, foe.z, [push[0] * 0.9, 1.6, push[1] * 0.9], Math.round(power * (gory() ? 0.8 : 0.5)), {
       spread: 3.2,
@@ -766,6 +811,7 @@ const REACTIONS = {
     const { me } = round;
 
     hear('hurt');
+    if (event.damage && !round.over) hear(hesterSays(event));
     hud.hurt = 1;
     hud.from = { x: event.x, z: event.z };
     hud.arrow = 1;
@@ -896,20 +942,52 @@ function draw(dt, share = 0) {
     view.x = mix_(before.x, me.x, k);
     view.z = mix_(before.z, me.z, k);
     view.yaw = before.yaw + turnTo(before.yaw, me.yaw) * k + spin;
+    view.pitch = clamp(mix_(before.pitch, me.pitch, k) + tilt, -LOOK, LOOK);
     view.y = calm() || Math.abs(view.y - me.y) > 3 ? me.y : damp_(view.y, me.y, 16, dt);
   }
   const fallen = round.over === 'lost' ? Math.min(1, (hud.fall = (hud.fall ?? 0) + dt * 1.8)) : (hud.fall = 0);
   camera.position.set(view.x, view.y + EYE - fallen * fallen * 1.15, view.z);
-  camera.rotation.set(0, -view.yaw - Math.PI / 2, fallen * 0.5);
+  camera.rotation.set(state === 'title' ? 0 : view.pitch * (1 - fallen), -view.yaw - Math.PI / 2, fallen * 0.5);
   camera.updateMatrixWorld();
   drawMill(moving);
   drawCrowd(moving, k);
+  if (state === 'playing') footsteps(moving);
   drawHands(dt, moving);
   moveFx(moving, round);
   drawHud(dt);
   const near = round.foes.reduce((n, f) => n + (f.mode !== 'dead' && f.mode !== 'idle' ? 1 : 0), 0);
   hud.danger = near > 4 ? 3 : near > 1 ? 2 : near ? 1 : 0;
   loomMusic(state === 'title' ? 0 : hud.danger, state === 'playing' || state === 'title');
+}
+
+// Steps are heard when a foot comes down: Hester's own, softly, and those of the nearest three who set one down just now.
+// Whoever walks up behind you leaves a mark as well.
+const walked = { far: 0, foot: 0 };
+function footsteps(dt) {
+  const { me } = round;
+  const speed = Math.hypot(me.vx, me.vz);
+  walked.far += speed * dt;
+  if (speed > 2 && walked.far > 2.5) {
+    walked.far = 0;
+    walked.foot = 1 - walked.foot;
+    hear(`step ${walked.foot}`);
+  }
+  const down = [];
+  round.foes.forEach((foe, i) => {
+    const mood = moods[i];
+    const foot = Math.floor(mood.stride / Math.PI);
+    const fell = foot !== mood.foot && mood.foot !== undefined;
+    mood.foot = foot;
+    if (fell && dt && mood.pace > 0.15 && foe.mode !== 'dead') down.push([Math.hypot(foe.x - me.x, foe.z - me.z), foe, mood]);
+  });
+  for (const [far, foe, mood] of down.sort((a, b) => a[0] - b[0]).slice(0, 3)) {
+    hear(`step ${foe.kind}`, foe, foe.sees ? 1 : 0.4); // through a wall it is faint
+    const aside = Math.abs(turnTo(me.yaw, Math.atan2(foe.z - me.z, foe.x - me.x)));
+    if (far < 10 && aside > 0.9 && mood.age > (mood.marked ?? 0)) {
+      mark('step', foe, 0.6);
+      mood.marked = mood.age + 1;
+    }
+  }
 }
 
 const resting = () => false;
@@ -1206,7 +1284,9 @@ function drawWound(x, w, h) {
 // The aim: a dot and four strokes that close when it would hit someone, with a dark edge for bright walls.
 function drawAim(x, w, h) {
   const target = state === 'playing' && onTarget(round);
-  const gap = target ? 5 : 9 + hands.kick * 6;
+  const part = target && round.how.free ? lookedAt(round)?.[2] : undefined;
+  const fine = WORTH[part] > 1;
+  const gap = fine ? 7 : target ? 5 : 9 + hands.kick * 6;
   for (const [style, wide] of [
     [DARK ? '#000000aa' : '#ffffffcc', 5],
     [target ? PALETTE.red : tone(PALETTE.foreground, DARK ? '#ffffff' : '#000000', 0.4), 2],
@@ -1227,16 +1307,21 @@ function drawAim(x, w, h) {
     x.beginPath();
     x.arc(w / 2, h / 2, wide / 2, 0, 7);
     x.fill();
+    if (!fine) continue;
+    x.beginPath();
+    x.arc(w / 2, h / 2, 7, 0, 7); // a ring: this would be the head, or the middle of the chest
+    x.stroke();
   }
 }
 
-// Four strokes round the aim when a shot has hit.
+// Four strokes round the aim when a shot has hit: thick and in a ring for the head and the heart, thin for arms and legs.
 function drawHit(x, w, h) {
   if (hud.hit > 0) {
     const d = 13 + (1 - hud.hit) * 5;
     const big = hud.hit > 1 ? 10 : 7;
     x.strokeStyle = hud.hit > 0.9 ? PALETTE.red : tone(PALETTE.foreground, '#ffffff', 0.5);
-    x.lineWidth = 3;
+    const worth = WORTH[hud.part] ?? 1;
+    x.lineWidth = worth > 1 ? 5 : worth < 1 ? 1.5 : 3;
     x.globalAlpha = Math.min(1, hud.hit * 1.5);
     x.beginPath();
     for (const a of [-1, 1])
@@ -1245,6 +1330,11 @@ function drawHit(x, w, h) {
         x.lineTo(w / 2 + a * (d + big), h / 2 + b * (d + big));
       }
     x.stroke();
+    if (worth > 1) {
+      x.beginPath();
+      x.arc(w / 2, h / 2, d + big + 6, 0, 7);
+      x.stroke();
+    }
     x.globalAlpha = 1;
   }
 }
@@ -1302,10 +1392,17 @@ function drawHud(dt) {
 }
 
 // The shape says what it was: a filled wedge for an attack about to come, an open eye for one that woke, strokes for
-// something flying, a gate for a door, a cross for one that fell.
+// something flying, two dots for steps, a gate for a door, a cross for one that fell.
 function drawMark(x, mark, px, py, angle, size, strength) {
   if (strength <= 0) return;
-  const ink = { warn: PALETTE.red, wake: DIP.yellow, throw: DIP.orange, door: PALETTE.blue, fall: PALETTE.foreground }[mark.sort];
+  const ink = {
+    warn: PALETTE.red,
+    wake: DIP.yellow,
+    throw: DIP.orange,
+    door: PALETTE.blue,
+    fall: PALETTE.foreground,
+    step: PALETTE.foreground,
+  }[mark.sort];
   x.save();
   x.translate(px, py);
   x.rotate(angle);
@@ -1336,6 +1433,13 @@ function drawMark(x, mark, px, py, angle, size, strength) {
         x.moveTo(i * size, -size * 0.6);
         x.lineTo(i * size, size * (i ? 0.3 : 0.7));
       }
+      x.stroke();
+    } else if (mark.sort === 'step') {
+      for (const i of [-1, 1]) {
+        x.moveTo(i * size * 0.28 + size * 0.16, i * size * 0.3);
+        x.arc(i * size * 0.28, i * size * 0.3, size * 0.16, 0, 7);
+      }
+      x.fill();
       x.stroke();
     } else if (mark.sort === 'door') {
       x.rect(-size * 0.55, -size * 0.7, size * 1.1, size * 1.4);

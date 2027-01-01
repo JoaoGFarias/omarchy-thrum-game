@@ -23,6 +23,11 @@ async () => {
   };
   addEventListener('error', e => errs.push(e.message));
   localStorage.clear();
+  out.fiveLevels = document.querySelectorAll('#skills button').length === 5;
+  const says = $('skill-says').textContent;
+  await key('ArrowRight');
+  out.levelSays = says.length > 5 && $('skill-says').textContent !== says;
+  await key('ArrowLeft');
   await key(' ', 'Space');
   out.started = await until(() => T.state === 'playing');
   const x = T.r.me.x;
@@ -33,6 +38,11 @@ async () => {
   down('ArrowRight');
   out.turns = await until(() => Math.abs(T.r.me.yaw - yaw) > 0.2);
   up('ArrowRight');
+  // Looking up by key, and settling again by itself.
+  down('PageUp');
+  out.looksUp = await until(() => T.r.me.pitch > 0.3);
+  up('PageUp');
+  out.settles = await until(() => Math.abs(T.r.me.pitch) < 0.05);
   const z = T.r.me.z;
   T.put(3, 9, 0);
   down('x', 'KeyX');

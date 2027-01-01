@@ -1,5 +1,6 @@
 // ---- Sound: every noise from parts, and the mill's own rhythm ------------------------------------------------------
 // Each noise is a list of parts, heard from where it happens: [kind, from Hz, to Hz, seconds, loudness, delay].
+// A kind that is a vowel (ah, eh, oh, uh, ee) is a voice: a buzz through the two strongest tones of that vowel.
 const NOISES = {
   'shot tack-gun': [
     ['hiss', 5200, 900, 0.035, 0.5],
@@ -29,22 +30,127 @@ const NOISES = {
     ['hiss', 1500, 240, 0.075, 0.42],
     ['sine', 210, 80, 0.07, 0.34],
   ],
+  // What each of them sounds like when it is hurt. Cloth rips, wood knocks, wire rings, and some have a voice left.
+  'ouch remnant': [
+    ['uh', 190, 130, 0.2, 0.5],
+    ['hiss', 2800, 900, 0.09, 0.3],
+  ],
+  'ouch overlooker': [
+    ['ee', 420, 610, 0.16, 0.36],
+    ['triangle', 1500, 1100, 0.1, 0.14, 0.02],
+  ],
+  'ouch shearman': [
+    ['oh', 105, 78, 0.26, 0.7],
+    ['triangle', 2900, 2300, 0.06, 0.16, 0.03],
+  ],
+  'ouch lint': [['hiss', 3400, 5200, 0.06, 0.24]],
+  'ouch dummy': [
+    ['square', 620, 300, 0.05, 0.24],
+    ['triangle', 1250, 1120, 0.13, 0.2],
+  ],
+  'ouch bolt': [
+    ['sine', 120, 62, 0.16, 0.6],
+    ['hiss', 620, 210, 0.16, 0.44],
+  ],
+  'ouch carder': [
+    ['triangle', 2350, 2210, 0.3, 0.2],
+    ['triangle', 3140, 3010, 0.22, 0.13, 0.01],
+    ['eh', 150, 112, 0.2, 0.4, 0.02],
+  ],
+  'ouch foreman': [
+    ['oh', 74, 55, 0.42, 0.85],
+    ['sawtooth', 52, 44, 0.3, 0.2],
+  ],
+  // Walking. Short and soft: many of them are heard at once.
+  'step remnant': [
+    ['hiss', 900, 320, 0.09, 0.26],
+    ['sine', 105, 66, 0.05, 0.3],
+  ],
+  'step overlooker': [
+    ['square', 480, 360, 0.02, 0.14],
+    ['sine', 150, 90, 0.05, 0.26],
+  ],
+  'step shearman': [
+    ['sine', 92, 46, 0.08, 0.6],
+    ['hiss', 1300, 420, 0.05, 0.26],
+    ['triangle', 2700, 2500, 0.03, 0.05, 0.03],
+  ],
+  'step lint': [['hiss', 3900, 2700, 0.05, 0.13]],
+  'step dummy': [
+    ['square', 760, 540, 0.024, 0.18],
+    ['square', 560, 420, 0.02, 0.1, 0.07],
+  ],
+  'step bolt': [
+    ['sine', 66, 50, 0.2, 0.42],
+    ['hiss', 360, 260, 0.18, 0.2],
+  ],
+  'step carder': [
+    ['sine', 84, 48, 0.09, 0.5],
+    ['triangle', 2050, 1900, 0.05, 0.07, 0.03],
+  ],
+  'step foreman': [
+    ['sine', 64, 30, 0.22, 0.7],
+    ['hiss', 420, 120, 0.16, 0.35],
+    ['triangle', 640, 520, 0.08, 0.1, 0.05],
+  ],
+  // A blow to the head, or right in the chest: heard over everything else, so you know you aimed well.
+  head: [
+    ['square', 1900, 420, 0.035, 0.3],
+    ['triangle', 2600, 2540, 0.16, 0.2],
+    ['hiss', 3000, 700, 0.07, 0.4],
+  ],
+  heart: [
+    ['sine', 190, 62, 0.13, 0.7],
+    ['triangle', 1300, 1260, 0.1, 0.14],
+  ],
+  // Hester. Low, short and angry: she is forty-nine and has worked among looms all her life.
+  'step 0': [
+    ['hiss', 1050, 380, 0.05, 0.13],
+    ['sine', 118, 70, 0.045, 0.2],
+  ],
+  'step 1': [
+    ['hiss', 1250, 430, 0.05, 0.12],
+    ['sine', 132, 78, 0.045, 0.18],
+  ],
+  'hurt 0': [
+    ['uh', 236, 168, 0.17, 0.6],
+    ['hiss', 1900, 1100, 0.08, 0.08],
+  ],
+  'hurt 1': [
+    ['ah', 262, 186, 0.2, 0.55],
+    ['hiss', 2100, 1000, 0.1, 0.08],
+  ],
+  'hurt 2': [
+    ['eh', 220, 176, 0.14, 0.6],
+    ['hiss', 1700, 1000, 0.07, 0.08],
+  ],
+  'hurt badly': [
+    ['ah', 300, 190, 0.42, 0.8],
+    ['hiss', 2400, 900, 0.3, 0.12, 0.04],
+  ],
+  'hurt dye': [
+    ['eh', 330, 250, 0.2, 0.45],
+    ['hiss', 5200, 3800, 0.2, 0.16],
+  ],
   tick: [['triangle', 1700, 1500, 0.035, 0.13]],
   stick: [
     ['hiss', 4200, 1400, 0.03, 0.14],
     ['triangle', 900, 700, 0.03, 0.06],
   ],
   'kill remnant': [
+    ['uh', 180, 62, 0.5, 0.6],
     ['hiss', 2400, 180, 0.3, 0.5],
     ['sawtooth', 230, 55, 0.4, 0.2],
     ['sine', 95, 38, 0.24, 0.5, 0.32],
   ],
   'kill overlooker': [
+    ['ee', 640, 170, 0.6, 0.42],
     ['triangle', 1900, 700, 0.5, 0.2],
     ['hiss', 5200, 1800, 0.18, 0.4],
     ['sine', 80, 34, 0.3, 0.5, 0.42],
   ],
   'kill shearman': [
+    ['oh', 125, 44, 0.75, 0.9],
     ['sawtooth', 130, 38, 0.6, 0.32],
     ['hiss', 1700, 130, 0.45, 0.5],
     ['sine', 70, 30, 0.35, 0.6, 0.35],
@@ -107,7 +213,10 @@ const NOISES = {
     ['triangle', 1500, 2300, 0.1, 0.1, 0.05],
   ],
   'warn lint': [['triangle', 1900, 3100, 0.24, 0.14]],
-  'kill lint': [['hiss', 900, 3600, 0.1, 0.3]],
+  'kill lint': [
+    ['hiss', 900, 3600, 0.1, 0.3],
+    ['triangle', 2600, 900, 0.12, 0.12],
+  ],
   flare: [
     ['hiss', 420, 2400, 0.34, 0.75],
     ['sine', 160, 48, 0.3, 0.7],
@@ -153,6 +262,7 @@ const NOISES = {
     ['triangle', 700, 1500, 0.58, 0.2],
   ],
   'kill carder': [
+    ['eh', 165, 58, 0.7, 0.6],
     ['triangle', 2900, 900, 0.5, 0.24],
     ['triangle', 2100, 600, 0.6, 0.2, 0.08],
     ['hiss', 1200, 120, 0.5, 0.5],
@@ -168,9 +278,11 @@ const NOISES = {
     ['sawtooth', 90, 180, 0.78, 0.18],
   ],
   'kill foreman': [
-    ['sawtooth', 120, 22, 1.8, 0.5],
-    ['hiss', 2600, 90, 1.6, 0.7],
-    ['sine', 82, 24, 1.8, 0.9],
+    ['oh', 96, 30, 2, 0.5],
+    ['ah', 145, 40, 1.5, 0.3, 0.25],
+    ['sawtooth', 120, 22, 1.8, 0.24],
+    ['hiss', 2600, 90, 1.6, 0.4],
+    ['sine', 82, 24, 1.8, 0.5],
     ['triangle', 1400, 160, 1.3, 0.24, 0.3],
   ],
   drain: [
@@ -182,8 +294,12 @@ const NOISES = {
     ['hiss', 1000, 200, 0.12, 0.5],
   ],
   lost: [
-    ['sine', 130, 26, 1.3, 0.8],
-    ['sawtooth', 160, 34, 1.1, 0.2],
+    ['ah', 290, 120, 0.7, 0.6],
+    ['uh', 150, 80, 0.8, 0.35, 0.62],
+    ['sine', 78, 34, 0.24, 0.9, 1.15],
+    ['hiss', 700, 140, 0.3, 0.45, 1.15],
+    ['sine', 130, 26, 1.3, 0.45],
+    ['sawtooth', 160, 34, 1.1, 0.1],
   ],
   door: [
     ['hiss', 380, 620, 0.42, 0.42],
@@ -225,20 +341,21 @@ const NOISES = {
 };
 
 const _recent = new Map();
-function hear(name, at = null) {
+// at: where it is, or null for right here. soft: how much of its loudness is left.
+function hear(name, at = null, soft = 1) {
   const list = NOISES[name];
   if (!list || _muted || _audio?.state !== 'running') return;
   const now = _audio.currentTime;
   if (now - (_recent.get(name) ?? -1) < 0.028) return;
   _recent.set(name, now); // equal sounds at the same moment are only louder
-  let loud = 1;
+  let loud = soft;
   let side = 0;
   if (at) {
     const { me } = playing_();
     const dx = at.x - me.x;
     const dz = at.z - me.z;
     const d = Math.hypot(dx, dz);
-    loud = 1 / (1 + (d / 7) ** 1.6);
+    loud = soft / (1 + (d / 7) ** 1.6);
     side = d < 1 ? 0 : Math.sin(Math.atan2(dz, dx) - me.yaw) * 0.75;
     if (loud < 0.03) return;
   }
@@ -251,7 +368,45 @@ function hear(name, at = null) {
   for (const [kind, from, to, long, volume, wait = 0] of list) voice(pan, kind, from * pitch, to * pitch, long, volume, now + wait);
 }
 
+// The two strongest tones of each vowel, in Hz, and how loud the second one is.
+const VOWELS = { ah: [800, 1250, 0.6], eh: [560, 1800, 0.45], oh: [460, 820, 0.6], uh: [600, 1050, 0.5], ee: [340, 2300, 0.4] };
+function cry(out, [first, second, share], from, to, long, volume, start) {
+  const o = _audio.createOscillator();
+  const shake = _audio.createOscillator();
+  const depth = _audio.createGain();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(from * 0.86, start);
+  o.frequency.linearRampToValueAtTime(from, start + long * 0.14);
+  o.frequency.exponentialRampToValueAtTime(to, start + long);
+  shake.frequency.value = 31; // rough, not sung
+  depth.gain.value = from * 0.05;
+  shake.connect(depth).connect(o.frequency);
+  for (const [hz, loud] of [
+    [first, 1],
+    [second, share],
+  ]) {
+    const f = _audio.createBiquadFilter();
+    const g = _audio.createGain();
+    f.type = 'bandpass';
+    f.Q.value = 5;
+    f.frequency.setValueAtTime(hz, start);
+    f.frequency.linearRampToValueAtTime(hz * 0.82, start + long);
+    g.gain.setValueAtTime(0.0008, start);
+    g.gain.linearRampToValueAtTime(volume * loud * 2.7, start + Math.min(0.03, long * 0.2));
+    g.gain.exponentialRampToValueAtTime(0.0008, start + long);
+    o.connect(f).connect(g).connect(out);
+  }
+  for (const one of [o, shake]) {
+    one.start(start);
+    one.stop(start + long);
+  }
+}
+
 function voice(out, kind, from, to, long, volume, start) {
+  if (VOWELS[kind]) {
+    cry(out, VOWELS[kind], from, to, long, volume, start);
+    return;
+  }
   const gain = _audio.createGain();
   gain.gain.setValueAtTime(volume, start);
   gain.gain.exponentialRampToValueAtTime(0.0008, start + long);
