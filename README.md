@@ -13,6 +13,8 @@ A fast first-person maze shooter for [Omarchy](https://omarchy.org) Game Vibes. 
 
 The story is in [docs/STORY.md](docs/STORY.md) and the way through in [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md). Both give everything away.
 
+**[Play in the browser](https://lantern-row-games.github.io/thrum/)**, with nothing to install. It needs a keyboard, a mouse or a gamepad. It opens behind a page for adults.
+
 ## Install
 
 ```bash
