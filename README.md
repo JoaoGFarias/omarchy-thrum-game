@@ -14,7 +14,7 @@ A fast first-person maze shooter for [Omarchy](https://omarchy.org) Game Vibes. 
 
 The story is in [docs/STORY.md](docs/STORY.md) and the way through in [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md). Both give everything away.
 
-**[Play in the browser](https://lantern-row-games.github.io/thrum/)**, with nothing to install. It needs a keyboard, a mouse or a gamepad. It opens behind a page for adults.
+**[Play in the browser](https://lantern-row-games.github.io/thrum/)**, with nothing to install. It needs a keyboard or a gamepad. A mouse helps with aiming, but isn't enough alone. It opens behind a page for adults.
 
 ## Install
 
@@ -65,7 +65,7 @@ Every key and every gamepad button can be changed, in the options (`O`) under Co
 - English, Portuguese, Spanish, French, German and Chinese (Simplified). It follows your system, or choose in the options. The translations were made by an AI and no native speaker has checked them yet, so corrections are welcome.
 - Every enemy has its own steps, its own cry when hit and its own death, and Hester is heard too. Two dots on the ring are steps behind you.
 - Every sound that matters also shows as a mark round the middle of the view: above is ahead, below is behind. The options can add words.
-- Playable by keyboard alone, with one hand, with a gamepad, or with a mouse. Game speed can go down to 60%.
+- Playable by keyboard alone, with one hand, or with a gamepad. A mouse can do the looking and firing. Game speed can go down to 60%.
 - One key reads out the room: your health, who is in sight, doors and goods, with side and distance. It is still a game of quick looks, and we don't expect it can be played by ear.
 - The view doesn't shake or bob much, and not at all with less movement, which is the default if your system asks for it. The angle of view goes from 70° to 110°.
 - This has been checked only by automated tests so far. [ACCESSIBILITY-AUDIT.md](ACCESSIBILITY-AUDIT.md) lists what a person should try.
