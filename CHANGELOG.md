@@ -4,6 +4,7 @@ Numbers are MAJOR.MINOR.PATCH. MAJOR: something saved or shared from before no l
 
 ## Next
 
+- The page says its kind, number of players and controls in tags that Game Hunter can read.
 - Volumes in the options: effects, surroundings, voices, music, and everything together. They take the place of the switch for the music; if you had it off, it stays off.
 - Each shift has a sound of its own, low as Hester has it: wind and far looms, crackling lint, three hundred looms, boiling vats, the furnace.
 - Looms, fires and dye are heard from where they stand, and a gate that opens somewhere else from its side.
