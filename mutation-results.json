@@ -53,6 +53,16 @@
     "fingerprint": "5d5620cccb13",
     "date": "2027-01-02"
   },
+  "src/shared/mixer.js": {
+    "changes": 279,
+    "failed": 276,
+    "endless": 3,
+    "unnoticed": 0,
+    "limits": 0,
+    "ignored": 0,
+    "fingerprint": "fbe670ed90ac",
+    "date": "2027-01-02"
+  },
   "src/shared/instruments.js": {
     "changes": 117,
     "failed": 116,
@@ -61,6 +71,16 @@
     "limits": 0,
     "ignored": 0,
     "fingerprint": "3149c7d0cf2d",
+    "date": "2027-01-02"
+  },
+  "src/heard.js": {
+    "changes": 79,
+    "failed": 79,
+    "endless": 0,
+    "unnoticed": 0,
+    "limits": 0,
+    "ignored": 0,
+    "fingerprint": "731a4c7171fb",
     "date": "2027-01-02"
   }
 }
