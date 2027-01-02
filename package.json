@@ -8,13 +8,14 @@
     "build": "node scripts/build.mjs",
     "release": "node scripts/release.mjs",
     "test": "node scripts/build.mjs --check && node --test",
-    "coverage": "node --test --experimental-test-coverage --test-coverage-include=src/level.js --test-coverage-include=src/shared/grid.js --test-coverage-include=src/space.js --test-coverage-include=src/foes.js --test-coverage-include=src/arms.js --test-coverage-include=src/round.js --test-coverage-include=src/solve.js --test-coverage-include=src/shared/kit.js --test-coverage-include=src/shared/binds.js --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include=src/level.js --test-coverage-include=src/shared/grid.js --test-coverage-include=src/space.js --test-coverage-include=src/foes.js --test-coverage-include=src/arms.js --test-coverage-include=src/round.js --test-coverage-include=src/solve.js --test-coverage-include=src/shared/kit.js --test-coverage-include=src/shared/binds.js --test-coverage-include=src/shared/mixer.js --test-coverage-include=src/shared/instruments.js --test-coverage-include=src/heard.js --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100",
     "levels": "node scripts/levels.mjs",
     "proof": "node testlib/proof.mjs src/levels/*.json",
     "bot": "node testlib/play.mjs",
     "mutation": "bash scripts/mutation.sh",
     "tidy": "bash scripts/tidy.sh",
-    "browser": "bash scripts/browser.sh"
+    "browser": "bash scripts/browser.sh",
+    "sounds": "bash measure/sounds.sh"
   },
   "mutationParts": 4,
   "mutation": {
@@ -57,6 +58,15 @@
     ],
     "src/shared/binds.js": [
       "test/binds.test.js"
+    ],
+    "src/shared/mixer.js": [
+      "test/mixer.test.js"
+    ],
+    "src/shared/instruments.js": [
+      "test/instruments.test.js"
+    ],
+    "src/heard.js": [
+      "test/heard.test.js"
     ]
   }
 }

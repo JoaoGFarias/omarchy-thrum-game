@@ -22,7 +22,6 @@ for (const [key, value] of Object.entries({
   auto: false,
   pace: 1,
   marks: 'marks',
-  music: true,
   keys: 'both',
 }))
   comfort[key] ??= value;
@@ -559,7 +558,6 @@ function gameOptions(row) {
     [say('marksWords'), 'words'],
     [say('off'), 'off'],
   ]);
-  pick('optMusic', 'music', yes);
   pick('optKeys', 'keys', [
     [say('keysBoth'), 'both'],
     [say('keysLeft'), 'left'],
@@ -828,7 +826,7 @@ const REACTIONS = {
     hear('lost');
   },
   door(event) {
-    hear('door', event);
+    hearDoor(event);
     mark('door', event, 1, event.secret ? null : 'heardDoor');
   },
   locked(event) {
@@ -838,7 +836,7 @@ const REACTIONS = {
     urge(text);
   },
   take(event) {
-    hear(event.sort === 'item' ? 'item' : event.sort);
+    hear(takeSound(event));
     const o = mill.goods.find(g => round.goods[g.id].gone && g.holder.visible);
     for (const g of mill.goods) if (round.goods[g.id].gone) g.holder.visible = false;
     if (o)
@@ -965,6 +963,7 @@ function draw(dt, share = 0) {
   drawHud(dt);
   const near = round.foes.reduce((n, f) => n + (f.mode !== 'dead' && f.mode !== 'idle' ? 1 : 0), 0);
   hud.danger = near > 4 ? 3 : near > 1 ? 2 : near ? 1 : 0;
+  hearMill(moving);
   loomMusic(state === 'title' ? 0 : hud.danger, state === 'playing' || state === 'title');
 }
 
@@ -979,6 +978,7 @@ function footsteps(dt) {
     walked.far = 0;
     walked.foot = 1 - walked.foot;
     hear(`step ${walked.foot}`);
+    hear(`on ${groundAt(level, cellOf(level, me.x, me.z), round.drained)}`);
   }
   const down = [];
   round.foes.forEach((foe, i) => {

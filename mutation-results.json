@@ -1,61 +1,66 @@
 {
   "src/shared/grid.js": {
-    "changes": 82,
-    "failed": 80,
-    "endless": 2,
     "unnoticed": 0,
-    "limits": 0,
-    "ignored": 4,
-    "fingerprint": "9d3c04ee3a94",
-    "date": "2027-01-01"
+    "github": "c0ce9a7",
+    "fingerprint": "0c4396db51f7",
+    "date": "2027-01-02"
+  },
+  "src/level.js": {
+    "unnoticed": 0,
+    "github": "c0ce9a7",
+    "fingerprint": "544bdd5a4ca6",
+    "date": "2027-01-02"
   },
   "src/space.js": {
-    "changes": 348,
-    "failed": 339,
-    "endless": 8,
-    "unnoticed": 1,
-    "limits": 0,
-    "ignored": 41,
-    "fingerprint": "ee225da09081",
-    "date": "2027-01-01"
+    "unnoticed": 0,
+    "github": "c0ce9a7",
+    "fingerprint": "53375e7f78a0",
+    "date": "2027-01-02"
   },
   "src/foes.js": {
-    "changes": 589,
-    "failed": 554,
-    "endless": 35,
     "unnoticed": 0,
-    "limits": 0,
-    "ignored": 151,
-    "fingerprint": "2fd028611eb2",
-    "date": "2027-01-01"
+    "github": "c0ce9a7",
+    "fingerprint": "bc1b5316f98a",
+    "date": "2027-01-02"
   },
   "src/arms.js": {
-    "changes": 390,
-    "failed": 372,
-    "endless": 11,
-    "unnoticed": 7,
-    "limits": 0,
-    "ignored": 81,
-    "fingerprint": "e255a8c4065f",
-    "date": "2027-01-01"
+    "unnoticed": 0,
+    "github": "c0ce9a7",
+    "fingerprint": "8488571d5ab2",
+    "date": "2027-01-02"
   },
   "src/round.js": {
-    "changes": 642,
-    "failed": 619,
-    "endless": 20,
-    "unnoticed": 3,
-    "limits": 0,
-    "ignored": 39,
-    "fingerprint": "f351d4dca48b",
-    "date": "2027-01-01"
+    "unnoticed": 0,
+    "github": "c0ce9a7",
+    "fingerprint": "a6dd21ebccd2",
+    "date": "2027-01-02"
+  },
+  "src/solve.js": {
+    "unnoticed": 0,
+    "github": "c0ce9a7",
+    "fingerprint": "8aa53c567b10",
+    "date": "2027-01-02"
+  },
+  "src/shared/kit.js": {
+    "unnoticed": 0,
+    "github": "c0ce9a7",
+    "fingerprint": "283cf1773a12",
+    "date": "2027-01-02"
   },
   "src/shared/binds.js": {
-    "changes": 244,
-    "failed": 244,
-    "endless": 0,
     "unnoticed": 0,
+    "github": "c0ce9a7",
+    "fingerprint": "5d5620cccb13",
+    "date": "2027-01-02"
+  },
+  "src/shared/instruments.js": {
+    "changes": 117,
+    "failed": 116,
+    "endless": 1,
+    "unnoticed": 0,
+    "limits": 0,
     "ignored": 0,
-    "fingerprint": "60a4b47b444d",
-    "date": "2026-12-31"
+    "fingerprint": "3149c7d0cf2d",
+    "date": "2027-01-02"
   }
 }

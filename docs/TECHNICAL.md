@@ -14,12 +14,14 @@
 | `src/round.js` | A round: `begin`, `step`, `keep`, `resume`, and what the level's events do |
 | `src/solve.js` | Proves that a level can be finished and has enough ammunition |
 | `src/cloth.js`, `figures.js`, `scene.js`, `fx.js` | Textures, figures and tools, the building, blood and light |
+| `src/heard.js` | What is heard, and when: kinds, what was picked up, the ground, far gates, the nearest loom, fire or dye. Under coverage |
 | `src/tune.js` | Sounds and the loom music, all made with Web Audio |
+| `src/mill.js` | The kinds of volume, each shift's surroundings, and what stands in a room and makes a noise |
 | `src/play.js` | Input, screens, the chart, going from shift to shift |
 | `src/ending.js` | The last moment before the page with the numbers: the fall, the gate, the fires going out |
 | `src/words.js`, `src/shared/` | Texts, and what all these games share |
 
-The first six draw nothing and touch no page. They take 60 fixed steps a second from seeded dice, so a round can be repeated exactly. `step` returns events (`shot`, `kill`, `warn`, `flare`, `drain`, …), and the page turns them into pictures and sound.
+The first six and `heard.js` draw nothing and touch no page. They take 60 fixed steps a second from seeded dice, so a round can be repeated exactly. `step` returns events (`shot`, `kill`, `warn`, `flare`, `drain`, …), and the page turns them into pictures and sound.
 
 ## Aiming
 
@@ -32,6 +34,12 @@ Without `how.free` the game aims at the chest and every part is worth the same. 
 ## Sound
 
 A noise is a list of parts in `NOISES`. A part that is a vowel is a voice: a rough buzz through the two strongest tones of that vowel. Steps come from `footsteps` in `play.js`, at the moment a foot comes down in the picture: your own, and the nearest three.
+
+`hear(name, at, soft, wait)` plays one from where it is. `kindOf` in `heard.js` says whether it is a voice or an effect, and the volumes of the options count for it. The music goes the way of `music`. Until version 1.1.0 the music had a switch: whoever had it off starts with that volume at 0.
+
+Each shift has surroundings in `MILLS`, made while the shift is, with the shared `ambience`. Looms, fires and dye within nine metres are heard from where they stand. A gate that opens farther off than that is always heard a third as loud as one beside you. Below 31 health her heart beats, when the plate turns red.
+
+`npm run sounds` makes `sounds.html`, a page with a play button for each sound, and prints loudness, length and clipping. The last row is the busiest moment of shifts that the tests' own player plays. The numbers can't say whether a sound is good: that takes ears, and nobody has listened yet.
 
 ## Levels
 

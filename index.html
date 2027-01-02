@@ -384,6 +384,388 @@ const makeOf = id =>
 // pad: { id, mapping } of a connected one. One the browser doesn't know has its buttons in an order of its own: numbers only.
 const buttonName = (button, pad) =>
   button < 0 ? '—' : ((pad && pad.mapping !== 'standard' ? undefined : BUTTONS[makeOf(pad?.id ?? 'xbox')]?.[button]) ?? String(button + 1));
+// ---- Mixer: volumes, places that can be heard, and things that are knocked on ------------------------
+// Everything here is arithmetic, or works with any audio context it is given, so it can be tested without a page.
+// A volume is a step from 0 (off) to VOLUME_STEPS (as loud as the game was made). Ears hear steps of this square as even.
+const VOLUME_STEPS = 5;
+const volumeGain = step => (step / VOLUME_STEPS) ** 2;
+
+// kept: what an earlier visit saved, perhaps junk. first: the kinds of sound a game has, and the step each starts at.
+// The answer has `all`, for everything together, and the game's kinds. Steps of kinds it doesn't have are left out.
+function keepVolumes(kept, first) {
+  return Object.fromEntries(
+    Object.entries({ all: VOLUME_STEPS, ...first }).map(([kind, step]) => {
+      const was = kept?.[kind];
+      return [kind, Number.isInteger(was) && was >= 0 && was <= VOLUME_STEPS ? was : step];
+    }),
+  );
+}
+
+// The last thing before the loudspeakers: leaves everything below 0.8 as it is, and bends what is louder, so that it comes
+// near 1 and never passes it. For a WaveShaper, which reads the curve from -1 to 1: the sound is divided by CURVE_REACH first.
+const CURVE_REACH = 4;
+function safeCurve(points = 4097) {
+  const half = (points - 1) / 2;
+  return Float32Array.from({ length: points }, (_, i) => {
+    const x = ((i - half) / half) * CURVE_REACH;
+    const size = Math.abs(x);
+    return Math.sign(x) * (Math.min(size, 0.8) + 0.2 * Math.tanh(Math.max(0, size - 0.8) / 0.2));
+  });
+}
+
+// Each kind has an input of its own. They meet in a compressor, which keeps many sounds at once together, then in the curve
+// above, then in the volume of everything. bare: no compressor, for a context that has one of its own.
+function createMixer(context, volumes, silent = false, bare = false) {
+  const node = (make, set = {}) => {
+    const made = context[`create${make}`]();
+    for (const [name, value] of Object.entries(set)) made[name].value = value;
+    return made;
+  };
+  const inputs = {};
+  let steps = volumes;
+  const all = node('Gain', { gain: silent ? 0 : volumeGain(steps.all) });
+  const near = node('Gain', { gain: 1 / CURVE_REACH });
+  const curve = context.createWaveShaper();
+  curve.curve = safeCurve();
+  near.connect(curve).connect(all).connect(context.destination);
+  let meet = near;
+  if (!bare) {
+    meet = node('DynamicsCompressor', { threshold: -14, ratio: 8, attack: 0.003, release: 0.2 });
+    meet.connect(near);
+  }
+  const loudness = kind => volumeGain(steps[kind] ?? VOLUME_STEPS);
+  const turn = (one, gain) => one.gain.setTargetAtTime(gain, context.currentTime, 0.02);
+  return {
+    // Where a sound of this kind goes in.
+    input(kind) {
+      if (!inputs[kind]) {
+        inputs[kind] = node('Gain', { gain: loudness(kind) });
+        inputs[kind].connect(meet);
+      }
+      return inputs[kind];
+    },
+    set(next, quiet) {
+      steps = next;
+      turn(all, quiet ? 0 : volumeGain(steps.all));
+      for (const kind of Object.keys(inputs)) turn(inputs[kind], loudness(kind));
+    },
+  };
+}
+
+// ---- Surroundings ------------------------------------------------------------------------------------
+// A place is a list of layers, and becomes a few seconds of sound that end where they began, so nobody hears them repeat.
+//   { kind: 'hiss', low: 400, high: 60, volume: 0.02, sway: [3, 0.5] }   air, wind, water, a crowd far off
+//   { kind: 'hum', tones: [[50, 1], [100, 0.4]], volume: 0.01 }          lamps, engines, a ship
+//   { kind: 'drops', times: 30, tone: [900, 2400], decay: 90, volume: 0.05 }   fire, rain on a roof, a clock far off
+// low and high: how much of the noise is left, in Hz. sway: how many times a round it swells, and how deep, from 0 to 1.
+const FULL_TURN = Math.PI * 2;
+const swell = ([times, depth], share) => 1 - depth * (0.5 + 0.5 * Math.cos(FULL_TURN * Math.round(times) * share));
+
+// A soft filter that goes round twice: the second time it begins as it ended, so there is no seam.
+function lowpassRound(data, hz, rate) {
+  const k = 1 - Math.exp((-FULL_TURN * hz) / rate);
+  const out = new Float32Array(data.length);
+  let y = 0;
+  for (const from of [data, data])
+    from.forEach((v, i) => {
+      y += k * (v - y);
+      out[i] = y;
+    });
+  return out;
+}
+
+const layerOf = {
+  hiss(data, { low, high, volume, sway = [0, 0] }, rate, random) {
+    const white = Float32Array.from(data, () => random()); // from 0 to 1 will do: the second filter takes away what never changes
+    const dull = lowpassRound(white, low, rate);
+    const deep = lowpassRound(dull, high, rate);
+    const loud = Math.sqrt(dull.reduce((sum, v, i) => sum + (v - deep[i]) ** 2, 0) / data.length); // so that volume is how loud it is, whatever is left of it
+    dull.forEach((v, i) => {
+      data[i] += ((v - deep[i]) / loud) * volume * swell(sway, i / data.length);
+    });
+  },
+  hum(data, { tones, volume, sway = [0, 0] }, rate) {
+    for (const [hz, share] of tones) {
+      const rounds = 2 * Math.round((hz * data.length) / rate / 2); // even, so that both ears hear the same: see createPlaces
+      data.forEach((v, i) => {
+        data[i] = v + Math.sin((FULL_TURN * rounds * i) / data.length) * share * volume * swell(sway, i / data.length);
+      });
+    }
+  },
+  drops(data, { times, tone: [from, to], decay, volume }, rate, random) {
+    const length = Math.min(data.length, Math.ceil((7 / decay) * rate));
+    for (let n = 0; n < times; n++) {
+      const start = Math.floor(random() * data.length);
+      const hz = from + random() * (to - from);
+      const loud = volume * (0.3 + 0.7 * random());
+      for (let i = 0; i < length; i++)
+        data[(start + i) % data.length] += Math.sin((FULL_TURN * hz * i) / rate) * Math.exp((-i * decay) / rate) * loud;
+    }
+  },
+};
+
+function bakeLoop(layers, rate, seconds, random) {
+  const data = new Float32Array(Math.round(rate * seconds));
+  for (const layer of layers) layerOf[layer.kind](data, layer, rate, random);
+  return data;
+}
+
+// Plays one place at a time, and goes over from one to the next. Each is made when it is first heard, and kept.
+function createPlaces(context, out, { seconds = 16, random = Math.random } = {}) {
+  const made = new Map();
+  let now = null;
+  const fade = loud => {
+    now.loud = loud;
+    now.gain.gain.setTargetAtTime(loud, context.currentTime, 0.5);
+  };
+  const bake = layers => {
+    const rate = 24000; // nothing in a quiet room needs more
+    const buffer = context.createBuffer(2, rate * seconds, rate);
+    const left = bakeLoop(layers, rate, seconds, random);
+    const half = left.length / 2;
+    buffer.getChannelData(0).set(left);
+    buffer.getChannelData(1).set(left.subarray(half)); // the other ear is half a round ahead, which sounds wide
+    buffer.getChannelData(1).set(left.subarray(0, half), half);
+    return buffer;
+  };
+  return {
+    // name: the place, or null for none. loud: 0 to 1. Cheap to call for every picture.
+    play(name, layers, loud) {
+      if (now && now.name !== name) {
+        fade(0);
+        now.source.stop(context.currentTime + 4);
+        now = null;
+      }
+      if (!now) {
+        if (!loud || name === null) return;
+        if (!made.has(name)) made.set(name, bake(layers));
+        const source = context.createBufferSource();
+        const gain = context.createGain();
+        source.buffer = made.get(name);
+        source.loop = true;
+        gain.gain.value = 0;
+        source.connect(gain).connect(out);
+        source.start();
+        now = { name, source, gain, loud: 0 };
+      }
+      if (now.loud !== loud) fade(loud);
+    },
+    hush() {
+      if (now) fade(0);
+    },
+  };
+}
+
+// ---- Things that are knocked on ----------------------------------------------------------------------
+// hit: the touch itself, as [how loud, how soon it is over, how dull in Hz]. rings: the tones of the thing, as [Hz, how loud,
+// how soon over]. thump: what it lies on, as [from Hz, to Hz, how loud, how soon over]. "Soon over" is 1 / seconds.
+const BODIES = {
+  bone: {
+    hit: [0.9, 700, 7000],
+    rings: [
+      [1480, 0.45, 95],
+      [2530, 0.5, 120],
+      [4120, 0.3, 170],
+    ],
+    thump: [230, 130, 0.55, 48],
+  },
+  wood: {
+    hit: [0.6, 520, 3800],
+    rings: [
+      [620, 0.55, 60],
+      [1130, 0.4, 85],
+      [1890, 0.22, 120],
+    ],
+    thump: [190, 105, 0.7, 40],
+  },
+  stone: {
+    hit: [1, 900, 9000],
+    rings: [
+      [1950, 0.5, 130],
+      [3370, 0.4, 170],
+      [5240, 0.25, 230],
+    ],
+    thump: [410, 290, 0.6, 42],
+  },
+  knuckle: {
+    hit: [0.35, 380, 1500],
+    rings: [
+      [265, 0.6, 42],
+      [470, 0.35, 60],
+    ],
+    thump: [150, 88, 0.8, 34],
+  },
+  brass: {
+    hit: [0.5, 1200, 9000],
+    rings: [
+      [2140, 0.5, 26],
+      [3460, 0.4, 34],
+      [5230, 0.3, 48],
+      [7350, 0.15, 70],
+    ],
+    thump: [300, 190, 0.2, 60],
+  },
+  cloth: { hit: [1, 60, 900], rings: [], thump: [120, 75, 0.35, 40] },
+};
+
+// One knock, as loud as it can be: the loudest sample is 1. It lasts until nothing is left to hear.
+function bakeKnock({ hit, rings, thump }, rate, random) {
+  const last = Math.min(hit[1], thump[3], ...rings.map(([, , over]) => over));
+  const data = new Float32Array(Math.ceil((7 / last) * rate));
+  const k = 1 - Math.exp((-FULL_TURN * hit[2]) / rate);
+  let dull = 0;
+  let turned = 0;
+  data.forEach((_, i) => {
+    const t = i / rate;
+    dull += k * (random() * 2 - 1 - dull);
+    turned += (FULL_TURN * (thump[1] + (thump[0] - thump[1]) * Math.exp(-t * 60))) / rate;
+    data[i] = dull * hit[0] * Math.exp(-t * hit[1]) + Math.sin(turned) * thump[2] * Math.exp(-t * thump[3]);
+    for (const [hz, loud, over] of rings) data[i] += Math.sin(FULL_TURN * hz * t) * loud * Math.exp(-t * over);
+  });
+  const peak = data.reduce((most, v) => Math.max(most, Math.abs(v)), 0);
+  return data.map(v => v / peak);
+}
+// ---- Instruments: tones that glide, air, voices without words, and places made in time ---------------------
+// For games that need more than sound() and noise(). It touches no page. A game says once how it gets its way out, and picks:
+//   const { tone, air, voice } = createInstruments(kind =>
+//     !_muted && _audio?.state === 'running' ? { context: _audio, out: speakers(kind) } : null);
+// Every sound takes: volume (its loudest moment), pan (-1 left to 1 right), wait (seconds), attack (seconds until it is loudest), hold (the
+// share of its time it stays there) and kind. Chance comes from `random`, never from the game's own.
+function createInstruments(way, random = Math.random) {
+  // From silence to volume and back, on its side. Null when nothing can be heard.
+  function begin({ seconds, volume = 0.1, pan = 0, wait = 0, attack = 0.008, hold = 0, kind = 'effects' }) {
+    const found = way(kind);
+    if (!found) return null;
+    const { context, out } = found;
+    const t = context.currentTime + wait;
+    const gain = context.createGain();
+    const side = context.createStereoPanner();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(volume, t + attack);
+    gain.gain.setValueAtTime(volume, t + Math.max(attack, hold * seconds));
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+    side.pan.value = pan;
+    gain.connect(side).connect(out);
+    return { context, t, gain };
+  }
+
+  // A value that goes through a list evenly: [200, 300, 100]. Or one that stays.
+  function through(param, values, t, seconds) {
+    const [first, ...rest] = [values].flat();
+    param.setValueAtTime(first, t);
+    rest.forEach((v, n) => param.exponentialRampToValueAtTime(v, t + (seconds * (n + 1)) / rest.length));
+  }
+
+  // [how often a second, by what share of an octave]
+  function tremble(context, detune, [often, share], t, seconds) {
+    const wave = context.createOscillator();
+    const depth = context.createGain();
+    wave.frequency.value = often;
+    depth.gain.value = share * 1200;
+    wave.connect(depth).connect(detune);
+    wave.start(t);
+    wave.stop(t + seconds);
+  }
+
+  let noise = null; // two seconds, made once, and begun anywhere
+  function wind(context, t, seconds) {
+    if (!noise) {
+      noise = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
+      const data = noise.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = random() * 2 - 1;
+    }
+    const source = context.createBufferSource();
+    source.buffer = noise;
+    source.loop = true;
+    source.start(t, random() * 2);
+    source.stop(t + seconds);
+    return source;
+  }
+
+  // pitch: Hz, or a list it glides through. dull: a lowpass in Hz, or a list. shake: see tremble.
+  function tone(pitch, seconds, { type = 'triangle', dull = null, shake = null, ...how } = {}) {
+    const begun = begin({ ...how, seconds });
+    if (!begun) return;
+    const { context, t, gain } = begun;
+    const osc = context.createOscillator();
+    osc.type = type;
+    through(osc.frequency, pitch, t, seconds);
+    if (shake) tremble(context, osc.detune, shake, t, seconds);
+    if (dull) {
+      const filter = context.createBiquadFilter();
+      through(filter.frequency, dull, t, seconds);
+      osc.connect(filter).connect(gain);
+    } else osc.connect(gain);
+    osc.start(t);
+    osc.stop(t + seconds);
+  }
+
+  // Wind, water, cloth, tyres: air around a pitch, in Hz or a list. narrow: 0.5 is wide, 10 nearly a tone.
+  function air(pitch, seconds, { narrow = 0.8, ...how } = {}) {
+    const begun = begin({ ...how, seconds });
+    if (!begun) return;
+    const { context, t, gain } = begun;
+    const filter = context.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = narrow;
+    through(filter.frequency, pitch, t, seconds);
+    wind(context, t, seconds).connect(filter).connect(gain);
+  }
+
+  // A buzz, as from a throat, through the three rooms of a mouth. vowels: which it goes through, 'ao' or 'i'. size: above 1 is a smaller
+  // head. rough: how hoarse, 0 to 1. breath: how much air.
+  function voice(vowels, pitch, seconds, { size = 1, rough = 0, breath = 0.12, shake = [5.5, 0.015], ...how } = {}) {
+    const begun = begin({ attack: 0.03, hold: 0.55, kind: 'voices', ...how, seconds });
+    if (!begun) return;
+    const { context, t, gain } = begun;
+    const throat = context.createOscillator();
+    const breathing = context.createGain();
+    throat.type = 'sawtooth';
+    through(throat.frequency, pitch, t, seconds);
+    tremble(context, throat.detune, shake, t, seconds);
+    if (rough) tremble(context, throat.detune, [37, rough * 0.12], t, seconds);
+    breathing.gain.value = breath;
+    wind(context, t, seconds).connect(breathing);
+    [1.6, 1, 0.5].forEach((loud, n) => {
+      const room = context.createBiquadFilter();
+      const share = context.createGain();
+      const rooms = [...vowels].map(v => VOWEL_ROOMS[v][n] * size);
+      room.type = 'bandpass';
+      room.Q.value = 6 + n * 3;
+      through(room.frequency, rooms, t, seconds);
+      share.gain.value = loud;
+      throat.connect(room);
+      breathing.connect(room);
+      room.connect(share).connect(gain);
+    });
+    throat.start(t);
+    throat.stop(t + seconds);
+  }
+
+  return { tone, air, voice };
+}
+
+const VOWEL_ROOMS = {
+  a: [750, 1150, 2500],
+  e: [500, 1850, 2550],
+  i: [290, 2250, 3000],
+  o: [520, 880, 2450],
+  u: [320, 800, 2250],
+};
+
+// The sound of a place is made when it is first heard, which takes long enough to be seen. So a game makes all of them while nothing moves
+// yet, one for each picture. start(name, layers) begins one, unheard, and says whether it could:
+//   const warmPlaces = createWarming((name, layers) => _audio?.state === 'running' && (ambience(name, layers, 1e-6), true));
+//   if (warmPlaces(PLACES)) ambience('river', PLACES.river);      true once all are there
+function createWarming(start) {
+  const warm = new Set();
+  return places => {
+    const next = Object.keys(places).find(name => !warm.has(name));
+    if (!next) return true;
+    if (start(next, places[next])) warm.add(next);
+    return false;
+  };
+}
 // Every text of the game, by language.
 // The texts of a level stand in the level's own file.
 const WORDS = {
@@ -501,7 +883,6 @@ const WORDS = {
     optMarks: 'Sound marks',
     marksWords: 'Marks and words',
     marksOnly: 'Marks',
-    optMusic: 'Music',
     optKeys: 'Keys for',
     keysBoth: 'Both hands',
     keysLeft: 'Left hand',
@@ -642,7 +1023,6 @@ const WORDS = {
     optMarks: 'Sinais de som',
     marksWords: 'Sinais e palavras',
     marksOnly: 'Sinais',
-    optMusic: 'Música',
     optKeys: 'Teclas para',
     keysBoth: 'As duas mãos',
     keysLeft: 'Mão esquerda',
@@ -783,7 +1163,6 @@ const WORDS = {
     optMarks: 'Señales de sonido',
     marksWords: 'Señales y palabras',
     marksOnly: 'Señales',
-    optMusic: 'Música',
     optKeys: 'Teclas para',
     keysBoth: 'Las dos manos',
     keysLeft: 'Mano izquierda',
@@ -924,7 +1303,6 @@ const WORDS = {
     optMarks: 'Repères sonores',
     marksWords: 'Repères et mots',
     marksOnly: 'Repères',
-    optMusic: 'Musique',
     optKeys: 'Touches pour',
     keysBoth: 'Deux mains',
     keysLeft: 'Main gauche',
@@ -1065,7 +1443,6 @@ const WORDS = {
     optMarks: 'Zeichen für Töne',
     marksWords: 'Zeichen und Worte',
     marksOnly: 'Zeichen',
-    optMusic: 'Musik',
     optKeys: 'Tasten für',
     keysBoth: 'Beide Hände',
     keysLeft: 'Linke Hand',
@@ -1206,7 +1583,6 @@ const WORDS = {
     optMarks: '声音标记',
     marksWords: '标记和文字',
     marksOnly: '标记',
-    optMusic: '音乐',
     optKeys: '按键方式',
     keysBoth: '双手',
     keysLeft: '左手',
@@ -1309,6 +1685,13 @@ const SHARED_WORDS = {
     motionFull: 'Full',
     optGlow: 'Glow',
     optSound: 'Sound',
+    vol_all: 'Volume',
+    vol_effects: 'Effects',
+    vol_surroundings: 'Surroundings',
+    vol_voices: 'Voices',
+    vol_music: 'Music',
+    volumeOf: 'Volume: {what}',
+    soundIsOff: 'The sound is off',
     on: 'On',
     off: 'Off',
     optLog: 'Log',
@@ -1394,6 +1777,13 @@ const SHARED_WORDS = {
     motionFull: 'Completo',
     optGlow: 'Brilho',
     optSound: 'Som',
+    vol_all: 'Volume',
+    vol_effects: 'Efeitos',
+    vol_surroundings: 'Ambiente',
+    vol_voices: 'Vozes',
+    vol_music: 'Música',
+    volumeOf: 'Volume: {what}',
+    soundIsOff: 'O som está desligado',
     on: 'Ligado',
     off: 'Desligado',
     optLog: 'Registro',
@@ -1479,6 +1869,13 @@ const SHARED_WORDS = {
     motionFull: 'Completo',
     optGlow: 'Resplandor',
     optSound: 'Sonido',
+    vol_all: 'Volumen',
+    vol_effects: 'Efectos',
+    vol_surroundings: 'Ambiente',
+    vol_voices: 'Voces',
+    vol_music: 'Música',
+    volumeOf: 'Volumen: {what}',
+    soundIsOff: 'El sonido está apagado',
     on: 'Sí',
     off: 'No',
     optLog: 'Registro',
@@ -1565,6 +1962,13 @@ const SHARED_WORDS = {
     motionFull: 'Complet',
     optGlow: 'Halo',
     optSound: 'Son',
+    vol_all: 'Volume',
+    vol_effects: 'Effets',
+    vol_surroundings: 'Ambiance',
+    vol_voices: 'Voix',
+    vol_music: 'Musique',
+    volumeOf: 'Volume : {what}',
+    soundIsOff: 'Le son est coupé',
     on: 'Oui',
     off: 'Non',
     optLog: 'Journal',
@@ -1651,6 +2055,13 @@ const SHARED_WORDS = {
     motionFull: 'Voll',
     optGlow: 'Leuchten',
     optSound: 'Ton',
+    vol_all: 'Lautstärke',
+    vol_effects: 'Effekte',
+    vol_surroundings: 'Umgebung',
+    vol_voices: 'Stimmen',
+    vol_music: 'Musik',
+    volumeOf: 'Lautstärke: {what}',
+    soundIsOff: 'Der Ton ist aus',
     on: 'An',
     off: 'Aus',
     optLog: 'Protokoll',
@@ -1736,6 +2147,13 @@ const SHARED_WORDS = {
     motionFull: '完整',
     optGlow: '光晕',
     optSound: '声音',
+    vol_all: '音量',
+    vol_effects: '音效',
+    vol_surroundings: '环境声',
+    vol_voices: '人声',
+    vol_music: '音乐',
+    volumeOf: '音量：{what}',
+    soundIsOff: '声音已关闭',
     on: '开',
     off: '关',
     optLog: '日志',
@@ -2034,9 +2452,14 @@ function pickPlane(y = 0) {
 }
 
 // Sound, synthesized so the game stays one file. Browsers allow it only after a key press or click.
+// A game names the kinds it has, and the step each starts at: `const SOUND_KINDS = { effects: 5, surroundings: 5, music: 5 };`
+// (also `voices`). Only these show in the options. SOUND_SAMPLES, in effects.js, says what is played when one is changed.
 let _audio = null;
 let _muted = saved.get('muted', false);
-let _limiter = null;
+let _volumes = null;
+const _mixers = new Map(); // one for each audio context: a game's band may have its own
+const volumes = () =>
+  (_volumes ??= keepVolumes(saved.get('volumes', null), typeof SOUND_KINDS === 'undefined' ? { effects: 5, music: 5 } : SOUND_KINDS));
 function _unlockSound() {
   try {
     _audio ??= new AudioContext();
@@ -2044,21 +2467,32 @@ function _unlockSound() {
   } catch {}
 }
 
-// Everything heard goes through here, so many sounds at once never crackle.
-function speakers() {
-  if (!_limiter) {
-    _limiter = _audio.createDynamicsCompressor();
-    _limiter.threshold.value = -14;
-    _limiter.ratio.value = 8;
-    _limiter.attack.value = 0.003;
-    _limiter.release.value = 0.2;
-    _limiter.connect(_audio.destination);
-  }
-  return _limiter;
+// Where a game's own audio nodes connect: speakers('music').  Everything heard goes through here, so the volumes count and many
+// sounds at once never crackle. A second context is not compressed again, since whoever needs one has a mix of its own.
+function speakers(kind = 'effects', context = _audio) {
+  if (!_mixers.has(context)) _mixers.set(context, createMixer(context, volumes(), _muted, context !== _audio));
+  return _mixers.get(context).input(kind);
+}
+
+function _mix() {
+  for (const mixer of _mixers.values()) mixer.set(volumes(), _muted);
+}
+
+function setMuted(muted) {
+  _muted = muted;
+  saved.set('muted', muted);
+  _mix();
+}
+
+function setVolume(kind, step) {
+  volumes()[kind] = step;
+  saved.set('volumes', volumes());
+  log('info', 'volume', { [kind]: step });
+  _mix();
 }
 
 let _hiss = null; // one second of noise, made once
-function sound(freq = 440, seconds = 0.1, type = 'square', slideTo = freq, volume = 0.15) {
+function sound(freq = 440, seconds = 0.1, type = 'square', slideTo = freq, volume = 0.15, kind = 'effects') {
   if (_muted || _audio?.state !== 'running') return;
   const t = _audio.currentTime;
   const osc = _audio.createOscillator();
@@ -2068,13 +2502,13 @@ function sound(freq = 440, seconds = 0.1, type = 'square', slideTo = freq, volum
   osc.frequency.exponentialRampToValueAtTime(Math.max(1, slideTo), t + seconds);
   gain.gain.setValueAtTime(volume, t);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
-  osc.connect(gain).connect(speakers());
+  osc.connect(gain).connect(speakers(kind));
   osc.start(t);
   osc.stop(t + seconds);
 }
 
 // Noise for knocks, thuds, explosions and mechanical clicks: lower `tone` sounds duller.
-function noise(seconds = 0.15, volume = 0.2, tone = 2000) {
+function noise(seconds = 0.15, volume = 0.2, tone = 2000, kind = 'effects') {
   if (_muted || _audio?.state !== 'running') return;
   if (!_hiss) {
     _hiss = _audio.createBuffer(1, _audio.sampleRate, _audio.sampleRate);
@@ -2091,7 +2525,7 @@ function noise(seconds = 0.15, volume = 0.2, tone = 2000) {
   filter.frequency.value = tone;
   gain.gain.setValueAtTime(volume, t);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
-  source.connect(filter).connect(gain).connect(speakers());
+  source.connect(filter).connect(gain).connect(speakers(kind));
   source.start(t, Math.random());
   source.stop(t + seconds);
 }
@@ -2166,7 +2600,7 @@ const put_ = (id, text) => {
     body { color: var(--text); font-family: ${FACE}; } .key, .screen h1, button b { color: var(--bright); } .dim { color: var(--soft); }
     button { color: var(--text); border-color: var(--edge); } .row, #hud, #panel { flex-wrap: wrap; } .screen { overflow: auto; } .screen > div { margin: auto; max-width: min(92vw, 1000px); box-sizing: border-box; outline: none; }
     :focus-visible, .by-pad .screen :is(button, select, input, textarea, a):focus { outline: 3px solid var(--bright); outline-offset: 2px; } #settings.binds { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 0 26px; text-align: left; } #settings.binds > p { grid-column: 1 / -1; margin: 4px 0; } #options .binds .row { flex-wrap: nowrap; padding: 0; margin: 4px 0; } #options .binds .row > span { flex: 1; width: auto; margin: 0; text-align: left; } #settings.binds .row button { min-width: 4.6em; padding: 5px 9px; } #settings.binds .row .wide { min-width: 0; flex: 1; } .grab { outline: 3px solid var(--bright); } button.plain { background: none; border: none; padding: 4px 10px; font-size: 18px; } .away { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    #options .row { align-items: center; justify-content: flex-start; margin: 10px 0; padding-left: calc(7.5em + 18px); } #options .row > span { width: 7.5em; margin-left: calc(-7.5em - 18px); text-align: right; margin-inline-end: 8px; } #log { width: min(80vw, 860px); height: 34vh; font: 13px monospace; background: var(--background); color: var(--text); pointer-events: auto; }
+    #options .row { align-items: center; justify-content: flex-start; margin: 10px 0; padding-left: calc(7.5em + 18px); } #options .row > span { width: 7.5em; margin-left: calc(-7.5em - 18px); text-align: right; margin-inline-end: 8px; } #options .steps button { min-width: 3.9em; padding-inline: 6px; } #log { width: min(80vw, 860px); height: 34vh; font: 13px monospace; background: var(--background); color: var(--text); pointer-events: auto; }
     /* Chinese may break after any letter: short labels stay whole, and no line is left with one letter. */
     button:lang(zh) { font-family: ${_face(true)}; } :where(h1, h2, button, td.key, .row > span, #hud > span):lang(zh) { word-break: keep-all; overflow-wrap: break-word; } :where(p, td):lang(zh) { text-wrap: pretty; }
     @media (max-height: 640px) { .screen > div { padding: 12px 24px; } .screen h1 { font-size: 34px; margin-bottom: 4px; } .screen p, button { font-size: 15px; } .row { margin: 5px 0 !important; } }
@@ -2292,6 +2726,30 @@ function _setting(name, choices, at, act) {
   return row;
 }
 
+// How loud: everything, then each kind of sound the game has. A change plays a little of that kind.
+let _soundRow = null;
+function _volumeRow(kind) {
+  const percent = new Intl.NumberFormat(tagOf(LANG), { style: 'percent' });
+  const steps = Array.from({ length: VOLUME_STEPS + 1 }, (_, step) => (step ? percent.format(step / VOLUME_STEPS) : say('off')));
+  const row = _setting(say(`vol_${kind}`), steps, volumes()[kind], step => {
+    setVolume(kind, step);
+    _playSample(kind);
+    if (_muted) urge(say('soundIsOff'));
+  });
+  if (kind !== 'all') row.setAttribute('aria-label', say('volumeOf', { what: say(`vol_${kind}`) }));
+  row.classList.add('steps');
+  row.dataset.kind = kind;
+}
+
+// The sound may be turned on or off with its key while the options are open.
+function _markSound() {
+  if (state !== 'options' || !_soundRow?.isConnected) return;
+  [..._soundRow.querySelectorAll('button')].forEach((b, n) => {
+    b.classList.toggle('on', n === Number(_muted));
+    b.setAttribute('aria-pressed', n === Number(_muted));
+  });
+}
+
 const _comfortable = (key, value) => {
   comfort[key] = value;
   saved.set('comfort', comfort);
@@ -2329,10 +2787,8 @@ function openOptions() {
     n => _comfortable('motion', ['auto', 'less', 'full'][n]),
   );
   if (PALETTE.mode === 'dark') _setting(say('optGlow'), [say('on'), say('off')], comfort.glow ? 0 : 1, n => _comfortable('glow', n === 0));
-  _setting(say('optSound'), [say('on'), say('off')], _muted ? 1 : 0, n => {
-    _muted = n === 1;
-    saved.set('muted', _muted);
-  });
+  _soundRow = _setting(say('optSound'), [say('on'), say('off')], _muted ? 1 : 0, n => setMuted(n === 1));
+  for (const kind of Object.keys(volumes())) _volumeRow(kind);
   if (typeof gameOptions === 'function') gameOptions(_setting);
   _setting(say('optLog'), [say('showLog'), say('saveLog')], -1, n => {
     const text = _report();
@@ -2521,11 +2977,8 @@ function closeOptions() {
 }
 
 $('options').addEventListener('keydown', event => {
-  const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
-  if (!by || event.target.id === 'log') return;
-  const all = [...$('settings').querySelectorAll('button')];
-  const i = all.indexOf(document.activeElement);
-  all[(i + by + all.length) % all.length].focus();
+  if (!/^Arrow/.test(event.key) || event.target.id === 'log') return;
+  _goTo([...$('settings').querySelectorAll('button')], event.key);
 });
 
 for (const [id, act] of [
@@ -2539,6 +2992,15 @@ for (const [id, act] of [
   ['to-options-end', () => openOptions()],
 ])
   if ($(id)) $(id).onclick = act;
+
+// The focus goes from button to button: left and right through all of them, up and down to the next row.
+function _goTo(items, way) {
+  const spots = items.map(e => {
+    const r = e.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  items[toward(spots, items.indexOf(document.activeElement), way)].focus();
+}
 
 // The screens with a gamepad: the stick or the cross moves the focus, A presses, B goes back. With nothing chosen, A
 // does what Space does, or goes on from a pause. Start and the buttons in PAD do what they do for keys.
@@ -2555,17 +3017,7 @@ function _menu(key) {
     else if (state === 'title' && canLeave()) leaveGame();
     return;
   }
-  if (key.startsWith('Arrow') && items.length)
-    return items[
-      toward(
-        items.map(e => {
-          const r = e.getBoundingClientRect();
-          return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-        }),
-        at,
-        key,
-      )
-    ].focus();
+  if (key.startsWith('Arrow') && items.length) return _goTo(items, key);
   if (key === 'press' && at >= 0) return items[at].click();
   if (key === 'press' && state === 'paused' && $('go-on')) return $('go-on').click();
   _pressed.add(key === 'press' ? 'Space' : key);
@@ -4823,7 +5275,7 @@ const shadows = moving => {
 
 // A quiet score made as it plays: a drone, a plucked harp wandering a mode, a drum when things are tense.
 const score_ = { bus: null, next: 0, beat: 0, at: 4 };
-function pluck(t, freq, length, volume, type = 'triangle') {
+function pluck(t, freq, length, volume, type = 'triangle', out = score_.bus) {
   const o = _audio.createOscillator();
   const v = _audio.createGain();
   o.type = type;
@@ -4832,7 +5284,7 @@ function pluck(t, freq, length, volume, type = 'triangle') {
   v.gain.linearRampToValueAtTime(volume, t + 0.012);
   if (type === 'sine') v.gain.linearRampToValueAtTime(0, t + length);
   else v.gain.exponentialRampToValueAtTime(0.0001, t + length);
-  o.connect(v).connect(score_.bus);
+  o.connect(v).connect(out);
   o.start(t);
   o.stop(t + length);
 }
@@ -4846,10 +5298,10 @@ function music(root, mode, tense, on) {
     echo.delayTime.value = 0.42;
     back.gain.value = 0.34;
     bus.gain.value = 0;
-    bus.connect(speakers());
+    bus.connect(speakers('music'));
     bus.connect(echo);
     echo.connect(back).connect(echo);
-    back.connect(speakers());
+    back.connect(speakers('music'));
   }
   const loud = _muted || !on ? 0 : 1;
   if (loud !== score_.loud) {
@@ -4890,6 +5342,62 @@ function music(root, mode, tense, on) {
     }
     score_.next += pulse;
   }
+}
+
+// The sound of a place, under everything else: call it for every picture, from draw(). Its layers are described in mixer.js. It
+// fades when `on` is false or 0, so when the round ends or pauses, and when the window is hidden. on: how loud, from 0 to 1.
+let _places = null;
+let _showPlace = 0; // until when it is heard in the options
+function ambience(name, layers, on = state === 'playing') {
+  if (_audio?.state !== 'running') return;
+  _places ??= createPlaces(_audio, speakers('surroundings'));
+  const shown = _audio.currentTime < _showPlace;
+  _places.play(name, layers, _muted || document.hidden ? 0 : shown ? 1 : Number(on));
+}
+
+// A hidden window draws no pictures, so nobody would tell the place to be quiet.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) _places?.hush();
+});
+
+// A knock on one of BODIES in mixer.js, or on a thing described the same way. volume: its loudest moment. pitch: higher is smaller and
+// lighter. pan: -1 left to 1 right. wait: in seconds. No two knocks are quite alike.
+const _knocks = new Map();
+function knockOn(body, { volume = 0.3, pitch = 1, pan = 0, wait = 0, kind = 'effects' } = {}) {
+  if (_muted || _audio?.state !== 'running') return;
+  if (!_knocks.has(body)) {
+    const data = bakeKnock(BODIES[body] ?? body, _audio.sampleRate, Math.random);
+    const buffer = _audio.createBuffer(1, data.length, _audio.sampleRate);
+    buffer.getChannelData(0).set(data);
+    _knocks.set(body, buffer);
+  }
+  const source = _audio.createBufferSource();
+  const gain = _audio.createGain();
+  const side = _audio.createStereoPanner();
+  source.buffer = _knocks.get(body);
+  source.playbackRate.value = pitch * (0.97 + Math.random() * 0.06);
+  gain.gain.value = volume;
+  side.pan.value = pan;
+  source.connect(gain).connect(side).connect(speakers(kind));
+  source.start(_audio.currentTime + wait);
+}
+
+// What is played when a volume is changed in the options. A game puts sounds of its own in SOUND_SAMPLES; one with voices should.
+const _samples = {
+  effects: () => sound(440, 0.12, 'square', 880),
+  surroundings: () => {
+    _showPlace = _audio.currentTime + 2.5;
+  },
+  voices: () => sound(190, 0.35, 'sawtooth', 150, 0.1, 'voices'),
+  music: () =>
+    [0, 4, 7].forEach((k, i) => pluck(_audio.currentTime + i * 0.18, 196 * 2 ** (k / 12), 1.1, 0.08, 'triangle', speakers('music'))),
+};
+
+function _playSample(kind) {
+  if (_muted || _audio?.state !== 'running') return;
+  const own = typeof SOUND_SAMPLES === 'undefined' ? {} : SOUND_SAMPLES;
+  const what = kind === 'all' ? 'effects' : kind;
+  (own[what] ?? _samples[what])();
 }
 
 // Draw many still parts as few: everything under a group that shares a material becomes one mesh.
@@ -7853,6 +8361,66 @@ function moveFx(dt, r) {
   drawDarts(r);
   driftLint(dt);
 }
+// ---- What is heard, and when: no sound is made here, and nothing is drawn ------------------------------------------
+// Who cries out, wakes or falls is a voice, and so is Hester. All else is an effect.
+const kindOf = name => (/^(ouch|kill|wake) |^hurt .|^lost/.test(name) ? 'voices' : 'effects');
+
+// What is picked up, by what it is made of.
+const MADE = {
+  tacks: 'metal',
+  bobbins: 'metal',
+  shuttles: 'metal',
+  rags: 'rags',
+  padding: 'padding',
+  liniment: 'bottle',
+  'liniment-large': 'bottle',
+  steam: 'steam',
+};
+
+const takeSound = ({ sort, what }) => (sort === 'item' ? `take ${MADE[what]}` : sort);
+
+// Her own blood in her ears, from the moment the plate turns red: seconds from beat to beat, or 0 for none.
+const LOW = 30;
+const beatEvery = hp => (hp > 0 && hp <= LOW ? 0.6 + hp / 60 : 0);
+
+// What she walks on. Dye that was not let out is wet.
+function groundAt(level, cell, drained) {
+  const letter = level.letter[cell];
+  const area = level.areas[letter];
+  return area.harm && !drained.includes(letter) ? 'wet' : (area.ground ?? 'flags');
+}
+
+// A gate that opens somewhere else is heard from any distance, a third as loud as one right here. `soft` undoes what hear() takes away for
+// the distance. Nearer ones are heard as doors: null.
+const farGate = far => (far > 9 ? (1 + (far / 7) ** 1.6) / 3 : null);
+
+// The things in a room that make a noise of their own: every stretch of looms, fires and dye.
+function murmursOf(level) {
+  const sorts = { loom: 'loom', furnace: 'fire' };
+  return level.zones.flatMap(({ letter, cells }) => {
+    const { machine, harm } = level.areas[letter];
+    const sort = harm ? 'dye' : sorts[machine];
+    return sort ? [{ sort, letter, cells }] : [];
+  });
+}
+
+// The nearest of one sort within nine metres, or null. Dye that was let out is silent.
+function murmurNear(level, murmurs, sort, me, drained) {
+  let best = 9;
+  let found = null;
+  for (const one of murmurs) {
+    if (one.sort !== sort || drained.includes(one.letter)) continue;
+    for (const cell of one.cells) {
+      const x = ((cell % level.w) + 0.5) * 2;
+      const z = (Math.floor(cell / level.w) + 0.5) * 2;
+      const far = Math.hypot(x - me.x, z - me.z);
+      if (far >= best) continue;
+      best = far;
+      found = { x, z };
+    }
+  }
+  return found;
+}
 // ---- Sound: every noise from parts, and the mill's own rhythm ------------------------------------------------------
 // Each noise is a list of parts, heard from where it happens: [kind, from Hz, to Hz, seconds, loudness, delay].
 // A kind that is a vowel (ah, eh, oh, uh, ee) is a voice: a buzz through the two strongest tones of that vowel.
@@ -8170,9 +8738,70 @@ const NOISES = {
     ['hiss', 2400, 3800, 0.04, 0.16],
     ['square', 420, 300, 0.028, 0.1, 0.06],
   ],
-  item: [
-    ['triangle', 620, 640, 0.07, 0.24],
-    ['triangle', 930, 940, 0.12, 0.22, 0.06],
+  // What is picked up: small iron, cloth, a padded coat with its buckle, a bottle, a valve.
+  'take metal': [
+    ['triangle', 2900, 2500, 0.05, 0.2],
+    ['triangle', 3400, 3000, 0.04, 0.18, 0.05],
+    ['triangle', 2650, 2400, 0.07, 0.2, 0.1],
+    ['hiss', 5200, 3600, 0.1, 0.16],
+  ],
+  'take rags': [
+    ['hiss', 1500, 520, 0.12, 0.4],
+    ['hiss', 2600, 900, 0.11, 0.3, 0.1],
+  ],
+  'take padding': [
+    ['hiss', 620, 240, 0.16, 0.5],
+    ['sine', 150, 84, 0.1, 0.4, 0.02],
+    ['triangle', 1450, 1400, 0.07, 0.2, 0.17],
+  ],
+  'take bottle': [
+    ['triangle', 1180, 1190, 0.14, 0.22],
+    ['sine', 420, 760, 0.07, 0.28, 0.13],
+    ['sine', 480, 860, 0.07, 0.26, 0.22],
+  ],
+  'take steam': [
+    ['triangle', 760, 740, 0.06, 0.24],
+    ['hiss', 4800, 2600, 0.24, 0.34, 0.04],
+  ],
+  // What is under Hester's boots, on top of her step.
+  'on boards': [['sine', 165, 95, 0.07, 0.17]],
+  'on flags': [['hiss', 2100, 900, 0.03, 0.08]],
+  'on cobbles': [
+    ['hiss', 1500, 600, 0.035, 0.1],
+    ['triangle', 620, 520, 0.025, 0.06],
+  ],
+  'on iron': [
+    ['triangle', 540, 520, 0.12, 0.07],
+    ['triangle', 1270, 1240, 0.08, 0.04],
+  ],
+  'on wet': [['hiss', 900, 2200, 0.13, 0.17]],
+  // Her heart, when little health is left.
+  beat: [
+    ['sine', 62, 40, 0.13, 0.5],
+    ['sine', 54, 36, 0.15, 0.38, 0.19],
+  ],
+  // A gate that opens somewhere else: the floor says it more than the ears.
+  'far gate': [
+    ['sine', 70, 44, 0.7, 0.5],
+    ['hiss', 300, 180, 0.8, 0.4],
+    ['triangle', 330, 310, 0.12, 0.14, 0.75],
+    ['sine', 58, 34, 0.25, 0.6, 0.78],
+  ],
+  // The room itself, from where it stands.
+  'near dye': [
+    ['sine', 170, 330, 0.07, 0.24],
+    ['sine', 230, 420, 0.05, 0.16, 0.09],
+    ['hiss', 700, 400, 0.14, 0.08],
+  ],
+  'near fire': [
+    ['hiss', 420, 240, 0.55, 0.22],
+    ['hiss', 2400, 1600, 0.02, 0.14, 0.16],
+  ],
+  'near steam': [['hiss', 3800, 2400, 0.5, 0.13]],
+  'near loom': [
+    ['hiss', 1500, 700, 0.04, 0.16],
+    ['triangle', 210, 140, 0.06, 0.17],
+    ['triangle', 170, 120, 0.06, 0.13, 0.31],
   ],
   weapon: [
     ['triangle', 330, 330, 0.1, 0.26],
@@ -8196,11 +8825,11 @@ const NOISES = {
 };
 
 const _recent = new Map();
-// at: where it is, or null for right here. soft: how much of its loudness is left.
-function hear(name, at = null, soft = 1) {
+// at: where it is, or null for right here. soft: how much of its loudness is left. wait: seconds from now.
+function hear(name, at = null, soft = 1, wait = 0) {
   const list = NOISES[name];
   if (!list || _muted || _audio?.state !== 'running') return;
-  const now = _audio.currentTime;
+  const now = _audio.currentTime + wait;
   if (now - (_recent.get(name) ?? -1) < 0.028) return;
   _recent.set(name, now); // equal sounds at the same moment are only louder
   let loud = soft;
@@ -8218,9 +8847,9 @@ function hear(name, at = null, soft = 1) {
   const out = _audio.createGain();
   pan.pan.value = side;
   out.gain.value = loud * 0.75;
-  pan.connect(out).connect(speakers());
+  pan.connect(out).connect(speakers(kindOf(name)));
   const pitch = 0.95 + Math.random() * 0.1;
-  for (const [kind, from, to, long, volume, wait = 0] of list) voice(pan, kind, from * pitch, to * pitch, long, volume, now + wait);
+  for (const [kind, from, to, long, volume, later = 0] of list) voice(pan, kind, from * pitch, to * pitch, long, volume, now + later);
 }
 
 // The two strongest tones of each vowel, in Hz, and how loud the second one is.
@@ -8333,9 +8962,9 @@ function loomMusic(danger, on) {
     low.frequency.value = 900;
     soft.gain.value = 0.32;
     grit.connect(low).connect(soft).connect(bus);
-    bus.connect(speakers());
+    bus.connect(speakers('music'));
   }
-  const loud = _muted || !on || comfort.music === false ? 0 : 0.5;
+  const loud = _muted || !on ? 0 : 0.5;
   if (loud !== LOOM.loud) {
     LOOM.loud = loud;
     LOOM.bus.gain.setTargetAtTime(loud, _audio.currentTime, 0.3);
@@ -8403,6 +9032,104 @@ function hum(kind, f, long, volume, t) {
   o.start(t);
   o.stop(t + long);
 }
+// ---- The mill: what its rooms sound like when nobody is near ----------------------------------------------------------
+// Hester is deaf, and has the mill through the floor. So its sound is low, more felt than heard.
+const SOUND_KINDS = { effects: 5, surroundings: 5, voices: 5, music: comfort.music === false ? 0 : 5 }; // versions before 1.2 had a switch for the music
+const SOUND_SAMPLES = { effects: () => hear('strike'), voices: () => hear('hurt 1') };
+
+// Engines under the floor: the hum every shift has, higher or lower.
+const engines = (hz, volume) => ({
+  kind: 'hum',
+  tones: [
+    [hz, 1],
+    [hz * 2, 0.5],
+    [hz * 3.01, 0.15],
+  ],
+  volume,
+  sway: [3, 0.35],
+});
+
+const MILLS = {
+  // the yard: wind over the walls, and the looms inside that never stop
+  'core/clocking-on': [
+    { kind: 'hiss', low: 480, high: 110, volume: 0.014, sway: [3, 0.85] },
+    { kind: 'drops', times: 100, tone: [88, 104], decay: 26, volume: 0.022 },
+    engines(41, 0.004),
+  ],
+  // lint in the air, that crackles where it burns
+  'core/carding-room': [
+    { kind: 'hiss', low: 1500, high: 500, volume: 0.006, sway: [5, 0.5] },
+    { kind: 'drops', times: 70, tone: [1900, 4200], decay: 260, volume: 0.018 },
+    engines(55, 0.006),
+  ],
+  // three hundred looms
+  'core/weaving-shed': [
+    { kind: 'drops', times: 206, tone: [118, 150], decay: 34, volume: 0.02 },
+    { kind: 'drops', times: 103, tone: [320, 420], decay: 70, volume: 0.008 },
+    engines(49, 0.007),
+  ],
+  // vats that boil, and water that runs off
+  'core/dye-house': [
+    { kind: 'drops', times: 120, tone: [130, 330], decay: 24, volume: 0.016 },
+    { kind: 'hiss', low: 2200, high: 800, volume: 0.004, sway: [4, 0.6] },
+    engines(44, 0.004),
+  ],
+  // the furnace: a roar far below, and coal that settles
+  'core/boilers': [
+    { kind: 'hiss', low: 210, high: 50, volume: 0.03, sway: [4, 0.4] },
+    { kind: 'drops', times: 18, tone: [180, 520], decay: 45, volume: 0.014 },
+    engines(36, 0.008),
+  ],
+};
+
+const warmMill = createWarming(
+  (name, layers) => !_muted && _audio?.state === 'running' && !document.hidden && (ambience(name, layers, 1e-6), true),
+);
+
+// Seconds until each is heard again. Looms keep the beat of the music.
+const AGAIN = { dye: () => 0.35 + Math.random() * 0.5, fire: () => 0.5 + Math.random() * 0.4, loom: () => LOOMBEAT * 7 };
+const due = { dye: 0, fire: 0, loom: 0, beat: 0 };
+const around_ = { level: null, murmurs: [] };
+function hearMill(dt) {
+  if (_audio?.state !== 'running') return;
+  const layers = MILLS[level.id];
+  // One shift at a time: the next one is made while its rooms are.
+  if (warmMill({ [level.id]: layers }))
+    ambience(level.id, layers, ['playing', 'title'].includes(state) && (level.id === 'core/boilers' ? ended.fire : 1));
+  if (state !== 'playing' || !dt) return;
+  if (around_.level !== level) Object.assign(around_, { level, murmurs: murmursOf(level) });
+  const { me } = round;
+  for (const sort of ['dye', 'fire', 'loom']) {
+    due[sort] -= dt;
+    if (due[sort] > 0) continue;
+    due[sort] = AGAIN[sort]();
+    const at = murmurNear(level, around_.murmurs, sort, me, round.drained);
+    if (!at) continue;
+    const soft = sort === 'fire' ? ended.fire : 1;
+    hear(`near ${sort}`, at, soft);
+    if (sort === 'fire' && Math.random() < 0.16) hear('near steam', at, soft);
+  }
+  const every = beatEvery(me.hp);
+  due.beat = every ? due.beat - dt : 0;
+  if (every && due.beat <= 0) {
+    hear('beat');
+    due.beat = every;
+  }
+}
+
+// A door beside you, or a gate that opens somewhere else: several at once are heard one after the other.
+let gatesUntil = 0;
+function hearDoor(event) {
+  const soft = farGate(Math.hypot(event.x - round.me.x, event.z - round.me.z));
+  if (!soft || _audio?.state !== 'running') {
+    hear('door', event);
+    return;
+  }
+  const now = _audio.currentTime;
+  const wait = Math.max(0, Math.min(3, gatesUntil - now));
+  gatesUntil = now + wait + 0.45;
+  hear('far gate', event, soft, wait);
+}
 // ---- Playing: input, screens, and showing what the rules say happened ------------------------------------------------
 const LEVELS = [
   {"format":1,"id":"core/clocking-on","name":{"en":"Clocking On","pt":"Batendo o ponto","es":"A fichar","fr":"Prise de poste","de":"Schichtbeginn","zh":"上工"},"plan":["##################################","###########xxXXxx#################","##qqq##jjj#xxxxxx#kkk#############","##qqq##jjj#xxxxxx#kkk#############","##qqq##jjj#xxxxxx#kkk#############","###Q####J####CC####K##############","###Q###yyyyyyyyyyyyyy#############","#aaaaa#yyyyyyyyyyyyyy#ggggggggggg#","#aaaaa#yyyyyyyyyyyyyywggggggggggg#","#aaaaa#yyyyyyyyyyyyyywggggggggggg#","#aaaaaDyyyyyyyyyyyyyywggggggggggg#","#aaaaa#yyyyymmyyyyyyy#ggggggggggg#","#aaaaa#yyyyymmyyyyyll#ggggggggggg#","#######yyyyyyyyyyyyllLggggggggggg#","#######yyyyyyyyyyyyll#########I###","#######yyyyyyyyyyyyyy##hhhh#fffff#","#######yyyyyyyyyyyyyy##hhhh#fffff#","#######yyyyyyyyyyyyyy##hhhhHfffff#","########EE##################ffffB#","#######bbbbb#cccccccccccc###fffff#","##eee##bbbbbocccccccccccc###fBfff#","##eee##bbbbboccnncccnnccc###fffff#","##eee##bbbbb#ccnncccnnccc###fffff#","###S#####F###cccccccccccctuvfffff#","##dddddddddd#cccccccccccctuvfffBf#","##dddddddddd#ccnncccnnccc###fffff#","##ddddddddddGccnncccnnccc###fffff#","##dddddddddd#cccccccccccc###fffff#","##dddddddddd#cccccccccccc###fffff#","##################################","##################################"],"marks":["..................................",".............E....................","...+l.............................","..p1s..Hnn..3nq3..ccN.............","............r..r..................","..................................",".........W........................","./......2..........2............/.","..@..1.....i..r.i.....s...r..t.*..","....t...................6...O.6...","..........r.......r........r......",".........................i...i....","./...b..................hn.6...N..","...........h....n..1..............","..........i......in...............","....................l..l+t......b.","........2..t....2.......1...s.5n..","......./..........t./........N....","............................p.o...","...........K./....................","...p.....1....4h..in..n4.......i..","..s1t...lr........................","..........t.......G....r....r.5...",".................r....r.N.1.......","..b..s.......it...4....i.....Hn...","....c..n..t.......r...............",".....r........N..............i.n..","....1....r....4...i...h4......5...","../.....1..b.....s....t./...th.l/.","..................................",".................................."],"areas":{"a":{"floor":0,"ceiling":3.4,"light":0.45,"wall":"plank","ground":"boards","dye":"orange","beams":true,"name":{"en":"Gate lodge","pt":"Guarita","es":"Caseta de la entrada","fr":"Loge du gardien","de":"Pförtnerhaus","zh":"门房"}},"y":{"floor":0,"ceiling":11,"light":0.42,"wall":"brick","ground":"cobbles","dye":"blue","sky":true,"name":{"en":"Mill yard","pt":"Pátio","es":"Patio","fr":"Cour","de":"Hof","zh":"厂院"}},"l":{"floor":1.2,"ceiling":11,"light":0.42,"wall":"brick","ground":"boards","dye":"yellow","sky":true,"name":{"en":"Loading bay","pt":"Doca de carga","es":"Muelle de carga","fr":"Quai de chargement","de":"Laderampe","zh":"装货台"}},"m":{"floor":1.3,"ceiling":11,"light":0.42,"machine":"bales"},"x":{"floor":0,"ceiling":4.6,"light":0.4,"wall":"tile","ground":"flags","dye":"green","name":{"en":"Shed porch","pt":"Entrada do galpão","es":"Entrada de la nave","fr":"Entrée de l’atelier","de":"Vorbau der Halle","zh":"车间门廊"}},"X":{"exit":true,"floor":0,"ceiling":4.6,"light":0.9,"wall":"tile","ground":"flags","dye":"green"},"j":{"floor":0,"ceiling":3,"light":0.2,"wall":"plank","ground":"boards"},"k":{"floor":0,"ceiling":3,"light":0.2,"wall":"plank","ground":"boards"},"b":{"floor":0,"ceiling":3.6,"light":0.45,"wall":"tile","ground":"flags","dye":"green","name":{"en":"Clocking-on hall","pt":"Sala do ponto","es":"Sala de fichar","fr":"Salle de pointage","de":"Stechuhrhalle","zh":"打卡厅"}},"o":{"floor":-0.2,"ceiling":2.8,"light":0.4,"wall":"tile","ground":"flags","dye":"green"},"d":{"floor":0,"ceiling":3.2,"light":0.35,"wall":"plank","ground":"boards","dye":"magenta","beams":true,"name":{"en":"Yarn store","pt":"Depósito de fios","es":"Almacén de hilo","fr":"Réserve de fil","de":"Garnlager","zh":"纱线库"}},"e":{"floor":0,"ceiling":2.8,"light":0.5,"wall":"plaster","ground":"boards","dye":"yellow","secret":true,"name":{"en":"Mend","pt":"Cerzido","es":"Zurcido","fr":"Reprise","de":"Flickstelle","zh":"织补处"}},"q":{"floor":0,"ceiling":2.8,"light":0.5,"wall":"plaster","ground":"boards","dye":"yellow","secret":true,"name":{"en":"Mend","pt":"Cerzido","es":"Zurcido","fr":"Reprise","de":"Flickstelle","zh":"织补处"}},"h":{"floor":1.2,"ceiling":4,"light":0.5,"wall":"plaster","ground":"boards","dye":"yellow","secret":true,"name":{"en":"Mend","pt":"Cerzido","es":"Zurcido","fr":"Reprise","de":"Flickstelle","zh":"织补处"}},"c":{"floor":-0.4,"ceiling":6.2,"light":0.4,"wall":"brick","ground":"boards","dye":"red","beams":true,"name":{"en":"Sample weaving","pt":"Tecelagem de amostras","es":"Tejeduría de muestras","fr":"Tissage d’échantillons","de":"Musterweberei","zh":"样布车间"}},"n":{"floor":0.9,"ceiling":6.2,"light":0.4,"machine":"loom"},"t":{"floor":0,"ceiling":4.6,"light":0.4,"wall":"brick","ground":"flags","dye":"red"},"u":{"floor":0.4,"ceiling":4.6,"light":0.4,"wall":"brick","ground":"flags","dye":"red"},"v":{"floor":0.8,"ceiling":4.6,"light":0.4,"wall":"brick","ground":"flags","dye":"red"},"f":{"floor":1.2,"ceiling":5.4,"light":0.4,"wall":"brick","ground":"boards","dye":"cyan","beams":true,"name":{"en":"Cloth hall","pt":"Salão dos tecidos","es":"Sala de las telas","fr":"Halle aux draps","de":"Tuchhalle","zh":"布匹厅"}},"B":{"floor":2.6,"ceiling":5.4,"light":0.4,"machine":"bales"},"g":{"floor":1.2,"ceiling":4.6,"light":0.5,"wall":"tile","ground":"boards","dye":"accent","name":{"en":"Overlookers’ office","pt":"Sala dos contramestres","es":"Oficina de los contramaestres","fr":"Bureau des contremaîtres","de":"Büro der Webmeister","zh":"监工办公室"}},"w":{"floor":2.2,"ceiling":3.8,"light":0.5,"window":true},"D":{"door":"plain"},"E":{"door":"plain"},"F":{"door":"plain"},"G":{"door":"plain"},"I":{"door":"plain","floor":1.2},"C":{"door":"comb","height":3.4},"J":{"door":"shut"},"K":{"door":"shut"},"L":{"door":"shut","floor":1.2},"Q":{"door":"plain","secret":true},"S":{"door":"plain","secret":true},"H":{"door":"plain","secret":true,"floor":1.2}},"things":{"1":{"lamp":"yellow","power":1},"2":{"lamp":"accent","power":1.4,"height":4},"3":{"lamp":"green","power":1.3,"height":3.4},"4":{"lamp":"orange","power":1.5,"height":4},"5":{"lamp":"cyan","power":1.4,"height":3.2},"6":{"lamp":"yellow","power":1.4,"height":2.8},"@":{"start":"east"},"*":{"card":"comb"},"G":{"weapon":"rag-gun"},"t":{"item":"tacks"},"s":{"item":"rags"},"l":{"item":"liniment"},"+":{"item":"liniment-large"},"p":{"item":"padding"},"r":{"enemy":"remnant","face":"south"},"n":{"enemy":"remnant","from":"normal","face":"south"},"h":{"enemy":"remnant","from":"hard"},"c":{"enemy":"shearman"},"N":{"enemy":"shearman","from":"normal"},"H":{"enemy":"shearman","from":"hard"},"o":{"enemy":"overlooker"},"O":{"enemy":"overlooker"},"q":{"enemy":"overlooker","from":"normal"},"i":{"post":true},"/":{"cut":true},"K":{"decor":"clock","face":"west"},"E":{"decor":"clock","face":"south"},"W":{"decor":"washing","face":"south"},"b":{"decor":"barrel"}},"events":[{"when":{"enter":"a"},"then":[{"say":{"en":"Eleven years shut. And somebody has lit the lamps.","pt":"Onze anos fechada. E alguém acendeu as lâmpadas.","es":"Once años cerrada. Y alguien ha encendido las lámparas.","fr":"Onze ans de fermeture. Et quelqu’un a allumé les lampes.","de":"Elf Jahre geschlossen. Und jemand hat die Lampen angemacht.","zh":"关了十一年。竟有人点亮了灯。"}}]},{"when":{"enter":"y"},"then":[{"say":{"en":"The shed gate wants the comb card. The overlookers kept it upstairs, across the yard.","pt":"O portão do galpão pede o cartão do pente. Os contramestres o guardavam lá em cima, do outro lado do pátio.","es":"El portón de la nave pide la tarjeta del peine. Los contramaestres la guardaban arriba, al otro lado del patio.","fr":"Le portail de l’atelier demande la carte du peigne. Les contremaîtres la gardaient en haut, de l’autre côté de la cour.","de":"Das Hallentor verlangt die Kammkarte. Die Webmeister hatten sie oben, auf der anderen Seite des Hofs.","zh":"车间大门要用梳子卡。监工们把它放在院子对面的楼上。"}}]},{"when":{"enter":"c"},"then":[{"say":{"en":"I can feel them through the floor. The sample looms are running.","pt":"Sinto pelo chão. Os teares de amostras estão funcionando.","es":"Lo noto por el suelo. Los telares de muestras están en marcha.","fr":"Je le sens dans le sol. Les métiers à échantillons tournent.","de":"Ich spüre es im Boden. Die Musterwebstühle laufen.","zh":"我从地板上感觉到了。样布织机正在运转。"}}]},{"when":{"take":"comb"},"then":[{"open":"L"},{"open":"J"},{"open":"K"},{"wake":"j"},{"wake":"k"},{"say":{"en":"The comb card. The yard has more doors in it than it had.","pt":"O cartão do pente. O pátio tem mais portas do que tinha.","es":"La tarjeta del peine. El patio tiene más puertas que antes.","fr":"La carte du peigne. La cour a plus de portes qu’avant.","de":"Die Kammkarte. Der Hof hat mehr Türen als vorher.","zh":"梳子卡。院子里的门比刚才多了。"}}]}]},
@@ -8427,7 +9154,6 @@ for (const [key, value] of Object.entries({
   auto: false,
   pace: 1,
   marks: 'marks',
-  music: true,
   keys: 'both',
 }))
   comfort[key] ??= value;
@@ -8964,7 +9690,6 @@ function gameOptions(row) {
     [say('marksWords'), 'words'],
     [say('off'), 'off'],
   ]);
-  pick('optMusic', 'music', yes);
   pick('optKeys', 'keys', [
     [say('keysBoth'), 'both'],
     [say('keysLeft'), 'left'],
@@ -9233,7 +9958,7 @@ const REACTIONS = {
     hear('lost');
   },
   door(event) {
-    hear('door', event);
+    hearDoor(event);
     mark('door', event, 1, event.secret ? null : 'heardDoor');
   },
   locked(event) {
@@ -9243,7 +9968,7 @@ const REACTIONS = {
     urge(text);
   },
   take(event) {
-    hear(event.sort === 'item' ? 'item' : event.sort);
+    hear(takeSound(event));
     const o = mill.goods.find(g => round.goods[g.id].gone && g.holder.visible);
     for (const g of mill.goods) if (round.goods[g.id].gone) g.holder.visible = false;
     if (o)
@@ -9370,6 +10095,7 @@ function draw(dt, share = 0) {
   drawHud(dt);
   const near = round.foes.reduce((n, f) => n + (f.mode !== 'dead' && f.mode !== 'idle' ? 1 : 0), 0);
   hud.danger = near > 4 ? 3 : near > 1 ? 2 : near ? 1 : 0;
+  hearMill(moving);
   loomMusic(state === 'title' ? 0 : hud.danger, state === 'playing' || state === 'title');
 }
 
@@ -9384,6 +10110,7 @@ function footsteps(dt) {
     walked.far = 0;
     walked.foot = 1 - walked.foot;
     hear(`step ${walked.foot}`);
+    hear(`on ${groundAt(level, cellOf(level, me.x, me.z), round.drained)}`);
   }
   const down = [];
   round.foes.forEach((foe, i) => {
@@ -10290,8 +11017,8 @@ function _frame(dt) {
   _readPad();
 
   if (wasPressed('mute')) {
-    _muted = !_muted;
-    saved.set('muted', _muted);
+    setMuted(!_muted);
+    _markSound();
   }
   if (state === 'ending') _holdMoment(dt);
   else if (state === 'help') {

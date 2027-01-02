@@ -3,10 +3,17 @@ import { test, assert } from '../testlib/soft.js';
 import fs from 'node:fs';
 import { KINDS } from '../src/foes.js';
 import { ARMS } from '../src/arms.js';
+import { ITEMS } from '../src/level.js';
+import { takeSound } from '../src/heard.js';
 
 const read = name => fs.readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
 const tune = read('tune.js');
 const { NOISES, VOWELS } = new Function(`${tune}\nreturn { NOISES, VOWELS };`)();
+const mill = comfort =>
+  new Function('comfort', 'createWarming', `${read('mill.js')}\nreturn { kinds: SOUND_KINDS, mills: MILLS, sorts: Object.keys(AGAIN) };`)(
+    comfort,
+    () => null,
+  );
 
 test('everybody can be heard when it wakes, warns, walks, is hit and dies', () => {
   for (const kind of Object.keys(KINDS))
@@ -25,6 +32,22 @@ test('no two kinds sound the same', () => {
 
 test('every name that is played is there', () => {
   for (const [, name] of read('play.js').matchAll(/hear\('([^']+)'/g)) assert.ok(NOISES[name], name);
+});
+
+test('the switch for the music of earlier versions is where its volume starts', () => {
+  assert.deepEqual(mill({}).kinds, { effects: 5, surroundings: 5, voices: 5, music: 5 });
+  assert.equal(mill({ music: true }).kinds.music, 5);
+  assert.equal(mill({ music: false }).kinds.music, 0);
+});
+
+test('each shift has surroundings, and all that is picked up, walked on or stands in a room has a noise', () => {
+  const ids = fs.readdirSync(new URL('../src/levels/', import.meta.url)).map(name => JSON.parse(read(`levels/${name}`)).id);
+  const { mills, sorts } = mill({});
+  assert.deepEqual(Object.keys(mills).sort(), ids.sort());
+  for (const sort of [...sorts, 'steam']) assert.ok(NOISES[`near ${sort}`], sort);
+  for (const what of ITEMS) assert.ok(NOISES[takeSound({ sort: 'item', what })], what);
+  for (const ground of ['flags', 'boards', 'cobbles', 'iron', 'wet']) assert.ok(NOISES[`on ${ground}`], ground);
+  for (const name of ['far gate', 'beat']) assert.ok(NOISES[name], name);
 });
 
 test('parts are short, above nothing, and of a kind that is known', () => {

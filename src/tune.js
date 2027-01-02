@@ -315,9 +315,70 @@ const NOISES = {
     ['hiss', 2400, 3800, 0.04, 0.16],
     ['square', 420, 300, 0.028, 0.1, 0.06],
   ],
-  item: [
-    ['triangle', 620, 640, 0.07, 0.24],
-    ['triangle', 930, 940, 0.12, 0.22, 0.06],
+  // What is picked up: small iron, cloth, a padded coat with its buckle, a bottle, a valve.
+  'take metal': [
+    ['triangle', 2900, 2500, 0.05, 0.2],
+    ['triangle', 3400, 3000, 0.04, 0.18, 0.05],
+    ['triangle', 2650, 2400, 0.07, 0.2, 0.1],
+    ['hiss', 5200, 3600, 0.1, 0.16],
+  ],
+  'take rags': [
+    ['hiss', 1500, 520, 0.12, 0.4],
+    ['hiss', 2600, 900, 0.11, 0.3, 0.1],
+  ],
+  'take padding': [
+    ['hiss', 620, 240, 0.16, 0.5],
+    ['sine', 150, 84, 0.1, 0.4, 0.02],
+    ['triangle', 1450, 1400, 0.07, 0.2, 0.17],
+  ],
+  'take bottle': [
+    ['triangle', 1180, 1190, 0.14, 0.22],
+    ['sine', 420, 760, 0.07, 0.28, 0.13],
+    ['sine', 480, 860, 0.07, 0.26, 0.22],
+  ],
+  'take steam': [
+    ['triangle', 760, 740, 0.06, 0.24],
+    ['hiss', 4800, 2600, 0.24, 0.34, 0.04],
+  ],
+  // What is under Hester's boots, on top of her step.
+  'on boards': [['sine', 165, 95, 0.07, 0.17]],
+  'on flags': [['hiss', 2100, 900, 0.03, 0.08]],
+  'on cobbles': [
+    ['hiss', 1500, 600, 0.035, 0.1],
+    ['triangle', 620, 520, 0.025, 0.06],
+  ],
+  'on iron': [
+    ['triangle', 540, 520, 0.12, 0.07],
+    ['triangle', 1270, 1240, 0.08, 0.04],
+  ],
+  'on wet': [['hiss', 900, 2200, 0.13, 0.17]],
+  // Her heart, when little health is left.
+  beat: [
+    ['sine', 62, 40, 0.13, 0.5],
+    ['sine', 54, 36, 0.15, 0.38, 0.19],
+  ],
+  // A gate that opens somewhere else: the floor says it more than the ears.
+  'far gate': [
+    ['sine', 70, 44, 0.7, 0.5],
+    ['hiss', 300, 180, 0.8, 0.4],
+    ['triangle', 330, 310, 0.12, 0.14, 0.75],
+    ['sine', 58, 34, 0.25, 0.6, 0.78],
+  ],
+  // The room itself, from where it stands.
+  'near dye': [
+    ['sine', 170, 330, 0.07, 0.24],
+    ['sine', 230, 420, 0.05, 0.16, 0.09],
+    ['hiss', 700, 400, 0.14, 0.08],
+  ],
+  'near fire': [
+    ['hiss', 420, 240, 0.55, 0.22],
+    ['hiss', 2400, 1600, 0.02, 0.14, 0.16],
+  ],
+  'near steam': [['hiss', 3800, 2400, 0.5, 0.13]],
+  'near loom': [
+    ['hiss', 1500, 700, 0.04, 0.16],
+    ['triangle', 210, 140, 0.06, 0.17],
+    ['triangle', 170, 120, 0.06, 0.13, 0.31],
   ],
   weapon: [
     ['triangle', 330, 330, 0.1, 0.26],
@@ -341,11 +402,11 @@ const NOISES = {
 };
 
 const _recent = new Map();
-// at: where it is, or null for right here. soft: how much of its loudness is left.
-function hear(name, at = null, soft = 1) {
+// at: where it is, or null for right here. soft: how much of its loudness is left. wait: seconds from now.
+function hear(name, at = null, soft = 1, wait = 0) {
   const list = NOISES[name];
   if (!list || _muted || _audio?.state !== 'running') return;
-  const now = _audio.currentTime;
+  const now = _audio.currentTime + wait;
   if (now - (_recent.get(name) ?? -1) < 0.028) return;
   _recent.set(name, now); // equal sounds at the same moment are only louder
   let loud = soft;
@@ -363,9 +424,9 @@ function hear(name, at = null, soft = 1) {
   const out = _audio.createGain();
   pan.pan.value = side;
   out.gain.value = loud * 0.75;
-  pan.connect(out).connect(speakers());
+  pan.connect(out).connect(speakers(kindOf(name)));
   const pitch = 0.95 + Math.random() * 0.1;
-  for (const [kind, from, to, long, volume, wait = 0] of list) voice(pan, kind, from * pitch, to * pitch, long, volume, now + wait);
+  for (const [kind, from, to, long, volume, later = 0] of list) voice(pan, kind, from * pitch, to * pitch, long, volume, now + later);
 }
 
 // The two strongest tones of each vowel, in Hz, and how loud the second one is.
@@ -478,9 +539,9 @@ function loomMusic(danger, on) {
     low.frequency.value = 900;
     soft.gain.value = 0.32;
     grit.connect(low).connect(soft).connect(bus);
-    bus.connect(speakers());
+    bus.connect(speakers('music'));
   }
-  const loud = _muted || !on || comfort.music === false ? 0 : 0.5;
+  const loud = _muted || !on ? 0 : 0.5;
   if (loud !== LOOM.loud) {
     LOOM.loud = loud;
     LOOM.bus.gain.setTargetAtTime(loud, _audio.currentTime, 0.3);

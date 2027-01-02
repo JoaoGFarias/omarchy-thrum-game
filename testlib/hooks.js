@@ -33,6 +33,22 @@ window.T = {
   get level() {
     return level;
   },
+  set audio(context) {
+    _audio = context;
+    _places = null;
+    LOOM.bus = null;
+    LOOM.loud = undefined;
+    _recent.clear();
+  },
+  get muted() {
+    return _muted;
+  },
+  speakers,
+  sound,
+  noise,
+  volumes,
+  hear,
+  noises: NOISES,
   fx,
   crowd,
   moods,
