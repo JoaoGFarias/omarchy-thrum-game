@@ -19,7 +19,7 @@
   .dim { color: color-mix(in srgb, var(--foreground) 55%, var(--background)); }
   #hud { align-items: center; justify-content: flex-start; gap: 10px; font-size: 15px; } #hud > .dim { display: none; }
   .tag { padding: 5px 12px; border-radius: 6px; background: color-mix(in srgb, var(--background) 82%, transparent); }
-  #hud, #panel, #herald, #says, #over-all { visibility: hidden; } .playing #hud, .playing #panel, .playing #herald, .playing #says, .playing #over-all { visibility: visible; }
+  #hud, #panel, #herald, #says, #over-all { visibility: hidden; } .playing #hud, .playing #panel, .playing #herald, .playing #says, .playing #over-all, .ending #over-all { visibility: visible; }
   #over-all { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   #panel { position: fixed; inset: auto 20px 16px 20px; display: flex; align-items: flex-end; gap: 12px; pointer-events: none; }
   .plate { padding: 8px 14px 9px; border-radius: 6px; background: color-mix(in srgb, var(--background) 82%, transparent); border-bottom: 3px solid var(--edge); font-size: 13px; color: var(--soft); min-width: 92px; box-sizing: border-box; }
@@ -468,7 +468,9 @@ const WORDS = {
     done: 'SHIFT DONE',
     dead: 'WOVEN IN',
     deadBy: 'Caught by: {who}. Place: {place}.',
-    again2: '{Space} goes back to where your place was kept, {N} starts the shift again.',
+    toKept: 'Press {Space} to go on from the place that was kept',
+    sameShift: 'Press {Space} to start this shift again',
+    orFresh: '{N} starts the shift again from the beginning.',
     ticket: 'Piece ticket',
     tSeconds: 'Seconds cut',
     tMends: 'Mends found',
@@ -607,7 +609,9 @@ const WORDS = {
     done: 'FIM DO TURNO',
     dead: 'PRESA NA TRAMA',
     deadBy: 'Quem pegou você: {who}. Lugar: {place}.',
-    again2: '{Space} volta para onde seu lugar foi guardado, {N} recomeça o turno.',
+    toKept: 'Pressione {Space} para continuar do lugar que foi guardado',
+    sameShift: 'Pressione {Space} para recomeçar este turno',
+    orFresh: '{N} recomeça o turno desde o início.',
     ticket: 'Ficha da peça',
     tSeconds: 'Refugos cortados',
     tMends: 'Cerzidos achados',
@@ -746,7 +750,9 @@ const WORDS = {
     done: 'FIN DEL TURNO',
     dead: 'PRESA EN LA TRAMA',
     deadBy: 'Te ha atrapado: {who}. Lugar: {place}.',
-    again2: '{Space} vuelve a donde se guardó tu lugar, {N} empieza el turno de nuevo.',
+    toKept: 'Pulsa {Space} para seguir desde el lugar que se guardó',
+    sameShift: 'Pulsa {Space} para empezar de nuevo este turno',
+    orFresh: '{N} empieza el turno desde el principio.',
     ticket: 'Ficha de la pieza',
     tSeconds: 'Desechos cortados',
     tMends: 'Zurcidos encontrados',
@@ -885,7 +891,9 @@ const WORDS = {
     done: 'FIN DU POSTE',
     dead: 'PRISE DANS LA TRAME',
     deadBy: 'Vous avez été prise par : {who}. Lieu : {place}.',
-    again2: '{Space} revient là où votre place a été gardée, {N} recommence le poste.',
+    toKept: 'Appuyez sur {Space} pour reprendre à la place gardée',
+    sameShift: 'Appuyez sur {Space} pour recommencer ce poste',
+    orFresh: '{N} recommence le poste depuis le début.',
     ticket: 'Fiche de pièce',
     tSeconds: 'Rebuts coupés',
     tMends: 'Reprises trouvées',
@@ -1024,7 +1032,9 @@ const WORDS = {
     done: 'SCHICHTENDE',
     dead: 'EINGEWEBT',
     deadBy: 'Erwischt von: {who}. Ort: {place}.',
-    again2: '{Space} bringt dich dorthin zurück, wo dein Platz gemerkt wurde, {N} beginnt die Schicht neu.',
+    toKept: 'Mit {Space} an der gemerkten Stelle weitermachen',
+    sameShift: 'Mit {Space} diese Schicht noch einmal beginnen',
+    orFresh: '{N} beginnt die Schicht ganz von vorn.',
     ticket: 'Stückzettel',
     tSeconds: 'Ausschuss zerschnitten',
     tMends: 'Flickstellen gefunden',
@@ -1163,7 +1173,9 @@ const WORDS = {
     done: '下工',
     dead: '被织进布里',
     deadBy: '抓住你的是{who}，地点：{place}。',
-    again2: '按 {Space} 回到保存的位置，按 {N} 重新上工。',
+    toKept: '按 {Space} 从保存的位置继续',
+    sameShift: '按 {Space} 重新开始本班',
+    orFresh: '按 {N} 从头开始本班。',
     ticket: '计件单',
     tSeconds: '剪除的次品',
     tMends: '发现的织补',
@@ -5062,7 +5074,9 @@ function weave(level) {
   const light = { color: new THREE.Color(), way: V3() };
   const p = V3();
   const q = V3();
-  mill = { level, root, doors: [], goods: [], pools: [], moving: [], shafts: [], halos: [] };
+  mill = { level, root, doors: [], goods: [], pools: [], moving: [], shafts: [], halos: [], gates: [], fires: [] };
+  const flame = glowing(DIP.orange, DARK ? 1.8 : 1);
+  mill.flame = { material: flame, full: flame.color.clone() };
   scene.add(root);
   const solidAt = (x, y, z) => {
     const c = cellOf(level, x, z);
@@ -5257,6 +5271,7 @@ function weave(level) {
           bar.position.set(x + 1 + dx, y, z + 1 + dz);
           extra(bar);
         }
+        gate(x + 1 + dx * 1.2, z + 1 + dz * 1.2, floor, ceil - floor, dx, dz);
       });
     if (level.post[cell]) post(x + 1, z + 1, floor, Math.min(ceil, floor + 8));
     if (room.window) bars(x + 1, z + 1, floor, ceil, area(cell + 1) && !area(cell + 1).window ? 'x' : 'z');
@@ -5497,13 +5512,10 @@ function weave(level) {
     for (const y of [0.12, 0.5, 0.94]) box('metal', cx, y0 + high * y, cz, sx, 0.14, sz, { dye: new THREE.Color(BRASS), mark: 1 });
     rod('metal', cx, y1 + 1.4, cz, Math.min(sx, sz) * 0.2, 2.8, iron);
     for (const [dx, dz] of SIDE) {
-      const fire = new THREE.Mesh(
-        new THREE.PlaneGeometry(Math.min(1.5, (dx ? sz : sx) * 0.6), high * 0.3),
-        glowing(DIP.orange, DARK ? 1.8 : 1),
-      );
+      const fire = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(1.5, (dx ? sz : sx) * 0.6), high * 0.3), flame);
       fire.position.set(cx + dx * (sx / 2 - 0.02), y0 + high * 0.3, cz + dz * (sz / 2 - 0.02));
       fire.rotation.y = Math.atan2(dx, dz);
-      extra(fire);
+      mill.fires.push(extra(fire));
       for (let i = -2; i <= 2; i++)
         rod(
           'metal',
@@ -5876,6 +5888,29 @@ function weave(level) {
 
   level.doors.forEach((door, k) => mill.doors.push(doorOf(door, k)));
   // A door slides up into the wall. A secret one looks like the wall, but for a mend: long stitches round its edge.
+  // What comes down behind Hester when she is out: iron bars, seen only at the end of a shift. dx and dz point back into the mill.
+  function gate(x, z, y, high, dx, dz) {
+    const own = lightAt(level, shutDoors, x - dx * 1.2, y + 1.5, z - dz * 1.2, null);
+    const set = { iLit: own.color.clone().multiplyScalar(1.1), iWay: V3(0, 0.3, 0) };
+    const group = new THREE.Group();
+    const leaf = new THREE.Group();
+    group.position.set(x, y, z);
+    if (dx) group.rotation.y = Math.PI / 2;
+    const iron = propSkin('metal', set, new THREE.Color(HUES.iron));
+    for (let i = 0; i < 6; i++) {
+      const bar = new THREE.Mesh(blockOf(0.07, high, 0.07), iron);
+      bar.position.set((i - 2.5) / 3, high / 2, 0);
+      leaf.add(bar);
+    }
+    for (const t of [0.03, 0.3, 0.57, 0.84]) {
+      const strap = new THREE.Mesh(blockOf(2, 0.12, 0.1), iron);
+      strap.position.y = high * t;
+      leaf.add(strap);
+    }
+    group.add(leaf);
+    group.visible = false;
+    mill.gates.push({ group: extra(group), leaf, x, z, high, dx, dz });
+  }
   function doorOf(door) {
     const cells = door.cells;
     const x = (cells.reduce((s, c) => s + (c % w) + 0.5, 0) / cells.length) * 2;
@@ -8551,6 +8586,7 @@ function reset() {
     : begin(level, howNow(), FIXED_SEED ? _seed : Date.now());
   if (old) skill = round.how.skill;
   from = null;
+  clearEnd();
   steer();
   time60 = spin = tilt = 0;
   chart = triggerFree = false;
@@ -8839,9 +8875,14 @@ function finish() {
     saved.set(`gear-${stage + 1}`, { arms, ammo, pad });
     saved.set('stage', stage + 1);
   }
-  fill($('again'), onward ? 'toNext' : 'again');
-  if (won && last) $('over-how').textContent = SHIFTS.length > 1 ? say('epSays') : '';
-  else fill($('over-how'), won ? 'nextShift' : 'again2', won ? { name: local(SHIFTS[stage + 1].name) } : undefined);
+  // The button says what {Space} does, the line above it what else there is. kept is the place of the last card, or the start of the shift.
+  const fromKept = !won && kept?.t > 0;
+  $('again').dataset.say = onward ? 'toNext' : fromKept ? 'toKept' : 'sameShift';
+  fill($('again'), $('again').dataset.say);
+  $('over-how').textContent = won && last ? say('epSays') : '';
+  if (onward) fill($('over-how'), 'nextShift', { name: local(SHIFTS[stage + 1].name) });
+  if (fromKept) fill($('over-how'), 'orFresh');
+  prepareEnd();
   endRound(won, {
     title: say(won ? (last && SHIFTS.length > 1 ? 'episode' : 'done') : 'dead'),
     detail: won ? local(level.name) : say('deadBy', { who: say(round.by), place: placeName() }),
@@ -9299,7 +9340,8 @@ function draw(dt, share = 0) {
     was = state;
   }
   document.body.classList.toggle('playing', state === 'playing' || state === 'paused');
-  const moving = state === 'playing' && !chart ? dt * comfort.pace : ['over', 'won', 'title'].includes(state) ? dt : 0;
+  document.body.classList.toggle('ending', !!ended.sort && state !== 'title');
+  const moving = state === 'playing' && !chart ? dt * comfort.pace : ['ending', 'over', 'won', 'title'].includes(state) ? dt : 0;
   const k = clamp((time60 + (share / 120) * comfort.pace) / DT, 0, 1);
   const { me } = round;
   shared_.uTime.value += moving;
@@ -9315,9 +9357,10 @@ function draw(dt, share = 0) {
     view.pitch = clamp(mix_(before.pitch, me.pitch, k) + tilt, -LOOK, LOOK);
     view.y = calm() || Math.abs(view.y - me.y) > 3 ? me.y : damp_(view.y, me.y, 16, dt);
   }
-  const fallen = round.over === 'lost' ? Math.min(1, (hud.fall = (hud.fall ?? 0) + dt * 1.8)) : (hud.fall = 0);
-  camera.position.set(view.x, view.y + EYE - fallen * fallen * 1.15, view.z);
-  camera.rotation.set(state === 'title' ? 0 : view.pitch * (1 - fallen), -view.yaw - Math.PI / 2, fallen * 0.5);
+  camera.position.set(view.x, view.y + EYE, view.z);
+  camera.rotation.set(state === 'title' ? 0 : view.pitch, -view.yaw - Math.PI / 2, 0);
+  if (ended.sort && state !== 'title') showEnd();
+  burn(dt);
   camera.updateMatrixWorld();
   drawMill(moving);
   drawCrowd(moving, k);
@@ -9519,7 +9562,8 @@ function drawHands(dt, moving) {
   const { me } = round;
   const id = ARMS[me.arm].id;
   const held = hands;
-  const show_ = state === 'playing' || state === 'paused';
+  const dropped = ended.sort === 'fall' && state === 'ending' && !calm() ? sinceEnd() : 0; // what she held falls from her hand
+  const show_ = state === 'playing' || state === 'paused' || (dropped > 0 && dropped < 0.6);
   held.root.visible = show_;
   if (!show_) return;
   if (held.now !== id) {
@@ -9555,6 +9599,8 @@ function drawHands(dt, moving) {
     (rag ? 0.05 : 0.07) - held.lag * 1.5 + arc * 0.75,
     load * 0.3 + arc * 0.5,
   );
+  held.root.position.y -= dropped * dropped * 3;
+  held.root.rotation.x -= dropped * 2;
   drawFlash(dt, held, rag);
 }
 
@@ -9746,6 +9792,7 @@ function drawHud(dt) {
   const w = innerWidth;
   const h = innerHeight;
   x.clearRect(0, 0, w, h);
+  if (ended.sort) drawEnd(x, w, h);
   if (state !== 'playing' && state !== 'paused') return;
   if (chart) {
     drawChart(x, w, h);
@@ -9923,6 +9970,237 @@ function drawChart(x, w, h) {
     oy + size * level.h + 24,
   );
 }
+// ---- The last moment ---------------------------------------------------------------------------------------------
+// What happened last is seen before the page with the words comes: how Hester falls, how the gate comes down behind her, or how
+// the fires of the mill go out. Nothing here changes the round. In calm mode only the last picture of it is shown, and it stands still.
+const ended = { sort: null, from: null, to: null, rung: 0, fire: 1 };
+const SECONDS = { fall: 3, out: 2.8, fires: 4.5 };
+const EMBERS = 0.35; // what is left of the fires once the foreman is down
+const lastMoment = () => (calm() ? 1.6 : SECONDS[ended.sort]);
+
+// From 0 to 1 while the moment goes from second a to second b, softly.
+function part_(a, b) {
+  const t = calm() || state !== 'ending' ? 1 : clamp((sinceEnd() - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+const foremanDown = () => round.foes.some(f => f.kind === 'foreman' && f.mode === 'dead');
+function clearEnd() {
+  ended.sort = null;
+  ended.lit = false;
+  for (const gate of mill.gates) gate.group.visible = false;
+  ended.fire = foremanDown() ? EMBERS : 1;
+}
+
+// As far as walls and figures allow, from where she stands, along way.
+function backOff(way, far) {
+  const { me } = round;
+  const body = { x: me.x, y: me.y, z: me.z, r: me.r };
+  const dx = (Math.cos(way) * far) / 20;
+  const dz = (Math.sin(way) * far) / 20;
+  const into = f => Math.hypot(f.x - body.x - dx, f.z - body.z - dz) < Math.min(1.1, Math.hypot(f.x - body.x, f.z - body.z));
+  for (let i = 0; i < 20 && !round.foes.some(f => f.mode !== 'dead' && into(f)); i++) walk(level, round.doors, body, dx, dz, 1 / 60);
+  return body;
+}
+
+function prepareEnd() {
+  ended.from = { x: view.x, y: view.y + EYE, z: view.z, yaw: view.yaw, pitch: view.pitch, roll: 0 };
+  ended.rung = 0;
+  ended.sort = round.over === 'lost' ? 'fall' : onward || !foremanDown() || !mill.fires.length ? 'out' : 'fires';
+  ended.to = { fall: fallTo, out: outTo, fires: firesTo }[ended.sort]();
+  remember(); // nobody takes another step
+}
+
+// On her back, looking up at whoever did it.
+function fallTo() {
+  const { me } = round;
+  const { from } = hud;
+  const near = Math.hypot(from.x - me.x, from.z - me.z);
+  const met = near > 0.3; // not the dye, which is where she stands
+  const way = met ? Math.atan2(from.z - me.z, from.x - me.x) : me.yaw;
+  const body = backOff(way + Math.PI, clamp(3 - near, 0.3, 2));
+  const far = Math.hypot(from.x - body.x, from.z - body.z);
+  const tall = KINDS[round.by]?.tall ?? 1.5;
+  return {
+    x: body.x,
+    y: body.y + 0.42,
+    z: body.z,
+    yaw: met ? Math.atan2(from.z - body.z, from.x - body.x) : way,
+    pitch: met ? clamp(Math.atan2(tall * 0.6 - 0.42, far), 0.05, 0.7) : 0.5,
+    roll: 0.3,
+  };
+}
+
+// A few steps on, and a look back at the gate she came through. She stops where nothing stands in the way, as the clock does.
+function outTo() {
+  const { me } = round;
+  const far = o => Math.hypot(o.x - me.x, o.z - me.z);
+  const mine = mill.gates.reduce((a, b) => (far(b) < far(a) ? b : a));
+  const row = mill.gates.filter(g => g.dx === mine.dx && g.dz === mine.dz);
+  const mid = key => row.reduce((sum, g) => sum + g[key], 0) / row.length;
+  const way = Math.atan2(-mine.dz, -mine.dx);
+  const spots = [];
+  for (let c = 0; c < level.n; c++) {
+    if (!level.exit[c]) continue;
+    const x = ((c % level.w) + 0.5) * 2 - mine.dx * 0.55;
+    const z = (Math.floor(c / level.w) + 0.5) * 2 - mine.dz * 0.55;
+    const free = level.decor.every(d => Math.hypot(d.x - x, d.z - z) > 1.5);
+    const deep = (x - mine.x) * Math.cos(way) + (z - mine.z) * Math.sin(way);
+    spots.push({ x, z, worth: (free ? 10 : 0) + Math.min(deep, 4) * 2 - far({ x, z }) * 0.5 });
+  }
+  const { x, z } = spots.reduce((a, b) => (b.worth > a.worth ? b : a));
+  return { x, y: me.y + EYE, z, yaw: Math.atan2(mid('z') - z, mid('x') - x), pitch: 0.05, roll: 0 };
+}
+
+// In front of the foreman where he lies, with a fire behind him.
+function firesTo() {
+  const him = round.foes.find(f => f.kind === 'foreman');
+  const gap = f => Math.hypot(f.position.x - him.x, f.position.z - him.z);
+  const fire = mill.fires.reduce((a, b) => (gap(b) < gap(a) ? b : a)).position;
+  const behind = Math.atan2(fire.z - him.z, fire.x - him.x);
+  const floor = him.y;
+  let best = null;
+  for (const far of [6, 4.5, 3])
+    for (let i = 0; i < 24; i++) {
+      const way = (i / 24) * Math.PI * 2;
+      const x = him.x + Math.cos(way) * far;
+      const z = him.z + Math.sin(way) * far;
+      const cell = cellOf(level, x, z);
+      if (level.solid[cell] || Math.abs(level.floor[cell] - floor) > 0.6) continue;
+      const eye = { x, y: floor + 2.3, z };
+      if (!clear(level, round.doors, eye, { x: him.x, y: floor + 0.6, z: him.z })) continue;
+      const seen = clear(level, round.doors, eye, { x: fire.x + (x - fire.x) * 0.1, y: fire.y, z: fire.z + (z - fire.z) * 0.1 });
+      const worth = -Math.cos(way - behind) + (seen ? 1 : 0) + far * 0.1;
+      if (!best || worth > best.worth) best = { ...eye, worth };
+    }
+  best ??= { x: him.x, y: floor + 2.3, z: him.z + 0.5 };
+  ended.fireAt = fire;
+  return { ...best, yaw: Math.atan2(him.z - best.z, him.x - best.x), pitch: -0.2, roll: 0, him };
+}
+
+// Sounds that belong to a second of the moment, each once.
+const RINGS = {
+  fall: [
+    [0.9, 'thread', 0.7],
+    [1.5, 'thread', 0.6],
+    [2.1, 'thread', 0.5],
+  ],
+  out: [
+    [1.2, 'door', 1],
+    [2, 'clang', 1],
+  ],
+  // The fires hiss and go out. One loom, somewhere above, does not stop.
+  fires: [
+    [0.5, 'drain', 1],
+    [3, 'clang', 0.25],
+    [3.5, 'clang', 0.25],
+    [4, 'clang', 0.25],
+  ],
+};
+
+function ring_out() {
+  const next = RINGS[ended.sort][ended.rung];
+  if (state !== 'ending' || !next || (!calm() && sinceEnd() < next[0])) return;
+  ended.rung++;
+  hear(next[1], null, next[2]);
+}
+
+// Puts the camera where the moment is seen from.
+function showEnd() {
+  const { sort, from, to } = ended;
+  ring_out();
+  let go = 1;
+  let turn = 1;
+  if (sort === 'fall') {
+    go = part_(0, 0.9);
+    turn = part_(0, 0.6);
+  } else if (sort === 'out') {
+    go = part_(0, 1.2);
+    turn = part_(0.3, 1.2);
+    const shut = part_(1.2, 2);
+    for (const gate of mill.gates) {
+      gate.group.visible = shut > 0;
+      gate.leaf.position.y = gate.high * (1 - shut * shut);
+    }
+  }
+  if (sort === 'fires') {
+    const nearer = part_(0, SECONDS.fires) * 0.22;
+    camera.position.set(mix_(to.x, to.him.x, nearer), to.y, mix_(to.z, to.him.z, nearer));
+  } else camera.position.set(mix_(from.x, to.x, go), mix_(from.y, to.y, sort === 'fall' ? go * go : go), mix_(from.z, to.z, go));
+  const start = sort === 'fires' ? to : from;
+  camera.rotation.set(
+    mix_(start.pitch, to.pitch, turn),
+    -(start.yaw + turnTo(start.yaw, to.yaw) * turn) - Math.PI / 2,
+    mix_(start.roll, to.roll, go),
+  );
+}
+
+// The fires behind the bars: full, then embers once the foreman is down, then out.
+function burn(dt) {
+  if (!mill.fires.length) return;
+  const last = ended.sort === 'fires' && state !== 'title';
+  const want = last ? mix_(EMBERS * 2, calm() ? EMBERS : 0.04, part_(0.5, 3.2)) : foremanDown() ? EMBERS : 1;
+  ended.fire = last ? want : damp_(ended.fire, want, 1.2, dt);
+  mill.flame.material.color.copy(mill.flame.full).multiplyScalar(ended.fire);
+  if (!last || state !== 'ending') return;
+  const { x, y, z } = ended.fireAt;
+  if (!ended.lit) flare(x, y + 0.6, z, DIP.orange, DARK ? 5 : 1.2, 14, calm() ? 60 : 3.2);
+  ended.lit = true;
+  if (!calm() && Math.random() < dt * 14)
+    spray(x, y, z, [0, 1.2, 0], 1, {
+      color: tone(PALETTE.foreground, NIGHT, 0.4),
+      size: 0.3,
+      life: 1.6,
+      heavy: -0.8,
+      spread: 0.8,
+      wet: false,
+    });
+}
+
+// Over the picture: the mill weaves her in, from the edges on, and the dark comes when the fires are out.
+function drawEnd(x, w, h) {
+  if (ended.sort === 'fires') {
+    x.fillStyle = '#000000';
+    x.globalAlpha = 0.4 * part_(1, 3.4);
+    x.fillRect(0, 0, w, h);
+    x.globalAlpha = 1;
+  }
+  if (ended.sort !== 'fall') return;
+  const grown = part_(0.7, 2.7);
+  if (!grown) return;
+  const open = mix_(1.5, 0.62, grown); // how wide the hole in the cloth still is: 1 touches the edges
+  const gap = Math.max(14, Math.min(w, h) / 34);
+  const hues = [DIP.red, DIP.cyan, DIP.yellow, DIP.blue].map(hue => tone(hue, NIGHT, DARK ? 0.45 : 0.15));
+  x.lineWidth = gap * 0.62;
+  // Warp first, then weft in short pieces, over one thread and under the next.
+  for (const [long, wide, down] of [
+    [h, w, true],
+    [w, h, false],
+  ]) {
+    x.setLineDash(down ? [] : [gap, gap]);
+    for (let i = 0; i * gap < wide; i++) {
+      const at = (i + 0.5) * gap;
+      const off = (at / wide) * 2 - 1;
+      const reach = off / open;
+      const loose_ = (dice(i, down ? 31 : 32) - 0.5) * 0.18; // no two threads end alike
+      const hole = Math.abs(reach) < 1 ? Math.max(0, Math.sqrt(1 - reach * reach) * open + loose_) : 0;
+      const end = (long / 2) * (1 - Math.min(1, hole));
+      if (end <= 0) continue;
+      x.strokeStyle = hues[(i >> 2) % hues.length];
+      x.lineDashOffset = i % 2 ? gap : 0;
+      x.beginPath();
+      for (const [a, b] of [
+        [0, end],
+        [long - end, long],
+      ]) {
+        x.moveTo(down ? at : a, down ? a : at);
+        x.lineTo(down ? at : b, down ? b : at);
+      }
+      x.stroke();
+    }
+  }
+  x.setLineDash([]);
+}
 // =============================================================================
 // THE FRAME, PART TWO: screens, rounds and the loop. The same in every one of these games.
 // =============================================================================
@@ -9958,7 +10236,26 @@ function endRound(won, { title, detail } = {}) {
   $('over-best').textContent = isBest ? say('newBest') : '';
   log('info', 'ended', { won, title, score });
   _keepLog();
-  show(won ? 'won' : 'over');
+  _afterMoment = won ? 'won' : 'over';
+  _momentLeft = typeof lastMoment === 'function' ? lastMoment(won) : 0;
+  _sinceEnd = 0;
+  show(_momentLeft > 0 ? 'ending' : _afterMoment);
+}
+
+// What happened last deserves a look before the page with the words covers it. A game that wants this says for how many
+// seconds, `const lastMoment = won => (won ? 3 : 2);`, and draws it while `state` is 'ending'; sinceEnd() counts up from 0.
+// Everything is saved by then. Any of the main keys goes on to the page.
+let _momentLeft = 0;
+let _sinceEnd = 0;
+let _afterMoment = 'over';
+const sinceEnd = () => _sinceEnd;
+
+function _holdMoment(dt) {
+  _sinceEnd += dt;
+  _momentLeft -= dt;
+  // The key that ended the round may still be hammered: it does not count at once.
+  const skip = _sinceEnd > 0.6 && (wasPressed('action') || wasPressed('pause') || wasClicked(0));
+  if (_momentLeft <= 0 || skip) show(_afterMoment);
 }
 
 for (const line of document.querySelectorAll('.leave')) line.hidden = !canLeave();
@@ -9996,7 +10293,8 @@ function _frame(dt) {
     _muted = !_muted;
     saved.set('muted', _muted);
   }
-  if (state === 'help') {
+  if (state === 'ending') _holdMoment(dt);
+  else if (state === 'help') {
     const way = (_pressed.has('ArrowDown') ? 1 : 0) - (_pressed.has('ArrowUp') ? 1 : 0);
     if (way && $('help').scrollHeight > $('help').clientHeight + 1)
       $('help').scrollBy(0, way * 100); // more than fits: these keys read on

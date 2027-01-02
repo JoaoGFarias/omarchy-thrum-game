@@ -106,7 +106,9 @@ function weave(level) {
   const light = { color: new THREE.Color(), way: V3() };
   const p = V3();
   const q = V3();
-  mill = { level, root, doors: [], goods: [], pools: [], moving: [], shafts: [], halos: [] };
+  mill = { level, root, doors: [], goods: [], pools: [], moving: [], shafts: [], halos: [], gates: [], fires: [] };
+  const flame = glowing(DIP.orange, DARK ? 1.8 : 1);
+  mill.flame = { material: flame, full: flame.color.clone() };
   scene.add(root);
   const solidAt = (x, y, z) => {
     const c = cellOf(level, x, z);
@@ -301,6 +303,7 @@ function weave(level) {
           bar.position.set(x + 1 + dx, y, z + 1 + dz);
           extra(bar);
         }
+        gate(x + 1 + dx * 1.2, z + 1 + dz * 1.2, floor, ceil - floor, dx, dz);
       });
     if (level.post[cell]) post(x + 1, z + 1, floor, Math.min(ceil, floor + 8));
     if (room.window) bars(x + 1, z + 1, floor, ceil, area(cell + 1) && !area(cell + 1).window ? 'x' : 'z');
@@ -541,13 +544,10 @@ function weave(level) {
     for (const y of [0.12, 0.5, 0.94]) box('metal', cx, y0 + high * y, cz, sx, 0.14, sz, { dye: new THREE.Color(BRASS), mark: 1 });
     rod('metal', cx, y1 + 1.4, cz, Math.min(sx, sz) * 0.2, 2.8, iron);
     for (const [dx, dz] of SIDE) {
-      const fire = new THREE.Mesh(
-        new THREE.PlaneGeometry(Math.min(1.5, (dx ? sz : sx) * 0.6), high * 0.3),
-        glowing(DIP.orange, DARK ? 1.8 : 1),
-      );
+      const fire = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(1.5, (dx ? sz : sx) * 0.6), high * 0.3), flame);
       fire.position.set(cx + dx * (sx / 2 - 0.02), y0 + high * 0.3, cz + dz * (sz / 2 - 0.02));
       fire.rotation.y = Math.atan2(dx, dz);
-      extra(fire);
+      mill.fires.push(extra(fire));
       for (let i = -2; i <= 2; i++)
         rod(
           'metal',
@@ -920,6 +920,29 @@ function weave(level) {
 
   level.doors.forEach((door, k) => mill.doors.push(doorOf(door, k)));
   // A door slides up into the wall. A secret one looks like the wall, but for a mend: long stitches round its edge.
+  // What comes down behind Hester when she is out: iron bars, seen only at the end of a shift. dx and dz point back into the mill.
+  function gate(x, z, y, high, dx, dz) {
+    const own = lightAt(level, shutDoors, x - dx * 1.2, y + 1.5, z - dz * 1.2, null);
+    const set = { iLit: own.color.clone().multiplyScalar(1.1), iWay: V3(0, 0.3, 0) };
+    const group = new THREE.Group();
+    const leaf = new THREE.Group();
+    group.position.set(x, y, z);
+    if (dx) group.rotation.y = Math.PI / 2;
+    const iron = propSkin('metal', set, new THREE.Color(HUES.iron));
+    for (let i = 0; i < 6; i++) {
+      const bar = new THREE.Mesh(blockOf(0.07, high, 0.07), iron);
+      bar.position.set((i - 2.5) / 3, high / 2, 0);
+      leaf.add(bar);
+    }
+    for (const t of [0.03, 0.3, 0.57, 0.84]) {
+      const strap = new THREE.Mesh(blockOf(2, 0.12, 0.1), iron);
+      strap.position.y = high * t;
+      leaf.add(strap);
+    }
+    group.add(leaf);
+    group.visible = false;
+    mill.gates.push({ group: extra(group), leaf, x, z, high, dx, dz });
+  }
   function doorOf(door) {
     const cells = door.cells;
     const x = (cells.reduce((s, c) => s + (c % w) + 0.5, 0) / cells.length) * 2;

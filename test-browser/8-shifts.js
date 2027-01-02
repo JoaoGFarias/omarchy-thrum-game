@@ -74,6 +74,10 @@ async () => {
   }
   out.all = ids.join() === 'clocking-on,carding-room,weaving-shed,dye-house,boilers';
   out.end = $('over-title').textContent === T.words.episode;
+  out.endSays = $('over-how').textContent === T.words.epSays && $('again').textContent === 'Press Space to start this shift again';
+  out.firesOut = T.fire < 0.1;
+  $('again').click();
+  out.firesBurn = await until(() => T.state === 'playing' && T.fire === 1 && T.level.id.endsWith('boilers'));
   T.show('title');
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, errs, ids });
 }

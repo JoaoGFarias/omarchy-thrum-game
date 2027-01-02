@@ -16,6 +16,7 @@
 | `src/cloth.js`, `figures.js`, `scene.js`, `fx.js` | Textures, figures and tools, the building, blood and light |
 | `src/tune.js` | Sounds and the loom music, all made with Web Audio |
 | `src/play.js` | Input, screens, the chart, going from shift to shift |
+| `src/ending.js` | The last moment before the page with the numbers: the fall, the gate, the fires going out |
 | `src/words.js`, `src/shared/` | Texts, and what all these games share |
 
 The first six draw nothing and touch no page. They take 60 fixed steps a second from seeded dice, so a round can be repeated exactly. `step` returns events (`shot`, `kill`, `warn`, `flare`, `drain`, …), and the page turns them into pictures and sound.

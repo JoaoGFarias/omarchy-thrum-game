@@ -14,6 +14,16 @@ window.T = {
   get state() {
     return state;
   },
+  // The last moment: seconds since the end, the gates behind her, and how high the fires burn.
+  get since() {
+    return sinceEnd();
+  },
+  get gates() {
+    return mill.gates;
+  },
+  get fire() {
+    return ended.fire;
+  },
   get chart() {
     return chart;
   },

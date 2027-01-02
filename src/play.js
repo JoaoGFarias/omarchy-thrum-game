@@ -181,6 +181,7 @@ function reset() {
     : begin(level, howNow(), FIXED_SEED ? _seed : Date.now());
   if (old) skill = round.how.skill;
   from = null;
+  clearEnd();
   steer();
   time60 = spin = tilt = 0;
   chart = triggerFree = false;
@@ -469,9 +470,14 @@ function finish() {
     saved.set(`gear-${stage + 1}`, { arms, ammo, pad });
     saved.set('stage', stage + 1);
   }
-  fill($('again'), onward ? 'toNext' : 'again');
-  if (won && last) $('over-how').textContent = SHIFTS.length > 1 ? say('epSays') : '';
-  else fill($('over-how'), won ? 'nextShift' : 'again2', won ? { name: local(SHIFTS[stage + 1].name) } : undefined);
+  // The button says what {Space} does, the line above it what else there is. kept is the place of the last card, or the start of the shift.
+  const fromKept = !won && kept?.t > 0;
+  $('again').dataset.say = onward ? 'toNext' : fromKept ? 'toKept' : 'sameShift';
+  fill($('again'), $('again').dataset.say);
+  $('over-how').textContent = won && last ? say('epSays') : '';
+  if (onward) fill($('over-how'), 'nextShift', { name: local(SHIFTS[stage + 1].name) });
+  if (fromKept) fill($('over-how'), 'orFresh');
+  prepareEnd();
   endRound(won, {
     title: say(won ? (last && SHIFTS.length > 1 ? 'episode' : 'done') : 'dead'),
     detail: won ? local(level.name) : say('deadBy', { who: say(round.by), place: placeName() }),
@@ -929,7 +935,8 @@ function draw(dt, share = 0) {
     was = state;
   }
   document.body.classList.toggle('playing', state === 'playing' || state === 'paused');
-  const moving = state === 'playing' && !chart ? dt * comfort.pace : ['over', 'won', 'title'].includes(state) ? dt : 0;
+  document.body.classList.toggle('ending', !!ended.sort && state !== 'title');
+  const moving = state === 'playing' && !chart ? dt * comfort.pace : ['ending', 'over', 'won', 'title'].includes(state) ? dt : 0;
   const k = clamp((time60 + (share / 120) * comfort.pace) / DT, 0, 1);
   const { me } = round;
   shared_.uTime.value += moving;
@@ -945,9 +952,10 @@ function draw(dt, share = 0) {
     view.pitch = clamp(mix_(before.pitch, me.pitch, k) + tilt, -LOOK, LOOK);
     view.y = calm() || Math.abs(view.y - me.y) > 3 ? me.y : damp_(view.y, me.y, 16, dt);
   }
-  const fallen = round.over === 'lost' ? Math.min(1, (hud.fall = (hud.fall ?? 0) + dt * 1.8)) : (hud.fall = 0);
-  camera.position.set(view.x, view.y + EYE - fallen * fallen * 1.15, view.z);
-  camera.rotation.set(state === 'title' ? 0 : view.pitch * (1 - fallen), -view.yaw - Math.PI / 2, fallen * 0.5);
+  camera.position.set(view.x, view.y + EYE, view.z);
+  camera.rotation.set(state === 'title' ? 0 : view.pitch, -view.yaw - Math.PI / 2, 0);
+  if (ended.sort && state !== 'title') showEnd();
+  burn(dt);
   camera.updateMatrixWorld();
   drawMill(moving);
   drawCrowd(moving, k);
@@ -1149,7 +1157,8 @@ function drawHands(dt, moving) {
   const { me } = round;
   const id = ARMS[me.arm].id;
   const held = hands;
-  const show_ = state === 'playing' || state === 'paused';
+  const dropped = ended.sort === 'fall' && state === 'ending' && !calm() ? sinceEnd() : 0; // what she held falls from her hand
+  const show_ = state === 'playing' || state === 'paused' || (dropped > 0 && dropped < 0.6);
   held.root.visible = show_;
   if (!show_) return;
   if (held.now !== id) {
@@ -1185,6 +1194,8 @@ function drawHands(dt, moving) {
     (rag ? 0.05 : 0.07) - held.lag * 1.5 + arc * 0.75,
     load * 0.3 + arc * 0.5,
   );
+  held.root.position.y -= dropped * dropped * 3;
+  held.root.rotation.x -= dropped * 2;
   drawFlash(dt, held, rag);
 }
 
@@ -1376,6 +1387,7 @@ function drawHud(dt) {
   const w = innerWidth;
   const h = innerHeight;
   x.clearRect(0, 0, w, h);
+  if (ended.sort) drawEnd(x, w, h);
   if (state !== 'playing' && state !== 'paused') return;
   if (chart) {
     drawChart(x, w, h);

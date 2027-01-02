@@ -19,7 +19,7 @@
   .dim { color: color-mix(in srgb, var(--foreground) 55%, var(--background)); }
   #hud { align-items: center; justify-content: flex-start; gap: 10px; font-size: 15px; } #hud > .dim { display: none; }
   .tag { padding: 5px 12px; border-radius: 6px; background: color-mix(in srgb, var(--background) 82%, transparent); }
-  #hud, #panel, #herald, #says, #over-all { visibility: hidden; } .playing #hud, .playing #panel, .playing #herald, .playing #says, .playing #over-all { visibility: visible; }
+  #hud, #panel, #herald, #says, #over-all { visibility: hidden; } .playing #hud, .playing #panel, .playing #herald, .playing #says, .playing #over-all, .ending #over-all { visibility: visible; }
   #over-all { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   #panel { position: fixed; inset: auto 20px 16px 20px; display: flex; align-items: flex-end; gap: 12px; pointer-events: none; }
   .plate { padding: 8px 14px 9px; border-radius: 6px; background: color-mix(in srgb, var(--background) 82%, transparent); border-bottom: 3px solid var(--edge); font-size: 13px; color: var(--soft); min-width: 92px; box-sizing: border-box; }
@@ -151,6 +151,7 @@ const PAD = { 1: 'b', 2: 'e', 3: 'c', 4: 'z', 5: 'x', 6: 't', 7: 'Space', 8: '?'
 // @include fx.js
 // @include tune.js
 // @include play.js
+// @include ending.js
 // @include shared/loop.js
 </script>
 </body>
