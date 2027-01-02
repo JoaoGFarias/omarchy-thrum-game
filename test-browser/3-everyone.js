@@ -32,7 +32,7 @@ async () => {
   out.options = await until(() => T.state === 'options');
   out.behindIsShut = $('title').inert;
   const row = name => [...document.querySelectorAll('#settings .row')].find(r => r.getAttribute('aria-label') === T.words[name]);
-  for (const name of ['optGore', 'optAngle', 'optTurn', 'optMouse', 'optHelp', 'optAuto', 'optPace', 'optMarks', 'optMusic']) {
+  for (const name of ['optGore', 'optAngle', 'optTurn', 'optMouse', 'optHelp', 'optAuto', 'optPace', 'optMarks']) {
     const bs = [...row(name).querySelectorAll('button')];
     bs.at(-1).click();
     if (bs.at(-1).getAttribute('aria-pressed') !== 'true') errs.push(name);

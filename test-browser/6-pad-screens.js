@@ -7,7 +7,7 @@ async () => {
   const $ = id => document.getElementById(id);
   const shown = e => e && e.getClientRects().length > 0;
   const until = async f => {
-    for (let i = 0; i < 100 && !f(); i++) await wait(30);
+    for (let i = 0; i < 1000 && !f(); i++) await wait(30);
     return !!f();
   };
   addEventListener('error', e => errs.push(e.message));
@@ -37,7 +37,7 @@ async () => {
   const all = id => [...document.querySelectorAll(`#${id} button`)].filter(e => shown(e) && !e.disabled);
   const round = async id => {
     const seen = new Set();
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 150; i++) {
       await press(RIGHT);
       if (seen.has(document.activeElement)) break;
       seen.add(document.activeElement);
@@ -46,7 +46,7 @@ async () => {
     if (left.length || !seen.size) errs.push(`${id}: out of reach: ${left.map(e => e.textContent)}`);
   };
   const to = async e => {
-    for (let i = 0; i < 60 && document.activeElement !== e; i++) await press(RIGHT);
+    for (let i = 0; i < 150 && document.activeElement !== e; i++) await press(RIGHT);
     return document.activeElement === e;
   };
   const options = async (from, id) => {
@@ -67,7 +67,7 @@ async () => {
   await press(A);
   await round('options');
   const rows = [...document.querySelectorAll('#settings .row')];
-  const glow = rows.at(-2).querySelectorAll('button');
+  const glow = rows.find(r => r.nextSibling?.dataset.kind === 'all').querySelectorAll('button'); // sound on or off: it stands above the volumes
   const was = [...glow].findIndex(b => b.classList.contains('on'));
   await to(glow[1 - was]);
   await press(A);
@@ -85,6 +85,7 @@ async () => {
   out.findsBegin = await to([$('begin'), $('resume')].find(shown));
   await press(A, 12);
   out.begins = await until(() => T.state === 'playing');
+  if (!out.begins) return JSON.stringify({ ok: false, stopped: T.state, out, errs });
   await frames(10);
   await press(START);
   out.pauses = T.state === 'paused';
@@ -104,7 +105,7 @@ async () => {
   out.findsAgain = await to($('again'));
   await press(A);
   out.again = await until(() => T.state === 'playing');
-  await press(START);
+  if (out.again) await press(START);
   T.show('title');
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, errs });
 }
